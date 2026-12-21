@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="12dp"
+    app:cardBackgroundColor="@color/white"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="3dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="14dp">
+
+        <ImageView
+            android:id="@+id/iv_certificate_status"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:contentDescription="@string/cbap_certificate_status"
+            android:src="@drawable/cbap_ic_cert_check"
+            tools:visibility="visible" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_certificate_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="@font/stolzl_regular"
+                android:maxLines="1"
+                android:textColor="@color/primary_text_dark"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                tools:text="certificate.pem" />
+
+            <TextView
+                android:id="@+id/tv_certificate_details"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:ellipsize="end"
+                android:fontFamily="@font/stolzl_regular"
+                android:maxLines="1"
+                android:textColor="@color/secondary_text_color"
+                android:textSize="13sp"
+                tools:text="Root certificate" />
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/iv_certificate_settings"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cbap_load_certificate"
+            android:padding="8dp"
+            android:src="@drawable/redesign_ic_settings"
+            app:tint="#9E9E9E" />
+    </LinearLayout>
+</androidx.cardview.widget.CardView>

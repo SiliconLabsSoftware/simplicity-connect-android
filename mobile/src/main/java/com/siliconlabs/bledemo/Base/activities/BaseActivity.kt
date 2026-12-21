@@ -9,7 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.base.dialogs.ProgressDialogWithSpinner
 import com.siliconlabs.bledemo.utils.CustomToastManager
-import timber.log.Timber
+
 abstract class BaseActivity : AppCompatActivity() {
     enum class ConnectionStatus {
         CONNECTING, READING_DEVICE_STATE
@@ -18,6 +18,10 @@ abstract class BaseActivity : AppCompatActivity() {
     private var connectionStatusModalDialog: ProgressDialogWithSpinner? = null
     private var isDialogVisible = false // Custom flag for dialog visibility
 
+    companion object {
+        private const val MODAL_DIALOG_TAG = "base_activity_modal_dialog"
+    }
+
     @JvmOverloads
     fun showModalDialog(
         connStat: ConnectionStatus? = null,
@@ -25,6 +29,10 @@ abstract class BaseActivity : AppCompatActivity() {
     ) {
         dismissModalDialog()
         runOnUiThread {
+            if (isFinishing || isDestroyed || supportFragmentManager.isStateSaved) {
+                return@runOnUiThread
+            }
+
             val dialogMessage = when(connStat) {
                 ConnectionStatus.CONNECTING ->
                     R.string.demo_connection_progress_dialog_connecting
@@ -39,28 +47,36 @@ abstract class BaseActivity : AppCompatActivity() {
                 onCancelAction = cancelListener,
             )
 
-            if (!this@BaseActivity.isFinishing) {
-                connectionStatusModalDialog?.show(supportFragmentManager, null)
-                isDialogVisible = true
-            }
+            connectionStatusModalDialog?.show(supportFragmentManager, MODAL_DIALOG_TAG)
+            isDialogVisible = true
         }
     }
 
     fun setModalDialogMessage(@StringRes message: Int) {
-        runOnUiThread { connectionStatusModalDialog?.setCaption(message) }
+        runOnUiThread {
+            if (connectionStatusModalDialog?.isAdded == true) {
+                connectionStatusModalDialog?.setCaption(message)
+            }
+        }
     }
 
     fun dismissModalDialog() {
         runOnUiThread {
-            if (isDialogVisible) {
-                Timber.e("Attempting to dismiss the dialog")
-                connectionStatusModalDialog?.dismiss()
-                connectionStatusModalDialog = null
-                isDialogVisible = false // Update the visibility flag after dismissing
-            } else {
-                Timber.e("Dialog is not visible, cannot dismiss")
+            if (!isDialogVisible) {
+                return@runOnUiThread
             }
 
+            val dialog = connectionStatusModalDialog
+            connectionStatusModalDialog = null
+            isDialogVisible = false
+
+            if (dialog == null || isFinishing || isDestroyed) {
+                return@runOnUiThread
+            }
+
+            if (dialog.isAdded) {
+                dialog.dismissAllowingStateLoss()
+            }
         }
     }
 

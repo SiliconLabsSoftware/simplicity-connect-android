@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS-style action sheet: options group + separate Cancel card -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingBottom="8dp">
+
+    <!-- Options card -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_floating_sheet"
+        android:orientation="vertical">
+
+        <!-- Title row -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="44dp"
+            android:paddingStart="12dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="12dp">
+
+            <TextView
+                android:id="@+id/tv_cbap_cert_btmsheet_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:fontFamily="@font/stolzl_regular"
+                android:gravity="center"
+                android:text="@string/cbap_cert_binding_dialog_title"
+                android:textColor="@color/silabs_redtheme_subheader_text_color"
+                android:textSize="@dimen/text_size_SM" />
+        </FrameLayout>
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btn_cbap_cert_root"
+            style="@style/ButtonBorderlessRed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/cbap_root_certificate" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/silabs_divider" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btn_cbap_cert_factory"
+            style="@style/ButtonBorderlessRed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/cbap_factory_certificate" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/silabs_divider" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btn_cbap_cert_batch"
+            style="@style/ButtonBorderlessRed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/cbap_batch_certificate" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/silabs_divider" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btn_cbap_cert_device"
+            style="@style/ButtonBorderlessRed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/cbap_device_certificate" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/silabs_divider" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btn_cbap_cert_private_key"
+            style="@style/ButtonBorderlessRed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/cbap_private_key" />
+    </LinearLayout>
+
+    <!-- Gap between options card and Cancel (iOS action sheet) -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="8dp" />
+
+    <!-- Cancel card -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_floating_sheet"
+        android:orientation="vertical">
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btn_cbap_cert_cancel"
+            style="@style/ButtonBorderlessRed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/stolzl_medium"
+            android:text="@string/button_cancel"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+</LinearLayout>

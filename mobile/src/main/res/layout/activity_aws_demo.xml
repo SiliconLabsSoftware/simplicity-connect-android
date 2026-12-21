@@ -6,16 +6,13 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@drawable/modal_bg"
-    tools:context=".features.demo.devkitsensor917.activities.DevKitSensor917Activity">
+    tools:context=".features.demo.awsiot.AWSIOTDemoActivity">
 
-    <!-- Fake Status Bar View -->
     <View
         android:id="@+id/fakeStatusBar"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:background="@color/silabs_redtheme_status_bar_color"
-        app:layout_constraintBottom_toTopOf="@id/appBarLayout"
-        app:layout_constraintTop_toTopOf="parent" />
+        android:background="@color/silabs_redtheme_status_bar_color" />
 
     <View
         android:layout_width="match_parent"
@@ -29,64 +26,76 @@
         android:background="@color/aws_iot_demo_toolbar"
         android:minHeight="?attr/actionBarSize"
         android:theme="?attr/actionBarTheme"
-        app:title="@string/dev_kit_sensor_917_title"
-        app:titleTextColor="#ffff" />
+        app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
+        app:title="@string/aws_dashboard"
+        app:titleTextColor="#ffff">
 
-    <ProgressBar
-        android:id="@+id/aws_iot_load_progress"
-        style="?android:attr/progressBarStyleHorizontal"
+        <include layout="@layout/include_toolbar_show_logs" />
+    </androidx.appcompat.widget.Toolbar>
+
+    <FrameLayout
+        android:id="@+id/log_fragment_container"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:minHeight="6dp"
-        android:indeterminate="true"
-        android:indeterminateTint="@color/silabs_red"
-        android:elevation="8dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:visibility="gone" />
 
     <LinearLayout
-        android:id="@+id/placeholder"
+        android:id="@+id/demo_content_container"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:visibility="visible"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/appBarLayout">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-        <TextView
+        <ProgressBar
+            android:id="@+id/aws_iot_load_progress"
+            style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:padding="@dimen/adapter_item_padding"
-            android:text="@string/matter_scanner_adapter_empty_list_title"
-            android:textColor="@color/adapter_item_title_color"
-            android:textSize="@dimen/text_size_L" />
+            android:minHeight="6dp"
+            android:indeterminate="true"
+            android:indeterminateTint="@color/silabs_red"
+            android:elevation="8dp"
+            android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/tv_empty_scan_action_hint"
+        <LinearLayout
+            android:id="@+id/placeholder"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:gravity="center"
-            android:text="@string/dev_kit_sensor_empty"
-            android:textColor="@color/adapter_item_title_color"
-            android:textSize="@dimen/text_size_SM" />
+            android:orientation="vertical"
+            android:visibility="visible">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:padding="@dimen/adapter_item_padding"
+                android:text="@string/matter_scanner_adapter_empty_list_title"
+                android:textColor="@color/adapter_item_title_color"
+                android:textSize="@dimen/text_size_L" />
+
+            <TextView
+                android:id="@+id/tv_empty_scan_action_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:text="@string/dev_kit_sensor_empty"
+                android:textColor="@color/adapter_item_title_color"
+                android:textSize="@dimen/text_size_SM" />
+
+        </LinearLayout>
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/mqttRv"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipToPadding="false"
+            android:padding="16dp"
+            android:scrollbars="vertical" />
 
     </LinearLayout>
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/mqttRv"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:clipToPadding="false"
-        android:padding="16dp"
-        android:scrollbars="vertical"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/appBarLayout" />
 
 </LinearLayout>

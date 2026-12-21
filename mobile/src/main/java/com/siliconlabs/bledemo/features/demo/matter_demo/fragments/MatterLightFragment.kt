@@ -15,24 +15,28 @@ import androidx.fragment.app.FragmentTransaction
 import androidx.lifecycle.lifecycleScope
 import chip.devicecontroller.ChipClusters
 import chip.devicecontroller.ChipDeviceController
-import chip.devicecontroller.GetConnectedDeviceCallbackJni
 import com.siliconlabs.bledemo.R
-import com.siliconlabs.bledemo.bluetooth.beacon_utils.eddystone.Constants
 import com.siliconlabs.bledemo.databinding.FragmentMatterDoorLightBinding
 import com.siliconlabs.bledemo.features.demo.matter_demo.activities.MatterDemoActivity
 import com.siliconlabs.bledemo.features.demo.matter_demo.controller.GenericChipDeviceListener
+import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterActivityLogListener
+import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterOnOffCommandContext
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResultModel
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterLogValueFormatter
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 
@@ -49,8 +53,9 @@ class MatterLightFragment : Fragment() {
     private lateinit var model: MatterScannedResultModel
     private lateinit var mPrefs: SharedPreferences
     private var currLightStatus: Boolean = false
-    private lateinit var matterLightFragmentJob: Job
-    private val matterLightFragmentScope = CoroutineScope(Dispatchers.Main)
+    private var lastOnOffState: Boolean? = null
+    private var onOffObservationJob: Job? = null
+    private var offlineWatcher: MatterOfflineWatcher? = null
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,29 +84,36 @@ class MatterLightFragment : Fragment() {
     }
 
     private suspend fun checkForDeviceStatus(): Boolean {
-        return withContext(Dispatchers.Default) {
-            // Simulate a time-consuming task
-
-            deviceController.getConnectedDevicePointer(
-                deviceId,
-                object : GetConnectedDeviceCallbackJni.GetConnectedDeviceCallback {
-                    override fun onDeviceConnected(devicePointer: Long) {
-                        model.isDeviceOnline = true
-                        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-                    }
-
-                    override fun onConnectionFailure(nodeId: Long, error: java.lang.Exception?) {
-                        model.isDeviceOnline = false
-                        removeProgress()
-                        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-
-                        showMessageDialog()
-                    }
-                })
-
-            delay(Constants.SCAN_TIMER * 500)
-            true
+        val context = context ?: return false
+        val connected = MatterDeviceReachability.isReachable(context, deviceId)
+        if (!isAdded) {
+            return false
         }
+        model.isDeviceOnline = connected
+        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, connected)
+        if (connected) {
+            matterLogListener()?.onMatterDeviceConnected()
+        } else {
+            removeProgress()
+            showMessageDialog()
+        }
+        return connected
+    }
+
+    private fun startOfflineWatcher() {
+        offlineWatcher?.cancel()
+        offlineWatcher = MatterOfflineWatcher(
+            scope = viewLifecycleOwner.lifecycleScope,
+            context = requireContext(),
+            nodeId = deviceId,
+            isActive = { isAdded },
+            onOffline = {
+                model.isDeviceOnline = false
+                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+                removeProgress()
+                showMessageDialog()
+            },
+        ).also { it.start() }
     }
 
 
@@ -167,6 +179,9 @@ class MatterLightFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         scope = viewLifecycleOwner.lifecycleScope
         deviceController.setCompletionListener(LightChipControllerCallback())
+        // Show bulb immediately; live On/Off tint updates when the first cluster read returns.
+        imageForLightOff()
+        startOfflineWatcher()
         startBackgroundTask()
         binding.btnOn.isLongClickable = false
         binding.btnOff.isLongClickable = false
@@ -198,6 +213,7 @@ class MatterLightFragment : Fragment() {
 
     private val onBackPressedCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
+            if (this@MatterLightFragment.consumeMatterActivityLogBack()) return
             if (isAdded) {
                 if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
                     requireActivity().supportFragmentManager.popBackStack()
@@ -216,15 +232,28 @@ class MatterLightFragment : Fragment() {
     }
 
     private suspend fun sendOnCommandClick() {
+        val commandContext = onOffCommandContext(MatterLogValueFormatter.OnOffCommand.ON)
+        val onCommand = MatterLogValueFormatter.onOffStateOn(requireContext())
+        matterLogListener()?.onMatterOnOffCommandSent(onCommand)
         getOnOffClusterForDevice().on(object : ChipClusters.DefaultClusterCallback {
             override fun onSuccess() {
                 imageForLightOn()
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = onCommand,
+                    result = "Success",
+                    state = onCommand,
+                )
             }
 
             override fun onError(ex: Exception) {
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
                 Timber.tag(TAG).e("ON command failure $ex")
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = onCommand,
+                    result = "Failed",
+                    state = getString(R.string.unknown),
+                )
                 showMessageDialog()
             }
 
@@ -232,15 +261,28 @@ class MatterLightFragment : Fragment() {
     }
 
     private suspend fun sendOffCommandClick() {
+        val commandContext = onOffCommandContext(MatterLogValueFormatter.OnOffCommand.OFF)
+        val offCommand = MatterLogValueFormatter.onOffStateOff(requireContext())
+        matterLogListener()?.onMatterOnOffCommandSent(offCommand)
         getOnOffClusterForDevice().off(object : ChipClusters.DefaultClusterCallback {
             override fun onSuccess() {
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
                 imageForLightOff()
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = offCommand,
+                    result = "Success",
+                    state = offCommand,
+                )
             }
 
             override fun onError(ex: Exception) {
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
                 Timber.tag(TAG).e("OFF command failure $ex")
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = offCommand,
+                    result = "Failed",
+                    state = getString(R.string.unknown),
+                )
                 showMessageDialog()
             }
         })
@@ -248,21 +290,44 @@ class MatterLightFragment : Fragment() {
 
 
     private suspend fun sendToggleCommandClicked() {
+        val commandContext = onOffCommandContext(MatterLogValueFormatter.OnOffCommand.TOGGLE)
+        matterLogListener()?.onMatterOnOffCommandSent(getString(R.string.matter_light_toggle_status))
         getOnOffClusterForDevice().toggle(object : ChipClusters.DefaultClusterCallback {
             override fun onSuccess() {
-                if (currLightStatus) {
+                val resultValue = if (currLightStatus) {
                     imageForLightOff()
+                    MatterLogValueFormatter.onOffStateOff(requireContext())
                 } else {
                     imageForLightOn()
+                    MatterLogValueFormatter.onOffStateOn(requireContext())
                 }
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = getString(R.string.matter_light_toggle_status),
+                    result = "Success",
+                    state = resultValue,
+                )
             }
 
             override fun onError(ex: Exception) {
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
                 Timber.tag(TAG).e("OFF command failure:$ex")
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = getString(R.string.matter_light_toggle_status),
+                    result = "Failed",
+                    state = getString(R.string.unknown),
+                )
             }
 
         })
+    }
+
+    private fun onOffCommandContext(command: MatterLogValueFormatter.OnOffCommand): MatterOnOffCommandContext {
+        return MatterOnOffCommandContext(
+            nodeId = deviceId,
+            endpointId = endpointId,
+            command = command,
+            deviceName = model.matterName,
+        )
     }
 
     private fun imageForLightOff() {
@@ -321,36 +386,75 @@ class MatterLightFragment : Fragment() {
     }
 
     private fun startBackgroundTask() {
-        matterLightFragmentJob = matterLightFragmentScope.launch(Dispatchers.IO) {
-            while (true) {
-                delay(1000)
-                getOnOffClusterForDevice().readOnOffAttribute(object :
-                    ChipClusters.BooleanAttributeCallback {
-                    override fun onSuccess(value: Boolean) {
-                        if (value) {
-                            imageForLightOn()
-                        } else {
-                            imageForLightOff()
-                        }
-                    }
+        onOffObservationJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            var onOffReadLogged = false
+            var onOffSubscriptionStartedLogged = false
+            var firstPoll = true
+            while (coroutineContext.isActive) {
+                // Skip delay before the first read so the icon can update ASAP after commissioning.
+                if (!firstPoll) {
+                    delay(1000)
+                }
+                firstPoll = false
+                try {
+                    getOnOffClusterForDevice().readOnOffAttribute(object :
+                        ChipClusters.BooleanAttributeCallback {
+                        override fun onSuccess(value: Boolean) {
+                            offlineWatcher?.recordSuccess()
+                            if (!isAdded) return
+                            val state = MatterLogValueFormatter.onOffStateLabel(requireContext(), value)
+                            when {
+                                !onOffReadLogged -> {
+                                    onOffReadLogged = true
+                                    matterLogListener()?.onMatterOnOffStateReceived(state, "Read")
+                                    lastOnOffState = value
+                                    if (!onOffSubscriptionStartedLogged) {
+                                        onOffSubscriptionStartedLogged = true
+                                        matterLogListener()?.onMatterOnOffSubscriptionStarted()
+                                    }
+                                }
 
-                    override fun onError(error: java.lang.Exception?) {
-                        println("error $error")
+                                lastOnOffState != value -> {
+                                    lastOnOffState = value
+                                    matterLogListener()?.onMatterOnOffStateReceived(state, "Subscription")
+                                }
+                            }
+                            if (value) {
+                                imageForLightOn()
+                            } else {
+                                imageForLightOff()
+                            }
+                        }
+
+                        override fun onError(error: java.lang.Exception?) {
+                            Timber.tag(TAG).w(error, "OnOff read failed")
+                            offlineWatcher?.recordFailure()
+                        }
+                    })
+                } catch (error: Exception) {
+                    if (isAdded) {
+                        Timber.tag(TAG).w(error, "OnOff read failed")
                     }
-                })
+                    offlineWatcher?.recordFailure()
+                }
             }
         }
     }
 
     private fun stopBackgroundTask() {
-        if (::matterLightFragmentJob.isInitialized && matterLightFragmentJob.isActive) {
-            matterLightFragmentJob.cancel()
-            println("Background task stopped")
-        }
+        onOffObservationJob?.cancel()
+        onOffObservationJob = null
+    }
+
+    private fun matterLogListener(): MatterActivityLogListener? {
+        return activity as? MatterActivityLogListener
     }
 
     override fun onDestroyView() {
+        matterLogListener()?.onMatterLightControlClosed()
         super.onDestroyView()
+        offlineWatcher?.cancel()
+        offlineWatcher = null
         stopBackgroundTask()
     }
 

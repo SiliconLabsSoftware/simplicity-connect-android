@@ -2,7 +2,7 @@ package com.siliconlabs.bledemo.features.demo.matter_demo.utils
 
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentTransaction
-import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterDoorFragment
+import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterDoorLockFragment
 import java.util.Locale
 
 object FragmentUtils {
@@ -37,7 +37,7 @@ object FragmentUtils {
         val activity = fragment.activity
 
         if (activity != null && !activity.isFinishing) {
-            if (fragment is MatterDoorFragment) {
+            if (fragment is MatterDoorLockFragment) {
                 activity.runOnUiThread {
                     if (fragment.isAdded) {
                         val dialog = MessageDialogFragment()

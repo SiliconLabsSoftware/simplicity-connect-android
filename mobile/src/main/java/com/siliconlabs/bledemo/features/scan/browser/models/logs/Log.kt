@@ -7,6 +7,7 @@ import java.util.*
 
 abstract class Log(protected val gatt: BluetoothGatt) {
 
+    val bluetoothGatt: BluetoothGatt get() = gatt
     val deviceAddress: String = gatt.device.address
     val logTime = getTime()
     val logInfo by lazy { generateLogInfo() }

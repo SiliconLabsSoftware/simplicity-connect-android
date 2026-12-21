@@ -215,7 +215,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/ib_edit"
-                    style="@style/Widget.Material3.Button.IconButton"
+                    style="@style/Widget.App.IconButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:contentDescription="@string/label_edit"
@@ -225,7 +225,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/ib_copy"
-                    style="@style/Widget.Material3.Button.IconButton"
+                    style="@style/Widget.App.IconButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="@dimen/space_XS"
@@ -236,7 +236,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/ib_remove"
-                    style="@style/Widget.Material3.Button.IconButton"
+                    style="@style/Widget.App.IconButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="@dimen/space_XS"
@@ -247,7 +247,7 @@
 
                 <com.siliconlabs.bledemo.common.views.ExpandArrow
                     android:id="@+id/expand_arrow"
-                    style="@style/Widget.Material3.Button.IconButton"
+                    style="@style/Widget.App.ExpandArrow"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:contentDescription="@string/content_desc_dropdown_arrow"

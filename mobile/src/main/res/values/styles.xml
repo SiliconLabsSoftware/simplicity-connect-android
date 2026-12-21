@@ -30,6 +30,12 @@
         <item name="tabTextColor">@color/tab_selector</item>
     </style>
 
+    <style name="TextAppearance.ReliabilityTest.Tab" parent="TextAppearance.Silabs.Tab">
+        <item name="android:textSize">11sp</item>
+        <item name="textAllCaps">true</item>
+        <item name="android:textAllCaps">true</item>
+    </style>
+
     <style name="TextAppearance.ScanViewPager.Tab" parent="TextAppearance.Silabs.Tab">
         <item name="textAllCaps">true</item>
         <item name="android:textAllCaps">true</item>
@@ -185,6 +191,19 @@
         <item name="fontFamily">@font/stolzl_medium</item>
     </style>
 
+    <!-- Toolbar overflow popup (Logs / Connection Interval / Request MTU, etc.) -->
+    <style name="TextAppearance.Silabs.PopupMenu" parent="TextAppearance.AppCompat.Light.Widget.PopupMenu.Large">
+        <item name="android:fontFamily">@font/stolzl_regular</item>
+        <item name="fontFamily">@font/stolzl_regular</item>
+    </style>
+
+    <style name="ThemeOverlay.Silabs.ToolbarPopup" parent="ThemeOverlay.AppCompat.Light">
+        <item name="android:textAppearanceLargePopupMenu">@style/TextAppearance.Silabs.PopupMenu</item>
+        <item name="android:textAppearanceSmallPopupMenu">@style/TextAppearance.Silabs.PopupMenu</item>
+        <item name="textAppearanceLargePopupMenu">@style/TextAppearance.Silabs.PopupMenu</item>
+        <item name="textAppearanceSmallPopupMenu">@style/TextAppearance.Silabs.PopupMenu</item>
+    </style>
+
     <style name="MatterButtonBlue" parent="Widget.AppCompat.Button.Colored">
         <item name="android:textSize">@dimen/text_size_SM</item>
         <item name="android:textColor">@color/silabs_white</item>
@@ -305,7 +324,7 @@
     <style name="ButtonBorderlessRed" parent="Widget.AppCompat.Button.Borderless">
         <item name="android:textSize">20sp</item>
         <item name="android:textColor">@color/silabs_red</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">@font/stolzl_medium</item>
         <item name="android:background">?attr/selectableItemBackground</item>
         <item name="android:minHeight">48dp</item>
         <item name="textAllCaps">false</item>
@@ -565,7 +584,7 @@
     <!-- Apply Filters: typography, padding, insets; stroke/corners/colors on view in fragment_filter.xml -->
     <style name="FilterApplyFiltersButton" parent="@style/Widget.MaterialComponents.Button.OutlinedButton">
         <item name="android:minWidth">122dp</item>
-        <item name="android:minHeight">30dp</item>
+        <item name="android:minHeight">48dp</item>
         <item name="android:paddingStart">20dp</item>
         <item name="android:paddingEnd">20dp</item>
         <item name="android:paddingTop">7dp</item>
@@ -611,6 +630,7 @@
     </style>
 
     <style name="dialog_text_note">
+        <item name="android:fontFamily">@font/stolzl_regular</item>
         <item name="android:textSize">@dimen/dialog_text_note_size</item>
         <item name="android:textColor">@color/silabs_dark_gray_text</item>
     </style>
@@ -781,6 +801,24 @@
         <item name="tint">@color/blue_primary</item>
     </style>
 
+    <!-- MaterialComponents theme cannot resolve Material3 color attrs (colorOnSurfaceVariant, etc.). -->
+    <style name="Widget.App.IconButton" parent="Widget.MaterialComponents.Button.TextButton.Icon">
+        <item name="iconTint">@color/action_icon</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="iconPadding">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:padding">4dp</item>
+    </style>
+
+    <style name="Widget.App.ExpandArrow" parent="Widget.App.IconButton">
+        <item name="iconTint">@color/blue_primary</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+
     <style name="edit_text_box">
         <item name="android:background">@drawable/edit_text_box</item>
         <item name="android:paddingHorizontal">@dimen/space_XS</item>
@@ -891,7 +929,6 @@
         <item name="android:ellipsize">end</item>
     </style>
 
-
     <style name="DemoMenuTileBody">
         <item name="android:fontFamily">@font/helvetica_neue_regular</item>
         <item name="fontFamily">@font/helvetica_neue_regular</item>
@@ -899,6 +936,20 @@
         <item name="android:textColor">@color/silabs_redtheme_body_text_color</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="ActivityLogSessionCardTitle">
+        <item name="android:fontFamily">@font/stolzl_medium</item>
+        <item name="android:textColor">@color/silabs_black</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="ActivityLogSessionCardDetail">
+        <item name="android:fontFamily">@font/helvetica_neue_regular</item>
+        <item name="android:textColor">@color/silabs_dark_gray_text</item>
+        <item name="android:textSize">14sp</item>
     </style>
 
     <!-- END OF REDESIGN -->
@@ -1160,5 +1211,28 @@
         <item name="android:textStyle">bold</item>
         <item name="android:fontFamily">@font/stolzl_medium</item>
         <item name="android:textColor">@color/silabs_rebranding_2373_floating_button_text_color</item>
+    </style>
+
+    <style name="ToolbarStyle" parent="Widget.MaterialComponents.Toolbar.Primary">
+        <item name="android:background">@color/silabs_primary_color</item>
+        <item name="titleTextColor">@color/white</item>
+    </style>
+    <style name="DialogHeaderText" parent="TextAppearance.MaterialComponents.Headline6">
+        <item name="android:textColor">@color/primary_text_dark</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="HeadLine" parent="TextAppearance.MaterialComponents.Headline6">
+        <item name="android:textColor">@color/primary_text</item>
+    </style>
+    <style name="ThemeOverlay.CBAP.AlertDialog" parent="@style/ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorPrimary">@color/silabs_primary_color</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/CBAP.AlertDialog.TitleText</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/CBAP.AlertDialog.BodyText</item>
+    </style>
+    <style name="CBAP.AlertDialog.TitleText" parent="@style/TextAppearance.Material3.TitleMedium">
+        <item name="android:textColor">@color/black</item>
+    </style>
+    <style name="CBAP.AlertDialog.BodyText" parent="@style/TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">@color/black</item>
     </style>
 </resources>

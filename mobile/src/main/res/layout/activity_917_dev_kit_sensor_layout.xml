@@ -9,81 +9,134 @@
     android:orientation="vertical"
     tools:context=".features.demo.devkitsensor917.activities.DevKitSensor917Activity">
 
-    <!-- Fake Status Bar View -->
-    <View
-        android:id="@+id/fakeStatusBar"
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/toolbar_container"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:background="@color/silabs_redtheme_status_bar_color" />
+        android:layout_height="wrap_content"
+        android:elevation="@dimen/matter_8dp">
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/matter_1dp"
-        android:background="@color/grey" />
+        <View
+            android:id="@+id/fakeStatusBar"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:background="@color/silabs_redtheme_status_bar_color"
+            app:layout_constraintBottom_toTopOf="@+id/statusBarToolbarSeparator"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
-    <androidx.appcompat.widget.Toolbar
-        android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="@color/silabs_redtheme_tool_bar_color"
-        app:title="@string/dev_kit_sensor_917_title"
-        app:titleTextColor="@color/silabs_white"
-        tools:layout_editor_absoluteX="0dp"
-        tools:layout_editor_absoluteY="0dp" />
+        <View
+            android:id="@+id/statusBarToolbarSeparator"
+            android:layout_width="0dp"
+            android:layout_height="@dimen/matter_1dp"
+            android:background="@color/grey"
+            app:layout_constraintBottom_toTopOf="@id/toolbar"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/fakeStatusBar" />
 
-    <!-- Fills space below toolbar; placeholder overlays centered when active -->
+        <androidx.appcompat.widget.Toolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="@color/silabs_redtheme_tool_bar_color"
+            android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/statusBarToolbarSeparator"
+            app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
+            app:title="@string/dev_kit_sensor_917_title"
+            app:titleTextColor="@color/silabs_white" />
+
+        <ImageView
+            android:id="@+id/showLogs"
+            android:layout_width="@dimen/matter_36dp"
+            android:layout_height="@dimen/matter_36dp"
+            android:layout_marginEnd="@dimen/matter_15dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/activity_log"
+            android:focusable="true"
+            android:padding="@dimen/matter_5dp"
+            android:scaleType="fitCenter"
+            app:layout_constraintBottom_toBottomOf="@id/toolbar"
+            app:layout_constraintEnd_toEndOf="@id/toolbar"
+            app:layout_constraintTop_toTopOf="@id/toolbar"
+            app:srcCompat="@drawable/redesign_ic_menu_device_services_logs"
+            app:tint="@color/silabs_white" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <ScrollView
-            android:id="@+id/env_grid_place"
-            style="@style/match"
-            android:fillViewport="true">
-
-            <androidx.gridlayout.widget.GridLayout
-                android:id="@+id/env_grid"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingLeft="@dimen/iodemo_margin"
-                android:paddingTop="@dimen/iodemo_margin"
-                android:paddingRight="@dimen/iodemo_margin"
-                android:paddingBottom="@dimen/iodemo_margin"
-                android:visibility="gone"
-                grid:columnCount="3"
-                grid:layout_columnWeight="1" />
-        </ScrollView>
-
-        <LinearLayout
-            android:id="@+id/placeholder"
+        <FrameLayout
+            android:id="@+id/log_fragment_container"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:padding="@dimen/matter_24dp"
-            android:visibility="gone"
-            tools:visibility="visible">
+            android:visibility="gone" />
 
-        <TextView
+        <LinearLayout
+            android:id="@+id/demo_content_container"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:padding="@dimen/adapter_item_padding"
-            android:text="@string/matter_scanner_adapter_empty_list_title"
-            android:fontFamily="@font/stolzl_regular"
-            android:textColor="@color/adapter_item_title_color"
-            android:textSize="@dimen/text_size_L" />
+            android:layout_height="match_parent"
+            android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/tv_empty_scan_action_hint"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
-                android:gravity="center"
-                android:text="@string/dev_kit_sensor_empty"
-                android:textColor="@color/adapter_item_title_color"
-                android:textSize="@dimen/text_size_SM" />
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <ScrollView
+                    android:id="@+id/env_grid_place"
+                    style="@style/match"
+                    android:fillViewport="true">
+
+                    <androidx.gridlayout.widget.GridLayout
+                        android:id="@+id/env_grid"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingLeft="@dimen/iodemo_margin"
+                        android:paddingTop="@dimen/iodemo_margin"
+                        android:paddingRight="@dimen/iodemo_margin"
+                        android:paddingBottom="@dimen/iodemo_margin"
+                        android:visibility="gone"
+                        grid:columnCount="3"
+                        grid:layout_columnWeight="1" />
+                </ScrollView>
+
+                <LinearLayout
+                    android:id="@+id/placeholder"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="@dimen/matter_24dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/stolzl_regular"
+                        android:gravity="center"
+                        android:padding="@dimen/adapter_item_padding"
+                        android:text="@string/matter_scanner_adapter_empty_list_title"
+                        android:textColor="@color/adapter_item_title_color"
+                        android:textSize="@dimen/text_size_L" />
+
+                    <TextView
+                        android:id="@+id/tv_empty_scan_action_hint"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal"
+                        android:gravity="center"
+                        android:text="@string/dev_kit_sensor_empty"
+                        android:textColor="@color/adapter_item_title_color"
+                        android:textSize="@dimen/text_size_SM" />
+                </LinearLayout>
+            </FrameLayout>
         </LinearLayout>
     </FrameLayout>
 

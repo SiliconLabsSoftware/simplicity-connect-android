@@ -25,8 +25,9 @@ import com.siliconlabs.bledemo.features.scan.browser.views.ServiceItemContainer
 import com.siliconlabs.bledemo.utils.*
 import java.util.*
 
-abstract class ServicesFragment(private val isRemote: Boolean) :
-    Fragment(R.layout.fragment_services) {
+abstract class ServicesFragment : Fragment(R.layout.fragment_services) {
+
+    protected abstract val isRemote: Boolean
 
     protected lateinit var binding: FragmentServicesBinding
 
@@ -120,12 +121,21 @@ abstract class ServicesFragment(private val isRemote: Boolean) :
 
     private val serviceContainerCallback = object : ServiceItemContainer.Callback {
         override fun onRenameClicked(container: ServiceItemContainer) {
+            val previousName = container.getServiceName()
+            val uuid = UuidUtils.getUuidText(container.service.uuid)
             DictionaryEntryEditDialog(
-                container.getServiceName(),
-                UuidUtils.getUuidText(container.service.uuid),
+                previousName,
+                uuid,
                 Mapping.Type.SERVICE,
                 object : MappingCallback {
                     override fun onNameChanged(mapping: Mapping) {
+                        if (mapping.name != previousName) {
+                            (activity as? DeviceServicesActivity)?.logBleBrowserServiceRenamed(
+                                uuid,
+                                previousName,
+                                mapping.name,
+                            )
+                        }
                         container.setServiceName(mapping.name)
                         serviceNamesMap[mapping.uuid] = mapping
                     }
@@ -136,12 +146,21 @@ abstract class ServicesFragment(private val isRemote: Boolean) :
 
     private val characteristicContainerCallback = object : CharacteristicItemContainer.Callback {
         override fun onRenameClicked(container: CharacteristicItemContainer) {
+            val previousName = container.getCharacteristicName()
+            val uuid = UuidUtils.getUuidText(container.characteristic.uuid)
             DictionaryEntryEditDialog(
-                container.getCharacteristicName(),
-                UuidUtils.getUuidText(container.characteristic.uuid),
+                previousName,
+                uuid,
                 Mapping.Type.CHARACTERISTIC,
                 object : MappingCallback {
                     override fun onNameChanged(mapping: Mapping) {
+                        if (mapping.name != previousName) {
+                            (activity as? DeviceServicesActivity)?.logBleBrowserCharacteristicRenamed(
+                                uuid,
+                                previousName,
+                                mapping.name,
+                            )
+                        }
                         container.setCharacteristicName(mapping.name)
                         characteristicNamesMap[mapping.uuid] = mapping
                     }

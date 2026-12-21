@@ -1,6 +1,5 @@
 package com.siliconlabs.bledemo.features.demo.matter_demo.fragments
 
-import android.annotation.SuppressLint
 import android.content.Context.MODE_PRIVATE
 import android.content.Intent
 import android.content.SharedPreferences
@@ -27,19 +26,24 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.activities.MatterDemoAc
 import com.siliconlabs.bledemo.features.demo.matter_demo.adapters.MatterScannedResultAdapter
 import com.siliconlabs.bledemo.features.demo.matter_demo.dishwasher_demo.view.MatterDishwasherFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.dishwasher_demo.view.MatterDishwasherFragment.Companion.DISHWASHER_PREF
-import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterOvenFragment
-import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterRangeHoodFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.evse.ui.EVFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResultModel
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterTextAlertDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.RecyclerViewMargin
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
 import com.siliconlabs.bledemo.utils.CustomToastManager
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
+import kotlin.coroutines.resume
 
 
 class MatterScannedResultFragment : Fragment() {
@@ -74,17 +78,6 @@ class MatterScannedResultFragment : Fragment() {
         scope = viewLifecycleOwner.lifecycleScope
         binding = FragmentMatterScannedResultsBinding.inflate(inflater, container, false)
         return binding.root
-    }
-
-    inner class ChipUnpairDeviceCallback : UnpairDeviceCallback {
-        override fun onError(status: Int, remoteDeviceId: Long) {
-            Timber.tag(TAG).e("onError : $remoteDeviceId, $status")
-        }
-
-        override fun onSuccess(remoteDeviceId: Long) {
-            Timber.tag(TAG).d("onSuccess : $remoteDeviceId")
-            showMessages(R.string.matter_device_unpair)
-        }
     }
 
     private fun showMessages(msgId: Int) {
@@ -155,6 +148,9 @@ class MatterScannedResultFragment : Fragment() {
             deviceList.clear()
             deviceList.addAll(uniqueDevices)
             Timber.tag(TAG).e("+ deviceList $deviceList")
+            binding.recyclerViewScannedDevices.visibility = View.VISIBLE
+            binding.placeholder.visibility = View.GONE
+            binding.tvQuickStartHyperlink.visibility = View.GONE
             matterAdapter = MatterScannedResultAdapter(deviceList)
             binding.recyclerViewScannedDevices.scrollBarStyle = View.SCROLLBARS_INSIDE_OVERLAY
             binding.recyclerViewScannedDevices.adapter = matterAdapter
@@ -182,30 +178,89 @@ class MatterScannedResultFragment : Fragment() {
                 }
             })
         } else {
+            binding.recyclerViewScannedDevices.adapter = null
+            binding.recyclerViewScannedDevices.visibility = View.GONE
             binding.placeholder.visibility = View.VISIBLE
             binding.tvQuickStartHyperlink.visibility = View.VISIBLE
         }
     }
 
 
+    private var deleteInProgress = false
+
     private fun performDeleteConfirmed() {
-        Timber.tag(TAG).d("deviceList   $deviceList")
-        deviceList.removeAt(pos)
-        binding.recyclerViewScannedDevices.adapter?.notifyItemRemoved(pos)
-        Timber.tag(TAG).d("deviceList removed elem $deviceList")
-        scope.launch {
-            deviceController.unpairDeviceCallback(deviceId, ChipUnpairDeviceCallback())
+        if (deleteInProgress || pos !in deviceList.indices) return
+        val removedDeviceId = deviceList[pos].deviceId
+        val wasOnline = deviceList[pos].isDeviceOnline
+        deleteInProgress = true
+        Timber.tag(TAG).d("deviceList before unpair $deviceList")
+
+        if (!wasOnline) {
+            // An unreachable device never reports back from unpairDeviceCallback, so drop it
+            // locally right away and let the fabric removal attempt finish in the background.
+            scope.launch { requestUnpair(removedDeviceId) }
+            deleteInProgress = false
+            removeDeviceLocally(removedDeviceId)
+            return
         }
 
-        matterAdapter.notifyDataSetChanged()
-        SharedPrefsUtils.saveDevicesToPref(mPrefs, deviceList)
-        if (null != dishwasherPref) {
-            SharedPrefsUtils.clearDishwasherSharedPreferences(dishwasherPref)
+        scope.launch {
+            requestUnpair(removedDeviceId)
+            withContext(NonCancellable + Dispatchers.Main) {
+                deleteInProgress = false
+                removeDeviceLocally(removedDeviceId)
+            }
         }
+    }
+
+    private suspend fun requestUnpair(removedDeviceId: Long) {
+        try {
+            val completed = withTimeoutOrNull(UNPAIR_TIMEOUT_MS) { unpairDevice(removedDeviceId) }
+            if (completed == null) {
+                Timber.tag(TAG).w("Unpair timed out for device $removedDeviceId")
+            }
+        } catch (error: Exception) {
+            Timber.tag(TAG).e(error, "Unpair failed for device $removedDeviceId")
+        }
+    }
+
+    private fun removeDeviceLocally(removedDeviceId: Long) {
+        val index = deviceList.indexOfFirst { it.deviceId == removedDeviceId }
+        if (index >= 0) {
+            deviceList.removeAt(index)
+        }
+        SharedPrefsUtils.saveDevicesToPref(mPrefs, deviceList)
+        SharedPrefsUtils.clearDishwasherSharedPreferences(dishwasherPref)
+        Timber.tag(TAG).d("deviceList after unpair $deviceList")
+        if (!isAdded) return
+        if (index >= 0) {
+            binding.recyclerViewScannedDevices.adapter?.notifyItemRemoved(index)
+        }
+        matterAdapter.notifyDataSetChanged()
         if (deviceList.isEmpty()) {
             requireActivity().finish()
+        } else {
+            setListDisplay()
         }
-        setListDisplay()
+    }
+
+    private suspend fun unpairDevice(deviceId: Long) = suspendCancellableCoroutine { continuation ->
+        deviceController.unpairDeviceCallback(deviceId, object : UnpairDeviceCallback {
+            override fun onSuccess(remoteDeviceId: Long) {
+                Timber.tag(TAG).d("onSuccess : $remoteDeviceId")
+                showMessages(R.string.matter_device_unpair)
+                if (continuation.isActive) {
+                    continuation.resume(Unit)
+                }
+            }
+
+            override fun onError(status: Int, remoteDeviceId: Long) {
+                Timber.tag(TAG).e("onError : $remoteDeviceId, $status")
+                if (continuation.isActive) {
+                    continuation.resume(Unit)
+                }
+            }
+        })
     }
 
 
@@ -239,7 +294,7 @@ class MatterScannedResultFragment : Fragment() {
             }
 
             DOOR_LOCK_TYPE -> {
-                val matterDoorFragment = MatterDoorFragment.newInstance()
+                val matterDoorFragment = MatterDoorLockFragment.newInstance()
                 FragmentUtils.getHost(
                     this@MatterScannedResultFragment,
                     Callback::class.java
@@ -247,11 +302,11 @@ class MatterScannedResultFragment : Fragment() {
             }
 
             OCCUPANCY_SENSOR_TYPE -> {
-                val matterOccupancySensorFragment = MatterOccupancySensorFragment.newInstance()
+                val matterMultipleSensorFragment = MatterMultipleSensorFragment.newInstance()
                 FragmentUtils.getHost(
                     this@MatterScannedResultFragment,
                     Callback::class.java
-                ).navigateToDemo(matterOccupancySensorFragment, model)
+                ).navigateToDemo(matterMultipleSensorFragment, model)
             }
 
             CONTACT_SENSOR_TYPE -> {
@@ -270,7 +325,7 @@ class MatterScannedResultFragment : Fragment() {
                 ).navigateToDemo(matterTemperatureSensorFragment, model)
             }
 
-            DIMMABLE_PLUG_IN_UNIT_TYPE -> {
+            DIMMABLE_PLUG_IN_UNIT_TYPE, ON_OFF_PLUG_IN_UNIT_TYPE -> {
                 val matterPlugFragment = MatterPlugFragment.newInstance()
                 FragmentUtils.getHost(
                     this@MatterScannedResultFragment,
@@ -286,7 +341,7 @@ class MatterScannedResultFragment : Fragment() {
                 ).navigateToDemo(matterDishwasherFragment, model)
             }
 
-            OVEN -> {
+            OVEN, MICROWAVE_OVEN -> {
                 val matterOvenFragment = MatterOvenFragment.newInstance()
                 FragmentUtils.getHost(
                     this@MatterScannedResultFragment,
@@ -339,6 +394,7 @@ class MatterScannedResultFragment : Fragment() {
 
     private val onBackPressedCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
+            if (this@MatterScannedResultFragment.consumeMatterActivityLogBack()) return
             requireActivity().finish()
         }
     }
@@ -395,6 +451,7 @@ class MatterScannedResultFragment : Fragment() {
         private const val ARG_DEVICE_LIST = "device_list"
         private const val TAG = "MatterScannedResultFragment"
         private const val TAG_DELETE_DEVICE_DIALOG = "MatterDeleteDeviceDialog"
+        private const val UNPAIR_TIMEOUT_MS = 10_000L
         private const val MATTER_URL = "https://docs.silabs.com/matter/2.1.0/matter-overview"
 
 

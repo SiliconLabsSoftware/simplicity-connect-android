@@ -4,7 +4,7 @@ import com.siliconlabs.bledemo.utils.toBitSet
 
 data class PingInfo(
     val eslId: Int,
-    val groupId: String,
+    val groupId: Int,
     val tlvResponseBasicState: Int,
     val serviceNeeded: Boolean,
     val synchronized: Boolean,
@@ -15,8 +15,8 @@ data class PingInfo(
 ) {
     companion object {
         fun parse(characteristicData: ByteArray): PingInfo = characteristicData.let {
-            val eslId = it[0].toInt()
-            val groupId = it[1].toString()
+            val eslId = it[0].toUByte().toInt()
+            val groupId = it[1].toUByte().toInt()
             val tlvResponseBasicState = it[2].toInt()
 
             val basicStateResponseData = if (tlvResponseBasicState == CORRECT_TLV_RESP_BASIC_STATE) {

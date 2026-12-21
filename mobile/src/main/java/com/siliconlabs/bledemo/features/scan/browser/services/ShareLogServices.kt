@@ -20,6 +20,7 @@ class ShareLogServices : Service() {
 
     private var serviceLooper: Looper? = null
     private var serviceHandler: ServiceHandler? = null
+    private var logTextOverride: String? = null
 
     // Handler that receives messages from the thread
     private inner class ServiceHandler(looper: Looper?) : Handler(looper!!) {
@@ -53,6 +54,7 @@ class ShareLogServices : Service() {
     }
 
     override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
+        logTextOverride = intent.getStringExtra(EXTRA_LOG_TEXT)
       // Toast.makeText(this, resources.getString(R.string.Preparing_logs_please_wait), Toast.LENGTH_SHORT).show()
         CoroutineScope(Dispatchers.Main).launch {
             CustomToastManager.show(applicationContext,resources.getString(R.string.Preparing_logs_please_wait),5000)
@@ -68,6 +70,7 @@ class ShareLogServices : Service() {
     }
 
     private fun parseLogsToText(): String? {
+        logTextOverride?.let { return it }
         val sb = StringBuilder()
         return try {
             Constants.LOGS.forEach {
@@ -83,5 +86,9 @@ class ShareLogServices : Service() {
             }
             null
         }
+    }
+
+    companion object {
+        const val EXTRA_LOG_TEXT = "extra_log_text"
     }
 }

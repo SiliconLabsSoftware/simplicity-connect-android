@@ -2,9 +2,38 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <item
+        android:id="@+id/menu_icon_scroll_to_top"
+        android:icon="@drawable/ic_activity_log_scroll_to_top"
+        android:title="@string/activity_log_scroll_to_top"
+        app:iconTint="@color/menu_icon"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/menu_icon_scroll_to_bottom"
+        android:icon="@drawable/ic_activity_log_scroll_to_bottom"
+        android:title="@string/activity_log_scroll_to_bottom"
+        app:iconTint="@color/menu_icon"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/menu_icon_toggle_log_details"
+        android:icon="@drawable/ic_activity_log_visibility_off"
+        android:title="@string/activity_log_hide_details"
+        app:iconTint="@color/menu_icon"
+        app:showAsAction="ifRoom" />
+
     <item android:id="@+id/menu_icon_clear_logs"
         android:icon="@drawable/clear_logs"
         android:title="@string/menu_icon_clear_logs"
+        app:iconTint="@color/menu_icon"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/menu_icon_export_logs"
+        android:icon="@drawable/redesign_ic_menu_export"
+        android:title="@string/button_export"
+        app:iconTint="@color/menu_icon"
         app:showAsAction="ifRoom" />
 
 </menu>

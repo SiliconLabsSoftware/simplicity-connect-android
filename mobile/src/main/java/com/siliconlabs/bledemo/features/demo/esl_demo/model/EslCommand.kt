@@ -45,7 +45,13 @@ enum class EslCommand(val code: Int, val message: String) {
     /**
      * Delete ESL Tag from the list of tags maintained by ESL Access Point
      */
-    REMOVE(9, "unassociate");
+    REMOVE(9, "unassociate"),
+
+    /**
+     * Cancel pending timed LED / display commands on a tag or group (`delete_timed`).
+     * Response opcode may vary by AP firmware; ViewModel also tracks last sent command.
+     */
+    DELETE_TIMED(10, "delete_timed");
 
 
     companion object {

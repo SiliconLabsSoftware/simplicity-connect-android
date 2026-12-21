@@ -327,7 +327,10 @@ private fun ModePicker(
             ) {
                 RadioButton(
                     selected = modeId == currentId,
-                    onClick = { onSelect(modeId) }
+                    onClick = { onSelect(modeId) },
+                    colors = RadioButtonDefaults.colors(
+                        selectedColor = colorResource(R.color.silabs_redtheme_primary_color),
+                    ),
                 )
                 Text(
                     label,
@@ -353,10 +356,17 @@ private fun ModePicker(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
         ) {
-            TextButton(onClick = onCancel) { Text("Cancel",style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = FontFamily(Font(R.font.stolzl_regular)),
-                fontWeight = FontWeight.Normal, fontSize = 12.sp
-            ), color = colorResource(R.color.silabs_redtheme_checkbox_text_color)) }
+            TextButton(onClick = onCancel) {
+                Text(
+                    "Cancel",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = FontFamily(Font(R.font.stolzl_regular)),
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 16.sp,
+                    ),
+                    color = colorResource(R.color.silabs_redtheme_primary_color),
+                )
+            }
         }
     }
 }

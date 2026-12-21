@@ -21,6 +21,7 @@ import com.siliconlabs.bledemo.databinding.FragmentWifiThroughPutDetailScreenBin
 import com.siliconlabs.bledemo.features.demo.throughput.views.SpeedView
 import com.siliconlabs.bledemo.features.demo.wifi_throughput.activities.WifiThroughputActivity
 import com.siliconlabs.bledemo.features.demo.wifi_throughput.adapter.WifiThroughputAdapter
+import com.siliconlabs.bledemo.features.demo.wifi_throughput.model.WifiThroughputActivityLogListener
 import com.siliconlabs.bledemo.features.demo.wifi_throughput.utils.ThroughputUtils
 import com.siliconlabs.bledemo.features.demo.wifi_throughput.viewmodel.WifiThroughputViewModel
 import com.siliconlabs.bledemo.utils.CustomToastManager
@@ -47,6 +48,12 @@ class WifiThroughPutDetailScreen : Fragment() {
     private val viewModel : WifiThroughputViewModel by viewModels()
     var list: MutableList<String> = mutableListOf()
     var throughPutTestModeDownload = false
+    private var activityLogTestActive = false
+    private var loggedWaiting = false
+    private var loggedConnected = false
+    private var loggedCompleted = false
+    private var loggedPerSecondCount = 0
+    private var testCancelledLogged = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
     }
@@ -64,7 +71,6 @@ class WifiThroughPutDetailScreen : Fragment() {
 
         mBundle = arguments
 
-
         updateThroughPutSpeed()
 
         binding.wifiTpMainLayout.setOnClickListener{
@@ -73,9 +79,10 @@ class WifiThroughPutDetailScreen : Fragment() {
 
         viewModel.isConnceted()
             .observe(viewLifecycleOwner) {
-                if (it){
+                if (it) {
                     binding.connectionStatus.visibility = View.GONE
-                }else{
+                    logActivityConnected()
+                } else {
                     binding.connectionStatus.visibility = View.VISIBLE
                 }
             }
@@ -84,12 +91,13 @@ class WifiThroughPutDetailScreen : Fragment() {
         val recyclerView =  binding.incrementalLog
         recyclerView.layoutManager = LinearLayoutManager(requireContext())
         recyclerView.adapter = customAdapter
-        viewModel.updateLogsPerSecond().observe(viewLifecycleOwner){
-            customAdapter.submitList(it)
+        viewModel.updateLogsPerSecond().observe(viewLifecycleOwner) { samples ->
+            customAdapter.submitList(samples)
             recyclerView.visibility = View.VISIBLE
-            if (it.isNotEmpty()){
+            if (samples.isNotEmpty()) {
                 binding.headers.visibility = View.VISIBLE
-                recyclerView.smoothScrollToPosition(it.size - 1)
+                recyclerView.smoothScrollToPosition(samples.size - 1)
+                logNewPerSecondSamples(samples)
             }
         }
 
@@ -103,10 +111,9 @@ class WifiThroughPutDetailScreen : Fragment() {
         }
 
         binding.cancel.setOnClickListener {
-            //dialog?.dismiss()
+            notifyTestCancelled()
             viewModel.stop()
-            var fm : FragmentManager = requireActivity().supportFragmentManager
-            fm.popBackStack()
+            requireActivity().supportFragmentManager.popBackStack()
         }
 
         viewModel.updateFinalResult().observe(viewLifecycleOwner){
@@ -126,6 +133,7 @@ class WifiThroughPutDetailScreen : Fragment() {
                 }
                 val throughPutAchieved = "<font color=${context?.getColor(R.color.masala)}>${getString(R.string.throughput_achieved)}</font>: @ ${it.get("bandwidth")} ${getString(R.string.mbps_in_30_successfully)}"
                 binding.finalAcheievedBandvidth.text = Html.fromHtml(throughPutAchieved,HtmlCompat.FROM_HTML_MODE_LEGACY)
+                logActivityTestCompleted(it)
             }
         }
 
@@ -145,8 +153,8 @@ class WifiThroughPutDetailScreen : Fragment() {
         }
 
         viewModel.waitingForConnection().observe(viewLifecycleOwner) { role ->
-            // Show waiting message before connection is established
             if (role != null) {
+                logActivityWaiting(role == "client")
                 val waitingMessage = if (role == "client") {
                     "<b>${getString(R.string.waiting_for_client)}</b>"
                 } else {
@@ -162,6 +170,7 @@ class WifiThroughPutDetailScreen : Fragment() {
             if (it){
                 binding.start.isEnabled = true
                 recyclerView.visibility = View.GONE
+                logActivityConnectionFailed()
                // binding.finalResultLl.visibility = View.GONE
                 /*Toast.makeText(context,
                     getString(R.string.connection_couldn_t_be_established), Toast.LENGTH_LONG).show()*/
@@ -178,6 +187,7 @@ class WifiThroughPutDetailScreen : Fragment() {
             if (it){
                 binding.start.isEnabled = true
                 recyclerView.visibility = View.GONE
+                logActivityTlsZeroBytes()
                 // binding.finalResultLl.visibility = View.GONE
                 /*Toast.makeText(context,
                     getString(R.string.ensure_right_combination_of_fw_is_flashed), Toast.LENGTH_LONG).show()*/
@@ -196,15 +206,20 @@ class WifiThroughPutDetailScreen : Fragment() {
     private fun startThroughPutServer() {
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             mBundle?.let {
+                val modeLabel = it.getString(ThroughputUtils.throughPutType).orEmpty()
+                val ip = it.getString(ThroughputUtils.ipAddress).orEmpty()
+                val port = it.getString(ThroughputUtils.portNumber).orEmpty()
+                withContext(Dispatchers.Main) {
+                    (activity as? WifiThroughputActivity)?.updateActionBarTitle(modeLabel)
+                }
                 if (it.getString(ThroughputUtils.throughPutType)?.equals(
                         ThroughputUtils.THROUGHPUT_TYPE_TCP_UPLOAD,
                         ignoreCase = true
                     ) == true
                 ) {
                     throughPutTestModeDownload = false
-                    //set the actionBar title
+                    beginActivityLogTest(modeLabel, ip, port)
                     withContext(Dispatchers.Main) {
-                        (activity as? WifiThroughputActivity)?.updateActionBarTitle(it.getString(ThroughputUtils.throughPutType).toString())
                         binding.connectionStatus.visibility = View.VISIBLE
                         if(binding.connectionStatus.isVisible){
                             binding.connectionStatusTv.text = getString(R.string.waiting_for_client_to_connect)
@@ -219,10 +234,9 @@ class WifiThroughPutDetailScreen : Fragment() {
                         ignoreCase = true
                     ) == true
                 ) {
-                    //set the actionBar title
                     throughPutTestModeDownload = true
+                    beginActivityLogTest(modeLabel, ip, port)
                     withContext(Dispatchers.Main) {
-                        (activity as? WifiThroughputActivity)?.updateActionBarTitle(it.getString(ThroughputUtils.throughPutType).toString())
                         binding.connectionStatus.visibility = View.VISIBLE
                         if(binding.connectionStatus.isVisible){
                             binding.connectionStatusTv.text = getString(R.string.wifi_throughput_connecting_status)
@@ -235,10 +249,9 @@ class WifiThroughPutDetailScreen : Fragment() {
                         ignoreCase = true
                     ) == true
                 ) {
-                    //set the actionBar title
                     throughPutTestModeDownload = false
+                    beginActivityLogTest(modeLabel, ip, port)
                     withContext(Dispatchers.Main) {
-                        (activity as? WifiThroughputActivity)?.updateActionBarTitle(it.getString(ThroughputUtils.throughPutType).toString())
                         binding.connectionStatus.visibility = View.VISIBLE
                         if(binding.connectionStatus.isVisible){
                             binding.connectionStatusTv.text = getString(R.string.waiting_for_client_to_connect)
@@ -255,10 +268,9 @@ class WifiThroughPutDetailScreen : Fragment() {
                         ignoreCase = true
                     ) == true
                 ) {
-                    //set the actionBar title
                     throughPutTestModeDownload = true
+                    beginActivityLogTest(modeLabel, ip, port)
                     withContext(Dispatchers.Main) {
-                        (activity as? WifiThroughputActivity)?.updateActionBarTitle(it.getString(ThroughputUtils.throughPutType).toString())
                         binding.connectionStatus.visibility = View.VISIBLE
                         if(binding.connectionStatus.isVisible){
                             binding.connectionStatusTv.text = getString(R.string.wifi_throughput_connecting_status)
@@ -273,10 +285,9 @@ class WifiThroughPutDetailScreen : Fragment() {
                         ignoreCase = true
                     ) == true
                 ) {
-                    //set the actionBar title
                     throughPutTestModeDownload = false
+                    beginActivityLogTest(modeLabel, ip, port)
                     withContext(Dispatchers.Main) {
-                        (activity as? WifiThroughputActivity)?.updateActionBarTitle(it.getString(ThroughputUtils.throughPutType).toString())
                         binding.connectionStatus.visibility = View.VISIBLE
                         if(binding.connectionStatus.isVisible){
                             binding.connectionStatusTv.text = getString(R.string.waiting_for_client_to_connect)
@@ -293,10 +304,9 @@ class WifiThroughPutDetailScreen : Fragment() {
                         ignoreCase = true
                     ) == true
                 ) {
-                    //set the actionBar title
                     throughPutTestModeDownload = true
+                    beginActivityLogTest(modeLabel, ip, port)
                     withContext(Dispatchers.Main) {
-                        (activity as? WifiThroughputActivity)?.updateActionBarTitle(it.getString(ThroughputUtils.throughPutType).toString())
                         binding.connectionStatus.visibility = View.VISIBLE
                         if(binding.connectionStatus.isVisible){
                             binding.connectionStatusTv.text = getString(R.string.waiting_for_client_to_connect)
@@ -314,6 +324,76 @@ class WifiThroughPutDetailScreen : Fragment() {
                 }
             }
         }
+    }
+
+    fun notifyTestCancelled() {
+        if (testCancelledLogged || !activityLogTestActive) return
+        testCancelledLogged = true
+        activityLogTestActive = false
+        activityLogListener()?.onWifiThroughputTestCancelled()
+    }
+
+    private fun activityLogListener(): WifiThroughputActivityLogListener? {
+        return activity as? WifiThroughputActivityLogListener
+    }
+
+    private fun beginActivityLogTest(modeLabel: String, ipAddress: String, port: String) {
+        activityLogTestActive = true
+        loggedWaiting = false
+        loggedConnected = false
+        loggedCompleted = false
+        loggedPerSecondCount = 0
+        testCancelledLogged = false
+        activityLogListener()?.onWifiThroughputTestStarted(modeLabel, ipAddress, port)
+    }
+
+    private fun logActivityWaiting(waitingForClient: Boolean) {
+        if (!activityLogTestActive || loggedWaiting) return
+        loggedWaiting = true
+        activityLogListener()?.onWifiThroughputWaitingForConnection(waitingForClient)
+    }
+
+    private fun logActivityConnected() {
+        if (!activityLogTestActive || loggedConnected) return
+        loggedConnected = true
+        activityLogListener()?.onWifiThroughputConnected(null)
+    }
+
+    private fun logNewPerSecondSamples(samples: List<String>) {
+        if (!activityLogTestActive) return
+        while (loggedPerSecondCount < samples.size) {
+            val sample = samples[loggedPerSecondCount]
+            loggedPerSecondCount++
+            val parts = sample.split(",")
+            if (parts.size >= 3) {
+                activityLogListener()?.onWifiThroughputPerSecondSample(
+                    parts[0].trim(),
+                    parts[1].trim(),
+                    parts[2].trim(),
+                )
+            }
+        }
+    }
+
+    private fun logActivityTestCompleted(result: Map<String, String>) {
+        if (!activityLogTestActive || loggedCompleted) return
+        loggedCompleted = true
+        activityLogTestActive = false
+        val totalBytes = result["transfer"]?.toLongOrNull() ?: 0L
+        val bandwidth = result["bandwidth"].orEmpty()
+        activityLogListener()?.onWifiThroughputTestCompleted(totalBytes, bandwidth)
+    }
+
+    private fun logActivityConnectionFailed() {
+        if (!activityLogTestActive) return
+        activityLogTestActive = false
+        activityLogListener()?.onWifiThroughputConnectionFailed()
+    }
+
+    private fun logActivityTlsZeroBytes() {
+        if (!activityLogTestActive) return
+        activityLogTestActive = false
+        activityLogListener()?.onWifiThroughputTlsZeroBytes()
     }
 
     private fun updateThroughPutSpeed() {

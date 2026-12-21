@@ -18,9 +18,7 @@ import androidx.fragment.app.FragmentTransaction
 import androidx.lifecycle.lifecycleScope
 import chip.devicecontroller.ChipClusters
 import chip.devicecontroller.ChipDeviceController
-import chip.devicecontroller.GetConnectedDeviceCallbackJni
 import com.siliconlabs.bledemo.R
-import com.siliconlabs.bledemo.bluetooth.beacon_utils.eddystone.Constants
 import com.siliconlabs.bledemo.databinding.FragmentMatterTemperatureSensorBinding
 import com.siliconlabs.bledemo.features.demo.matter_demo.activities.MatterDemoActivity
 import com.siliconlabs.bledemo.features.demo.matter_demo.controller.GenericChipDeviceListener
@@ -28,10 +26,14 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFr
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment.Companion.INIT
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment.Companion.ON_OFF_CLUSTER_ENDPOINT
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannerFragment.Companion.SPACE
+import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterActivityLogListener
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResultModel
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
 import com.siliconlabs.bledemo.utils.CustomToastManager
@@ -40,7 +42,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.annotations.NotNull
 import timber.log.Timber
 
@@ -58,6 +59,21 @@ class MatterTemperatureSensorFragment : Fragment() {
     private var endpointId: Int = ON_OFF_CLUSTER_ENDPOINT
     private lateinit var model: MatterScannedResultModel
     private var customProgressDialog: CustomProgressDialog? = null
+    private var controlClosedLogged = false
+    private var temperatureReadLogged = false
+    private var temperatureSubscriptionStartedLogged = false
+    private var lastTemperatureDisplay: String? = null
+    private var offlineWatcher: MatterOfflineWatcher? = null
+
+    private fun matterLogListener(): MatterActivityLogListener? {
+        return activity as? MatterActivityLogListener
+    }
+
+    private fun logControlClosedOnce() {
+        if (controlClosedLogged) return
+        controlClosedLogged = true
+        matterLogListener()?.onMatterTemperatureSensorControlClosed()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,31 +104,37 @@ class MatterTemperatureSensorFragment : Fragment() {
     }
 
     private suspend fun checkForDeviceStatus(): Boolean {
-        return withContext(Dispatchers.Default) {
-            // Simulate a time-consuming task
-
-            deviceController.getConnectedDevicePointer(deviceId, object :
-                GetConnectedDeviceCallbackJni.GetConnectedDeviceCallback {
-                override fun onDeviceConnected(devicePointer: Long) {
-                    model.isDeviceOnline = true
-                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-                }
-
-                override fun onConnectionFailure(nodeId: Long, error: Exception?) {
-                    model.isDeviceOnline = false
-                    removeProgress()
-                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-
-                    // showMessageDialog(getString(R.string.matter_device_offline_text))
-                }
-            })
-
-            delay(Constants.SCAN_TIMER * 500)
-
-
-            // Return the result (true or false based on the actual result)
-            true
+        val context = context ?: return false
+        val connected = MatterDeviceReachability.isReachable(context, deviceId)
+        if (!isAdded) {
+            return false
         }
+        model.isDeviceOnline = connected
+        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, connected)
+        if (connected) {
+            matterLogListener()?.onMatterDeviceConnected()
+        } else {
+            Timber.tag(TAG).w("Temperature sensor unreachable for nodeId $deviceId")
+            removeProgress()
+            showMessageDialog()
+        }
+        return connected
+    }
+
+    private fun startOfflineWatcher() {
+        offlineWatcher?.cancel()
+        offlineWatcher = MatterOfflineWatcher(
+            scope = viewLifecycleOwner.lifecycleScope,
+            context = requireContext(),
+            nodeId = deviceId,
+            isActive = { isAdded },
+            onOffline = {
+                model.isDeviceOnline = false
+                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+                removeProgress()
+                showMessageDialog()
+            },
+        ).also { it.start() }
     }
 
 
@@ -179,6 +201,7 @@ class MatterTemperatureSensorFragment : Fragment() {
         (activity as MatterDemoActivity).hideQRScanner()
         scope = viewLifecycleOwner.lifecycleScope
         deviceController.setCompletionListener(TempSensorChipControllerCallback())
+        startOfflineWatcher()
         binding.btnReadValue.setLongClickable(false);
         binding.btnReadValue.setText(requireContext().getText(R.string.matter_temp_refresh))
         scope.launch {
@@ -188,7 +211,8 @@ class MatterTemperatureSensorFragment : Fragment() {
 
     private val onBackPressedCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
-
+            if (this@MatterTemperatureSensorFragment.consumeMatterActivityLogBack()) return
+            logControlClosedOnce()
             if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
                 requireActivity().supportFragmentManager.popBackStack()
             } else {
@@ -197,9 +221,14 @@ class MatterTemperatureSensorFragment : Fragment() {
                     CallBackHandler::class.java
                 ).onBackHandler()
             }
-
-
         }
+    }
+
+    override fun onDestroyView() {
+        logControlClosedOnce()
+        offlineWatcher?.cancel()
+        offlineWatcher = null
+        super.onDestroyView()
     }
 
     private suspend fun getTempSensorClusterForDevice(): ChipClusters
@@ -271,20 +300,41 @@ class MatterTemperatureSensorFragment : Fragment() {
             ChipClusters.TemperatureMeasurementCluster.MeasuredValueAttributeCallback {
             @SuppressLint("SetTextI18n")
             override fun onSuccess(value: Int?) {
+                offlineWatcher?.recordSuccess()
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
                 requireActivity().runOnUiThread(Runnable {
 
                     val resValue = (addDecimalPointToInteger(value))
-
-                    binding.txtValue.text = SPACE + (resValue) + TEMPERATURE_UNIT
+                    val display = SPACE + (resValue) + TEMPERATURE_UNIT
+                    binding.txtValue.text = display
+                    val trimmed = display.trim()
+                    when {
+                        !temperatureReadLogged -> {
+                            temperatureReadLogged = true
+                            matterLogListener()?.onMatterTemperatureSensorTemperatureReceived(
+                                trimmed,
+                                "Read",
+                            )
+                            lastTemperatureDisplay = trimmed
+                            if (!temperatureSubscriptionStartedLogged) {
+                                temperatureSubscriptionStartedLogged = true
+                                matterLogListener()?.onMatterTemperatureSensorSubscriptionStarted()
+                            }
+                        }
+                        lastTemperatureDisplay != trimmed -> {
+                            lastTemperatureDisplay = trimmed
+                            matterLogListener()?.onMatterTemperatureSensorTemperatureReceived(
+                                trimmed,
+                                "Subscription",
+                            )
+                        }
+                    }
                 })
             }
 
             override fun onError(ex: Exception?) {
                 Timber.e(TAG, "read local temp command failure :$ex")
-                // removeProgress()
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                showMessageDialog()
+                offlineWatcher?.recordFailure()
             }
         }, MIN_REFRESH_PERIOD_S, MAX_REFRESH_PERIOD_S)
     }
@@ -298,7 +348,12 @@ class MatterTemperatureSensorFragment : Fragment() {
                 requireActivity().runOnUiThread {
 
                     val resValue = addDecimalPointToInteger(value)
-                    binding.txtValue.text = SPACE + (resValue) + TEMPERATURE_UNIT
+                    val display = SPACE + (resValue) + TEMPERATURE_UNIT
+                    binding.txtValue.text = display
+                    matterLogListener()?.onMatterTemperatureSensorTemperatureReceived(
+                        display.trim(),
+                        "Read",
+                    )
                 }
             }
 

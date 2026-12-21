@@ -167,6 +167,8 @@ class FilterFragment : DialogFragment() {
                 if (it.bleFormats.contains(BleFormat.I_BEACON)) beaconTypeIBeacon.isChecked = true
                 if (it.bleFormats.contains(BleFormat.EDDYSTONE)) beaconTypeEddystone.isChecked =
                     true
+                if (it.bleFormats.contains(BleFormat.FIND_MY)) beaconTypeFindMy.isChecked = true
+                if (it.bleFormats.contains(BleFormat.FIND_HUB)) beaconTypeFindHub.isChecked = true
 
                 if (it.isOnlyConnectable) cbOnlyConnectable.isChecked = true
                 if (it.isOnlyBonded) cbOnlyBonded.isChecked = true
@@ -208,6 +210,8 @@ class FilterFragment : DialogFragment() {
             beaconTypeAltBeacon.isChecked = false
             beaconTypeIBeacon.isChecked = false
             beaconTypeEddystone.isChecked = false
+            beaconTypeFindMy.isChecked = false
+            beaconTypeFindHub.isChecked = false
         }
     }
 
@@ -259,6 +263,8 @@ class FilterFragment : DialogFragment() {
                 if (beaconTypeUnspecified.isChecked) selectedBeacons.add(BleFormat.UNSPECIFIED)
                 if (beaconTypeIBeacon.isChecked) selectedBeacons.add(BleFormat.I_BEACON)
                 if (beaconTypeEddystone.isChecked) selectedBeacons.add(BleFormat.EDDYSTONE)
+                if (beaconTypeFindMy.isChecked) selectedBeacons.add(BleFormat.FIND_MY)
+                if (beaconTypeFindHub.isChecked) selectedBeacons.add(BleFormat.FIND_HUB)
                 if (beaconTypeAltBeacon.isChecked) selectedBeacons.add(BleFormat.ALT_BEACON)
             }
             return selectedBeacons

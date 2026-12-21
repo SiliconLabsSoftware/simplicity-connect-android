@@ -61,7 +61,7 @@ data class CHIPDeviceInfo(
                 try {
                     setupPayload.getSerialNumber()
                 } catch (e: OnboardingPayloadException) {
-                    Timber.tag(TAG).e(e, "serialNumber Exception: ${e.message}")
+                    Timber.tag(TAG).d("Serial number not present in onboarding payload")
                     ""
                 }
             return CHIPDeviceInfo(

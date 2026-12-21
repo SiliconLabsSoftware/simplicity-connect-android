@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatDelegate
 import com.siliconlabs.bledemo.bluetooth.parsing.Engine
 import com.siliconlabs.bledemo.BuildConfig
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRetentionScheduler
 import dagger.hilt.android.HiltAndroidApp
 import timber.log.Timber
 import timber.log.Timber.DebugTree
@@ -27,6 +28,7 @@ class SiliconLabsDemoApplication : Application() {
         Engine.init(this)
         registerActivityLifecycle()
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
+        ActivityLogRetentionScheduler.schedule(this)
 
         if (BuildConfig.DEBUG) {
             Timber.plant(DebugTree())

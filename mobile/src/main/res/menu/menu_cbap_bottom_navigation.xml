@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/navigation_home"
+        android:icon="@drawable/ic_baseline_home"
+        android:title="@string/cbap_nav_title_home" />
+
+    <item
+        android:id="@+id/navigation_setting"
+        android:icon="@drawable/ic_certificate"
+        android:title="@string/cbap_nav_title_certificate" />
+</menu>

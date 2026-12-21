@@ -2,10 +2,14 @@ package com.siliconlabs.bledemo.bluetooth.ble
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
+import android.content.Context
 import android.util.Log
 import androidx.core.util.isEmpty
+import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.BleFormat
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.BleFormat.Companion.getFormat
+import com.siliconlabs.bledemo.bluetooth.beacon_utils.findmy.FindMyInfo
+import com.siliconlabs.bledemo.bluetooth.beacon_utils.findmy.FindMySubtype
 import kotlin.math.min
 
 class BluetoothDeviceInfo(var device: BluetoothDevice, var isFavorite: Boolean = false) :
@@ -22,6 +26,8 @@ class BluetoothDeviceInfo(var device: BluetoothDevice, var isFavorite: Boolean =
     var count = 0
     var timestampLast: Long = 0
 
+    /** Sticky Complete/Short Local Name so nameless OF frames do not erase a real name. */
+    private var cachedAdvertisedName: String? = null
 
     public override fun clone(): BluetoothDeviceInfo {
         val retVal: BluetoothDeviceInfo
@@ -34,6 +40,7 @@ class BluetoothDeviceInfo(var device: BluetoothDevice, var isFavorite: Boolean =
             retVal.isConnectable = isConnectable
             retVal.isFavorite = isFavorite
             retVal.rawData = rawData
+            retVal.cachedAdvertisedName = cachedAdvertisedName
             return retVal
         } catch (e: CloneNotSupportedException) {
             Log.e("clone", "Could not clone$e")
@@ -58,7 +65,6 @@ class BluetoothDeviceInfo(var device: BluetoothDevice, var isFavorite: Boolean =
 
     fun getBleFormat(shouldCheckAgain: Boolean): BleFormat {
         if (bleFormat == null || shouldCheckAgain) {
-            // device can be programmed to advertise changing data, switching between BLE formats
             bleFormat = getFormat(this)
         }
         return bleFormat!!
@@ -78,6 +84,50 @@ class BluetoothDeviceInfo(var device: BluetoothDevice, var isFavorite: Boolean =
         }
     }
 
+    fun rememberAdvertisedNameFrom(result: ScanResultCompat?) {
+        val fromLocal = result?.scanRecord?.deviceName?.trim()?.takeIf { it.isNotEmpty() }
+        if (fromLocal != null) {
+            cachedAdvertisedName = fromLocal
+        }
+    }
+
+    /**
+     * Best available display name for list rows.
+     * Priority:
+     * 1. Sticky / current Complete/Short Local Name / BluetoothDevice.name
+     * 2. Find My AirTag (no local name) → "AirTag"
+     * 3. Find My device (no local name) → "N/A"
+     * 4. "N/A"
+     */
+    @SuppressLint("MissingPermission")
+    fun getDisplayName(context: Context): String {
+        advertisedOrCachedName()?.let { return it }
+        return when (findMySubtype()) {
+            FindMySubtype.AIR_TAG -> context.getString(R.string.find_my_subtype_air_tag)
+            else -> context.getString(R.string.not_advertising_shortcut)
+        }
+    }
+
+    val name: String
+        @SuppressLint("MissingPermission")
+        get() = advertisedOrCachedName()
+            ?: when (findMySubtype()) {
+                FindMySubtype.AIR_TAG -> "AirTag"
+                else -> null
+            }
+            ?: "N/A"
+
+    @SuppressLint("MissingPermission")
+    private fun advertisedOrCachedName(): String? {
+        return cachedAdvertisedName?.takeIf { it.isNotBlank() }
+            ?: scanInfo?.scanRecord?.deviceName?.trim()?.takeIf { it.isNotEmpty() }
+            ?: device.name?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    private fun findMySubtype(): FindMySubtype? {
+        if ((bleFormat ?: getBleFormat(shouldCheckAgain = false)) != BleFormat.FIND_MY) return null
+        return FindMyInfo.from(this)?.subtype
+    }
 
     val advertData: ArrayList<String?>
         get() = scanInfo?.advertData ?: arrayListOf()
@@ -87,19 +137,6 @@ class BluetoothDeviceInfo(var device: BluetoothDevice, var isFavorite: Boolean =
         set(rssi) {
             scanInfo?.rssi = rssi
         }
-
-    /**
-     * Returns the best available display name for the device.
-     * Priority:
-     * 1. Complete / Short Local Name from current advertisement (scan record parsed)
-     * 2. BluetoothDevice.name (may be null on first sightings or if name not cached)
-     * 3. "N/A" fallback
-     */
-    val name: String
-        @SuppressLint("MissingPermission")
-        get() = scanInfo?.scanRecord?.deviceName
-            ?: device.name
-            ?: "N/A"
 
     val address: String
         get() = device.address

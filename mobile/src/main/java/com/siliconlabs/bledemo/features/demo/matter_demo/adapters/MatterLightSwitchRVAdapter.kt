@@ -55,13 +55,17 @@ class MatterLightSwitchRVAdapter(
         if (isValidDeviceType(device.deviceType)) {
             holder.itemView.visibility = View.VISIBLE
             holder.name.text = device.matterName
-            holder.checkMark.visibility =
-                if (device.isBindingSuccessful && !device.isUnbindingInProgress) {
-                    View.VISIBLE
-                } else {
-                    View.GONE
-                }
-            holder.itemView.isActivated = device.matterName == selectedMatterName
+            val isSelected = device.matterName == selectedMatterName
+            val isBound = device.isBindingSuccessful && !device.isUnbindingInProgress
+            val isBusy = device.isBindingInProgress || device.isAclWriteInProgress
+
+            holder.progressBar.visibility = if (isBusy) View.VISIBLE else View.GONE
+            holder.checkMark.visibility = when {
+                isBusy -> View.GONE
+                isBound || isSelected -> View.VISIBLE
+                else -> View.GONE
+            }
+            holder.itemView.isActivated = isSelected
             holder.itemView.setOnClickListener {
                 if (device.isBindingInProgress || device.isAclWriteInProgress) return@setOnClickListener
                 onLightSelected(device)

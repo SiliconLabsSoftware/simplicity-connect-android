@@ -4,6 +4,7 @@ import android.app.Dialog
 import android.content.Context
 import android.widget.Button
 import android.widget.Chronometer
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -24,6 +25,8 @@ class WiFiOtaProgressDialog(context: Context) : Dialog(context) {
     var firmwareStatus: TextView
     var wifiIpAddress: TextView
     var wifiPort: TextView
+    var btnActivityLog: ImageButton
+    var onActivityLogClick: (() -> Unit)? = null
 
 
     init {
@@ -48,6 +51,8 @@ class WiFiOtaProgressDialog(context: Context) : Dialog(context) {
         firmwareStatus = findViewById(R.id.text_firmware_status)
         wifiIpAddress = findViewById(R.id.wifi_ip_address)
         wifiPort = findViewById(R.id.wifi_port)
+        btnActivityLog = findViewById(R.id.btn_activity_log)
+        btnActivityLog.setOnClickListener { onActivityLogClick?.invoke() }
     }
 
     override fun show() {

@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  issue_comment:
+    types: [created]
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: write
+  checks: write
+  statuses: write
+
+jobs:
+  cla:
+    name: "1. CLA"
+    uses: ./.github/workflows/01-CLA-Assistant.yml
+    secrets: inherit
+    with:
+      event_name: ${{ github.event_name }}
+
+  trufflehog:
+    name: "2. TruffleHog"
+    needs: cla
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') }}
+    uses: ./.github/workflows/04-TruffleHog-Security-Scan.yml
+    secrets: inherit
+
+  release-apk:
+    name: "3. Release APK"
+    needs: trufflehog
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') }}
+    uses: ./.github/workflows/07-Build-Release-APK.yml
+    secrets: inherit
+
+  code-convention:
+    name: "4. Code convention"
+    needs: release-apk
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') }}
+    uses: ./.github/workflows/00-Check-Code-Convention.yml
+    secrets: inherit
+    with:
+      event_name: ${{ github.event_name }}
+      base_sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+      head_sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+
+  kotlin-style:
+    name: "4. Kotlin style"
+    needs: code-convention
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') }}
+    uses: ./.github/workflows/05-Check-Kotlin-Style.yml
+    secrets: inherit
+    with:
+      event_name: ${{ github.event_name }}
+      base_sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+      head_sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+
+  static-analysis:
+    name: "5. Static analysis"
+    needs: kotlin-style
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') }}
+    uses: ./.github/workflows/06-Static-Analysis.yml
+    secrets: inherit
+    with:
+      event_name: ${{ github.event_name }}
+      base_sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+      head_sha: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+
+  unit-tests:
+    name: "6. Unit tests"
+    needs: static-analysis
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') }}
+    uses: ./.github/workflows/08-Unit-Tests.yml
+    secrets: inherit

@@ -162,6 +162,7 @@ enum class GattService {
     ),
     AutomationIo(
         0x00001815, "org.bluetooth.service.automation_io",
+        R.string.gatt_service_automation_io,
         GattCharacteristic.Digital
     ),
     UserInterface(
@@ -170,12 +171,14 @@ enum class GattService {
     ),
     Motion(
         "a4e649f4-4be5-11e5-885d-feff819cdc9f", "custom.type",
+        R.string.gatt_service_inertial_measurement,
         GattCharacteristic.Acceleration,
         GattCharacteristic.Orientation,
         GattCharacteristic.Calibration
     ),
     WifiCommissioningService(
         "0000aabb-0000-1000-8000-00805f9b34fb", "custom.type",
+        R.string.gatt_service_wifi_commissioning,
         GattCharacteristic.WifiCommissioningWrite,
         GattCharacteristic.WifiCommissioningRead,
         GattCharacteristic.WifiCommissioningNotify
@@ -215,6 +218,18 @@ enum class GattService {
         this.number = UUID.fromString(String.format(Locale.US, FORMAT_STR, number))
         this.type = type
         this.availableCharacteristics = arrayOf(*availableCharacteristics)
+    }
+
+    constructor(
+        number: Int,
+        type: String,
+        customNameId: Int,
+        vararg availableCharacteristics: GattCharacteristic,
+    ) {
+        this.number = UUID.fromString(String.format(Locale.US, FORMAT_STR, number))
+        this.type = type
+        this.availableCharacteristics = arrayOf(*availableCharacteristics)
+        this.customNameId = customNameId
     }
 
     constructor(uuid: String?, type: String, vararg availableCharacteristics: GattCharacteristic) {

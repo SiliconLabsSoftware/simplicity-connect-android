@@ -38,6 +38,23 @@ class ThroughputFragment : Fragment(R.layout.fragment_throughput) {
 
         handleClickEvents()
         observeChanges()
+        setupTestModeLogging()
+    }
+
+    private fun setupTestModeLogging() {
+        (activity as? ThroughputActivity)?.initializeTestModeLogging(
+            binding.viewConnectionParameters.rbNotifications.isChecked,
+        )
+        binding.viewConnectionParameters.rbNotifications.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked && binding.viewConnectionParameters.rbNotifications.isEnabled) {
+                (activity as? ThroughputActivity)?.onTestModeChanged(notifications = true)
+            }
+        }
+        binding.viewConnectionParameters.rbIndications.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked && binding.viewConnectionParameters.rbIndications.isEnabled) {
+                (activity as? ThroughputActivity)?.onTestModeChanged(notifications = false)
+            }
+        }
     }
 
     override fun onCreateView(
@@ -105,12 +122,13 @@ class ThroughputFragment : Fragment(R.layout.fragment_throughput) {
                 }
 
                 false -> {
-                    (activity as ThroughputActivity).startUploadTest(/*rb_notifications.isChecked*/
-                        binding.viewConnectionParameters.rbNotifications.isChecked
+                    val started = (activity as ThroughputActivity).startUploadTest(
+                        binding.viewConnectionParameters.rbNotifications.isChecked,
                     )
-                    // btn_start_stop.text = requireContext().getString(R.string.button_stop)
-                    binding.btnStartStop.text = requireContext().getString(R.string.button_stop)
-                    toggleRadioButtonsClickable(false)
+                    if (started) {
+                        binding.btnStartStop.text = requireContext().getString(R.string.button_stop)
+                        toggleRadioButtonsClickable(false)
+                    }
                 }
             }
         }

@@ -21,16 +21,13 @@
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RANGING" />
     <uses-permission android:name="android.permission.UWB_RANGING" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-feature
@@ -52,7 +49,6 @@
         android:supportsRtl="true"
         android:theme="@style/MainAppTheme"
         android:usesCleartextTraffic="true"
-        tools:replace="android:allowBackup"
         tools:targetApi="tiramisu">
 
         <!-- MqttService -->
@@ -90,6 +86,20 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice"
             tools:ignore="ForegroundServicePermission" />
+        <service
+            android:name=".features.demo.cbap.ble.common.BluetoothService"
+            android:exported="false" />
+        <receiver
+            android:name=".features.demo.cbap.ble.common.BluetoothService$Receiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.adapter.action.STATE_CHANGED" />
+                <action android:name="android.bluetooth.adapter.action.DISCOVERY_FINISHED" />
+                <action android:name="android.bluetooth.device.action.PAIRING_REQUEST" />
+                <action android:name="android.bluetooth.device.action.PAIRING_CANCEL" />
+                <action android:name="android.intent.action.CLOSE_SYSTEM_DIALOGS" />
+            </intent-filter>
+        </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="com.siliconlabs.bledemo.provider"
@@ -152,6 +162,12 @@
         <!--E2E  done-->
         <activity
             android:theme="@style/MainAppTheme.NoActionBar"
+            android:name=".features.demo.wifi_ota_update.activities.WifiOtaLiveLogActivity"
+            android:screenOrientation="sensorPortrait"
+            tools:ignore="DiscouragedApi" />
+        <!--E2E done-->
+        <activity
+            android:theme="@style/MainAppTheme.NoActionBar"
             android:name=".features.demo.wifi_commissioning.activities.WifiCommissioningActivity"
             android:screenOrientation="sensorPortrait"
             tools:ignore="DiscouragedApi" />
@@ -194,6 +210,11 @@
         <!--E2E  done-->
         <activity
             android:name=".features.demo.matter_demo.activities.MatterDemoActivity"
+            android:screenOrientation="sensorPortrait"
+            android:theme="@style/MainAppTheme.NoActionBar"
+            tools:ignore="DiscouragedApi" />
+        <activity
+            android:name=".features.demo.cbap.ui.activities.CbapDemoActivity"
             android:screenOrientation="sensorPortrait"
             android:theme="@style/MainAppTheme.NoActionBar"
             tools:ignore="DiscouragedApi" />
@@ -271,12 +292,12 @@
             android:launchMode="singleTop"
             android:screenOrientation="sensorPortrait"
             android:theme="@style/MainAppTheme.NoActionBar"
-            tools:ignore="DiscouragedApi"/>
             tools:ignore="DiscouragedApi"
             tools:targetApi="36" />
         <activity
             android:name=".features.demo.energyharvesting.EnergyHarvestingActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:theme="@style/MainAppTheme.NoActionBar" />
     </application>
 
 </manifest>

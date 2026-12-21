@@ -15,6 +15,7 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScanned
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.OCCUPANCY_SENSOR_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.ON_OFF_LIGHT_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.DIMMABLE_PLUG_IN_UNIT_TYPE
+import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.ON_OFF_PLUG_IN_UNIT_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.COLOR_TEMPERATURE_LIGHT_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.DIMMER_SWITCH
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.ENERGY_EVSE_TYPE
@@ -27,6 +28,7 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScanned
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.THERMOSTAT_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.WINDOW_COVERING_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResultModel
+import com.siliconlabs.bledemo.utils.CustomToastManager
 import timber.log.Timber
 
 class MatterItemViewModel(
@@ -51,7 +53,7 @@ class MatterItemViewModel(
             OCCUPANCY_SENSOR_TYPE -> binding.imageView.setImageResource(R.drawable.matter_occupancy_sensor_list)
             CONTACT_SENSOR_TYPE -> binding.imageView.setImageResource(R.drawable.matter_contact_sensor_list)
             TEMPERATURE_SENSOR_TYPE -> binding.imageView.setImageResource(R.drawable.matter_thermometer_list)
-            DIMMABLE_PLUG_IN_UNIT_TYPE -> binding.imageView.setImageResource(R.drawable.matter_plug_list)
+            DIMMABLE_PLUG_IN_UNIT_TYPE, ON_OFF_PLUG_IN_UNIT_TYPE -> binding.imageView.setImageResource(R.drawable.matter_plug_list)
             DISHWASHER_TYPE -> binding.imageView.setImageResource(R.drawable.matter_dishwasher_list)
             AIR_QUALITY_SENSOR_TYPE -> binding.imageView.setImageResource(R.drawable.matter_air_quality_sensor)
             ENERGY_EVSE_TYPE -> binding.imageView.setImageResource(R.drawable.ic_electric_charging_station)
@@ -60,11 +62,12 @@ class MatterItemViewModel(
             }
 
             ON_OFF_LIGHT_SWITCH, DIMMER_SWITCH -> binding.imageView.setImageResource(R.drawable.ic_light_switch)
-            OVEN ->{ binding.imageView.setImageResource(R.drawable.ic_icon_matter_oven)}
+            OVEN, MICROWAVE_OVEN ->{ binding.imageView.setImageResource(R.drawable.ic_icon_matter_oven)}
             RANGE_HOOD-> binding.imageView.setImageResource(R.drawable.matter_range_hood_list)
             else -> {
                 println("To Be Implemented...")
-                Timber.tag(TAG).e("Unsupported device type")
+                Timber.tag(TAG).e("Unsupported device type:${get.deviceId}")
+                CustomToastManager.showError(context,"Unsupported device type:${get.deviceId}",5000)
             }
         }
     }

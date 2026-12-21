@@ -45,23 +45,48 @@ import com.siliconlabs.bledemo.features.demo.channel_sounding.utils.ReflectorFlo
 import com.siliconlabs.bledemo.features.demo.channel_sounding.utils.ReflectorSessionPreferences
 import com.siliconlabs.bledemo.features.demo.channel_sounding.viewmodels.ReflectorDashboardUiEvent
 import com.siliconlabs.bledemo.features.demo.channel_sounding.viewmodels.ReflectorDashboardViewModel
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogDemoTypes
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogCoordinator
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogHost
+import com.siliconlabs.bledemo.features.activity_log.ui.LogFragment
 import com.siliconlabs.bledemo.utils.AppUtil
 import com.siliconlabs.bledemo.utils.CustomToastManager
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import timber.log.Timber
+import java.util.UUID
 
 /**
  * Digital Key Dashboard for Reflector mode. GATT and lock-state notifications are owned by
  * [ReflectorProximityForegroundService] so the BLE session survives UI teardown.
  */
 @SuppressLint("MissingPermission")
-class ReflectorDashboardActivity : BaseActivity() {
+@AndroidEntryPoint
+class ReflectorDashboardActivity : BaseActivity(), ActivityLogHost {
 
     private val dashboardViewModel: ReflectorDashboardViewModel by viewModels {
         ReflectorDashboardViewModel.Factory(application)
     }
 
+    @Inject lateinit var activityLogRepository: ActivityLogRepository
+    @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+
     private lateinit var binding: ActivityReflectorDashboardBinding
+
+    private var currentSessionId: String? = null
+    private var sessionStartTime: Long = 0L
+    private var sessionArchived = false
+    private var isLogVisible = false
+    private var exitingToDemos = false
+    private var hasLoggedConnected = false
+    private var hasLoggedServicesDiscovered = false
+    private var hasLoggedNotifySubscribed = false
+    private var lastLoggedPhase: DigitalKeyConnectionPhase? = null
+    private var lastLoggedLockState: ReflectorDigitalKeyLockState? = null
+    private var lastLoggedCsActive: Boolean? = null
 
     private var deviceAddress: String? = null
     private var deviceName: String? = null
@@ -133,6 +158,7 @@ class ReflectorDashboardActivity : BaseActivity() {
             serviceBound = true
             s.addListener(monitoringListener)
             syncUiFromForegroundService(s)
+            seedActivityLogFromServiceSnapshot()
             updateReflectorUI()
             applyConnectionLineUi()
         }
@@ -146,6 +172,20 @@ class ReflectorDashboardActivity : BaseActivity() {
     private val monitoringListener = object : ReflectorMonitoringListener {
         override fun onConnectionUiState(connected: Boolean) {
             linkUp = connected
+            if (connected) {
+                logIfAddressAvailable { address ->
+                    if (!hasLoggedConnected) {
+                        hasLoggedConnected = true
+                        activityLogRepository.addReflectorConnectedEntry(
+                            address,
+                            deviceName ?: getString(R.string.reflector_dashboard_unknown_device),
+                        )
+                    }
+                }
+            } else {
+                logIfAddressAvailable { activityLogRepository.addReflectorDisconnectedEntry(it) }
+                hasLoggedConnected = false
+            }
             if (!connected) {
                 previousLockState = lockState
                 lockState = ReflectorDigitalKeyLockState.UNKNOWN
@@ -176,11 +216,16 @@ class ReflectorDashboardActivity : BaseActivity() {
         }
 
         override fun onServicesDiscovered(services: List<BluetoothGattService>) {
+            if (!hasLoggedServicesDiscovered) {
+                hasLoggedServicesDiscovered = true
+                logIfAddressAvailable { activityLogRepository.addReflectorServicesDiscoveredEntry(it) }
+            }
             displayServices(services)
         }
 
         override fun onServiceDiscoveryFailed() {
             gattRecoverable = true
+            logIfAddressAvailable { activityLogRepository.addReflectorServiceDiscoveryFailedEntry(it) }
             showMessage(
 
                 getString(R.string.reflector_dashboard_service_discovery_failed)
@@ -196,6 +241,12 @@ class ReflectorDashboardActivity : BaseActivity() {
             }
             previousLockState = lockState
             lockState = state
+            if (lastLoggedLockState != state) {
+                lastLoggedLockState = state
+                logIfAddressAvailable {
+                    activityLogRepository.addReflectorLockStateEntry(it, lockStateLabel(state))
+                }
+            }
             applyDigitalKeyHeroUi()
             pushConnectionSnapshotToViewModel()
             applyConnectionLineUi()
@@ -204,6 +255,16 @@ class ReflectorDashboardActivity : BaseActivity() {
         override fun onDigitalKeyPhaseChanged(phase: DigitalKeyConnectionPhase, detail: String?) {
             connectionPhase = phase
             phaseDetail = detail
+            if (lastLoggedPhase != phase) {
+                lastLoggedPhase = phase
+                logIfAddressAvailable {
+                    activityLogRepository.addReflectorPhaseEntry(
+                        it,
+                        phaseToDefaultStatus(phase),
+                        detail,
+                    )
+                }
+            }
             if (phase == DigitalKeyConnectionPhase.BONDING && hadReachedLive && !exitingAfterSessionLoss) {
                 handlePermanentSessionLoss("phaseBondingAfterLive")
                 return
@@ -224,6 +285,7 @@ class ReflectorDashboardActivity : BaseActivity() {
 
                 DigitalKeyConnectionPhase.LIVE -> {
                     if (isRecoveringFromRangeLoss) {
+                        logIfAddressAvailable { activityLogRepository.addReflectorReconnectedEntry(it) }
                         runOnUiThread {
                             showMessage(
                                 getString(R.string.reflector_toast_reconnected),
@@ -246,6 +308,10 @@ class ReflectorDashboardActivity : BaseActivity() {
         override fun onDigitalKeyGattUnavailable(recoverable: Boolean, message: String?) {
             digitalKeySubscribed = false
             gattRecoverable = recoverable
+            val detail = message ?: getString(R.string.reflector_dashboard_digital_key_gatt_missing)
+            logIfAddressAvailable {
+                activityLogRepository.addReflectorGattUnavailableEntry(it, detail)
+            }
             val needsRePair = message?.contains("re-pair", ignoreCase = true) == true
             if (hadReachedLive && (!recoverable || needsRePair)) {
                 handlePermanentSessionLoss("digitalKeyGattUnavailable")
@@ -264,12 +330,28 @@ class ReflectorDashboardActivity : BaseActivity() {
             digitalKeySubscribed = subscribed
             if (subscribed) {
                 gattRecoverable = false
+                if (!hasLoggedNotifySubscribed) {
+                    hasLoggedNotifySubscribed = true
+                    logIfAddressAvailable { activityLogRepository.addReflectorNotifySubscribedEntry(it) }
+                }
+            } else {
+                hasLoggedNotifySubscribed = false
             }
             pushConnectionSnapshotToViewModel()
             applyConnectionLineUi()
         }
 
         override fun onCsReflectorActive(active: Boolean) {
+            if (lastLoggedCsActive != active) {
+                lastLoggedCsActive = active
+                logIfAddressAvailable { address ->
+                    if (active) {
+                        activityLogRepository.addReflectorCsStartedEntry(address)
+                    } else {
+                        activityLogRepository.addReflectorCsStoppedEntry(address)
+                    }
+                }
+            }
             csReflectorActive = active
             applyConnectionLineUi()
         }
@@ -299,6 +381,7 @@ class ReflectorDashboardActivity : BaseActivity() {
             gattRecoverable || connectionPhase == DigitalKeyConnectionPhase.SETUP_FAILED
         binding.proximityStatus.setOnClickListener {
             if (gattRecoverable || connectionPhase == DigitalKeyConnectionPhase.SETUP_FAILED) {
+                logIfAddressAvailable { activityLogRepository.addReflectorRetrySetupEntry(it) }
                 reflectorService?.retryDigitalKeySetup()
                 Toast.makeText(
                     this,
@@ -562,8 +645,14 @@ class ReflectorDashboardActivity : BaseActivity() {
         AppUtil.setEdgeToEdge(window, this)
         setSupportActionBar(binding.toolbar)
         binding.toolbar.setNavigationOnClickListener {
-            onDashboardBackPressed()
+            onBackPressedDispatcher.onBackPressed()
         }
+        findViewById<View>(R.id.showLogs).setOnClickListener { showActivityLog() }
+        refreshLogsButtonVisibility()
+    }
+
+    private fun refreshLogsButtonVisibility() {
+        findViewById<View>(R.id.showLogs).visibility = if (isLogVisible) View.GONE else View.VISIBLE
     }
 
     private fun setupBackNavigation() {
@@ -571,7 +660,15 @@ class ReflectorDashboardActivity : BaseActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    onDashboardBackPressed()
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@ReflectorDashboardActivity,
+                            binding.logFragmentContainer,
+                            this@ReflectorDashboardActivity,
+                        )
+                    } else {
+                        onDashboardBackPressed()
+                    }
                 }
             },
         )
@@ -582,12 +679,165 @@ class ReflectorDashboardActivity : BaseActivity() {
         finish()
     }
 
+    private fun showActivityLog() {
+        activityLogCoordinator.showLogFragment(
+            activity = this,
+            containerId = R.id.log_fragment_container,
+            containerView = binding.logFragmentContainer,
+            deviceAddress = deviceAddress,
+            host = this,
+        )
+    }
+
+    override fun onLogFragmentShown() {
+        isLogVisible = true
+        binding.demoContentContainer.visibility = View.GONE
+        binding.logFragmentContainer.visibility = View.VISIBLE
+        supportActionBar?.title = getString(R.string.activity_log)
+        refreshLogsButtonVisibility()
+    }
+
+    override fun onLogFragmentHidden() {
+        isLogVisible = false
+        binding.logFragmentContainer.visibility = View.GONE
+        binding.demoContentContainer.visibility = View.VISIBLE
+        supportActionBar?.title = getString(R.string.reflector_dashboard_title)
+        refreshLogsButtonVisibility()
+        (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+            ?.refreshConnectionState()
+    }
+
+    override fun getLiveLogDeviceAddress(): String? = deviceAddress
+
+    override fun isLogHostDeviceConnected(): Boolean {
+        return reflectorService?.isGattConnected() == true
+    }
+
+    override fun onDisconnectedExitToDemos() {
+        exitToDemosAfterDisconnect()
+    }
+
+    private fun exitToDemosAfterDisconnect() {
+        if (exitingToDemos || isFinishing) return
+        exitingToDemos = true
+        lifecycleScope.launch {
+            archiveSessionIfNeeded(END_REASON_DISCONNECT)
+            ReflectorFlowNavigator.openDemoScreen(this@ReflectorDashboardActivity)
+            finish()
+        }
+    }
+
+    override fun onLiveActivityLogCleared() {
+        if (!isLogVisible) return
+        val address = deviceAddress ?: return
+        if (isLogHostDeviceConnected()) {
+            val now = System.currentTimeMillis()
+            activityLogRepository.addDemoStartedEntry(address, now)
+            activityLogRepository.addReflectorConnectedEntry(
+                address,
+                deviceName ?: getString(R.string.reflector_dashboard_unknown_device),
+            )
+        } else {
+            activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
+        }
+        (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+            ?.refreshConnectionState()
+    }
+
+    private fun logIfAddressAvailable(block: (String) -> Unit) {
+        deviceAddress?.let(block)
+    }
+
+    private fun lockStateLabel(state: ReflectorDigitalKeyLockState): String = when (state) {
+        ReflectorDigitalKeyLockState.LOCKED -> getString(R.string.reflector_dashboard_lock_state_locked)
+        ReflectorDigitalKeyLockState.UNLOCKED -> getString(R.string.reflector_dashboard_lock_state_unlocked)
+        ReflectorDigitalKeyLockState.UNKNOWN -> getString(R.string.reflector_dashboard_lock_state_unknown)
+    }
+
+    private suspend fun archiveSessionIfNeeded(endReason: String) {
+        if (sessionArchived) return
+        val sessionId = currentSessionId ?: return
+        val address = deviceAddress ?: return
+        activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
+        val session = activityLogRepository.buildArchiveSession(
+            id = sessionId,
+            demoType = ActivityLogDemoTypes.CHANNEL_SOUNDING_REFLECTOR,
+            demoName = getString(R.string.activity_log_channel_sounding_archive_name_reflector),
+            deviceName = deviceName ?: getString(R.string.reflector_dashboard_unknown_device),
+            deviceAddress = address,
+            startedAt = sessionStartTime,
+            endedAt = System.currentTimeMillis(),
+            endReason = endReason,
+            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+        )
+        activityLogCoordinator.finalizeDemoSession(session)
+        sessionArchived = true
+    }
+
+    private fun demoStoppedDescription(): String {
+        val deviceLabel = deviceName ?: getString(R.string.activity_log_channel_sounding_archive_name_reflector)
+        return getString(R.string.activity_log_demo_stopped_description, deviceLabel)
+    }
+
+    private fun beginActivityLogSession() {
+        currentSessionId = UUID.randomUUID().toString()
+        sessionStartTime = System.currentTimeMillis()
+        sessionArchived = false
+        hasLoggedConnected = false
+        hasLoggedServicesDiscovered = false
+        hasLoggedNotifySubscribed = false
+        lastLoggedPhase = null
+        lastLoggedLockState = null
+        lastLoggedCsActive = null
+        deviceAddress?.let { address ->
+            activityLogRepository.clearLiveLogs(address)
+            activityLogRepository.addDemoStartedEntry(address, sessionStartTime)
+        }
+    }
+
+    private fun seedActivityLogFromServiceSnapshot() {
+        if (linkUp && !hasLoggedConnected) {
+            hasLoggedConnected = true
+            logIfAddressAvailable { address ->
+                activityLogRepository.addReflectorConnectedEntry(
+                    address,
+                    deviceName ?: getString(R.string.reflector_dashboard_unknown_device),
+                )
+            }
+        }
+        if (lastLoggedPhase != connectionPhase) {
+            lastLoggedPhase = connectionPhase
+            logIfAddressAvailable {
+                activityLogRepository.addReflectorPhaseEntry(
+                    it,
+                    phaseToDefaultStatus(connectionPhase),
+                    phaseDetail,
+                )
+            }
+        }
+        if (lastLoggedLockState != lockState && lockState != ReflectorDigitalKeyLockState.UNKNOWN) {
+            lastLoggedLockState = lockState
+            logIfAddressAvailable {
+                activityLogRepository.addReflectorLockStateEntry(it, lockStateLabel(lockState))
+            }
+        }
+        if (digitalKeySubscribed && !hasLoggedNotifySubscribed) {
+            hasLoggedNotifySubscribed = true
+            logIfAddressAvailable { activityLogRepository.addReflectorNotifySubscribedEntry(it) }
+        }
+        if (csReflectorActive && lastLoggedCsActive != true) {
+            lastLoggedCsActive = true
+            logIfAddressAvailable { activityLogRepository.addReflectorCsStartedEntry(it) }
+        }
+    }
+
     /**
      * Prepares UI/ViewModel state for this dashboard visit.
      * @param resetForegroundService When true (first open after pairing), resets the foreground
      *   service session. When false (toolbar/system back then re-enter), keeps BLE + prefs intact.
      */
     private fun beginNewDashboardSession(resetForegroundService: Boolean) {
+        beginActivityLogSession()
         exitingAfterSessionLoss = false
         isRecoveringFromRangeLoss = false
         shownDisconnectedToast = false
@@ -796,6 +1046,7 @@ class ReflectorDashboardActivity : BaseActivity() {
         if (exitingAfterSessionLoss || isFinishing || isDestroyed) return
         if (sessionLostDialog?.isShowing == true) return
         Timber.tag(TAG).e("Permanent reflector session loss: %s", reason)
+        logIfAddressAvailable { activityLogRepository.addReflectorSessionLostEntry(it, reason) }
         dashboardViewModel.markSessionLossHandled()
         clearSavedReflectorSession()
         terminateCsSessionGracefully()
@@ -815,7 +1066,13 @@ class ReflectorDashboardActivity : BaseActivity() {
                 .setTitle(R.string.reflector_session_lost_title)
                 .setMessage(R.string.reflector_session_lost_message)
                 .setCancelable(false)
-                .setPositiveButton(android.R.string.ok) { dialog, _ ->
+                .setPositiveButton(R.string.view_activity_log) { dialog, _ ->
+                    dialog.dismiss()
+                    showActivityLog()
+                    (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+                        ?.refreshConnectionState()
+                }
+                .setNegativeButton(R.string.return_to_demos) { dialog, _ ->
                     dialog.dismiss()
                     exitToDemoAfterSessionLoss()
                 }
@@ -864,8 +1121,11 @@ class ReflectorDashboardActivity : BaseActivity() {
         dashboardViewModel.stopForegroundSessionProbe()
         clearSavedReflectorSession()
         ReflectorProximityForegroundService.stop(this)
-        ReflectorFlowNavigator.openDemoScreen(this)
-        finish()
+        lifecycleScope.launch {
+            archiveSessionIfNeeded(END_REASON_SESSION_LOSS)
+            ReflectorFlowNavigator.openDemoScreen(this@ReflectorDashboardActivity)
+            finish()
+        }
     }
 
     override fun onDestroy() {
@@ -879,11 +1139,19 @@ class ReflectorDashboardActivity : BaseActivity() {
             unregisterReceiver(bondStateReceiver)
         } catch (_: Exception) {
         }
+        if (!sessionArchived) {
+            runBlocking {
+                archiveSessionIfNeeded(END_REASON_DESTROY)
+            }
+        }
         super.onDestroy()
     }
 
     companion object {
         private val TAG = ReflectorDashboardActivity::class.java.simpleName
+        private const val END_REASON_DESTROY = "activity_destroyed"
+        private const val END_REASON_SESSION_LOSS = "session_lost"
+        private const val END_REASON_DISCONNECT = "disconnect"
         const val EXTRA_DEVICE_ADDRESS = "extra_device_address"
         const val EXTRA_DEVICE_NAME = "extra_device_name"
         /** Set when opening the dashboard immediately after pairing completes. */

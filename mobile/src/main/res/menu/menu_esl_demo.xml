@@ -12,4 +12,11 @@
         android:icon="@drawable/ic_qr_code_scanner"
         android:title="@string/menu_scan_qr_code"
         app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/show_logs"
+        android:fontFamily="@font/stolzl_medium"
+        android:icon="@drawable/redesign_ic_menu_device_services_logs"
+        android:title="@string/activity_log"
+        app:iconTint="@color/menu_icon"
+        app:showAsAction="never" />
 </menu>

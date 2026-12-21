@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.siliconlabs.bledemo.features.demo.channel_sounding.services.ReflectorDigitalKeyLockState
+import com.siliconlabs.bledemo.features.demo.channel_sounding.services.ReflectorGattActivityLogNotifier
 import com.siliconlabs.bledemo.utils.UuidConsts
 import com.siliconlabs.bledemo.utils.isBluetoothUuid16
 import timber.log.Timber
@@ -21,7 +22,8 @@ import timber.log.Timber
 class DigitalKeyGattSubscription(
     private val logTag: String = DigitalKeyGattClient.LOG_TAG,
     private val mainHandler: Handler = Handler(Looper.getMainLooper()),
-    private val listener: Listener
+    private val listener: Listener,
+    private val activityLogNotifier: ReflectorGattActivityLogNotifier? = null,
 ) {
     interface Listener {
         fun onSubscribed(gatt: BluetoothGatt)
@@ -137,6 +139,7 @@ class DigitalKeyGattSubscription(
             pendingLockChar = characteristic
             pendingCccd = descriptor
             Timber.tag(logTag).i("DigitalKey: read BBCC before CCCD")
+            activityLogNotifier?.onReadRequested(gatt, characteristic)
             if (!gatt.readCharacteristic(characteristic)) {
                 phase = Phase.IDLE
                 retryOrFail(gatt, resolved, "readCharacteristic before CCCD returned false")
@@ -154,6 +157,7 @@ class DigitalKeyGattSubscription(
     ) {
         phase = Phase.WRITING_CCCD
         val useLegacy = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && retryCount >= 2
+        activityLogNotifier?.onEnableNotificationsRequested(gatt, characteristic)
         if (!DigitalKeyGattClient.writeCccdNotifyEnable(gatt, descriptor, characteristic, useLegacy)) {
             phase = Phase.IDLE
             retryOrFail(gatt, null, "CCCD write could not be queued")
@@ -234,6 +238,7 @@ class DigitalKeyGattSubscription(
 
         val lockChar = DigitalKeyGattResolver.resolve(gatt)?.lockCharacteristic
             ?: descriptor.characteristic
+        activityLogNotifier?.onReadRequested(gatt, lockChar)
         if (!gatt.readCharacteristic(lockChar)) {
             Timber.tag(logTag).w("post-CCCD readCharacteristic(BBCC) returned false")
         }

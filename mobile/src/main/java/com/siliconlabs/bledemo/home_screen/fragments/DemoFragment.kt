@@ -11,8 +11,12 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.ContextCompat.getColor
 import androidx.recyclerview.widget.GridLayoutManager
@@ -25,11 +29,14 @@ import com.siliconlabs.bledemo.features.demo.channel_sounding.utils.ChannelSound
 import com.siliconlabs.bledemo.features.demo.channel_sounding.utils.ReflectorSessionPreferences
 import com.siliconlabs.bledemo.features.demo.energyharvesting.EnergyHarvestingActivity
 import com.siliconlabs.bledemo.features.demo.matter_demo.activities.MatterDemoActivity
+import com.siliconlabs.bledemo.features.demo.cbap.ui.activities.CbapDemoActivity
 import com.siliconlabs.bledemo.features.demo.range_test.activities.RangeTestActivity
 import com.siliconlabs.bledemo.features.demo.wifi_ota_update.AlertErrorDialog
 import com.siliconlabs.bledemo.features.demo.wifi_ota_update.WiFiOtaFileManager
 import com.siliconlabs.bledemo.features.demo.wifi_ota_update.WiFiOtaFileSelectionDialog
+import com.siliconlabs.bledemo.features.demo.wifi_ota_update.OtaSessionState
 import com.siliconlabs.bledemo.features.demo.wifi_ota_update.WiFiOtaProgressDialog
+import com.siliconlabs.bledemo.features.demo.wifi_ota_update.activities.WifiOtaLiveLogActivity
 import com.siliconlabs.bledemo.features.demo.wifi_provisioning.activities.WiFiProvisioningActivity
 import com.siliconlabs.bledemo.features.demo.wifi_throughput.activities.WifiThroughputActivity
 import com.siliconlabs.bledemo.home_screen.adapters.DemoAdapter
@@ -60,6 +67,15 @@ import com.siliconlabs.bledemo.home_screen.menu_items.WifiCommissioning
 import com.google.android.material.button.MaterialButton
 import com.siliconlabs.bledemo.utils.BLEUtils
 import com.siliconlabs.bledemo.utils.CustomToastManager
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogDemoTypes
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
+import com.siliconlabs.bledemo.features.activity_log.data.BrowserActivityLogSessionManager
+import androidx.lifecycle.lifecycleScope
+import androidx.navigation.fragment.findNavController
+import com.siliconlabs.bledemo.home_screen.menu_items.CBAP_CPMSDemo
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -75,9 +91,16 @@ import java.nio.ByteOrder
 import java.util.Locale
 import java.util.Timer
 import java.util.TimerTask
+import java.util.UUID
 
+@AndroidEntryPoint
 class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoItemClickListener,
     DialogInterface.OnDismissListener {
+
+    @Inject lateinit var activityLogRepository: ActivityLogRepository
+    @Inject lateinit var browserActivityLogSessionManager: BrowserActivityLogSessionManager
+
+    private var logsMenuCount = 0
 
     private val binding by viewBinding(FragmentDemoBinding::bind)
     private var demoAdapter: DemoAdapter? = null
@@ -97,8 +120,26 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
     private var alertErrorDialog: AlertErrorDialog? = null
     private var packetCount = 0
 
+    private var otaSessionId: String? = null
+    private var otaSessionLogKey: String? = null
+    private var otaSessionStartTime = 0L
+    private var otaSessionArchived = false
+    private var otaSessionDeviceLabel: String? = null
+    private var isViewingOtaLiveLog = false
+    private var otaClientConnectedLogged = false
+    private var lastLoggedOtaProgressPercent = -1
+    private var otaTransferUiCompleted = false
+
+    private val otaLiveLogLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        isViewingOtaLiveLog = false
+        restoreOtaProgressDialogIfNeeded()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setHasOptionsMenu(true)
         otaFileManager = WiFiOtaFileManager(requireContext())
         initOtaProgressDialog()
 
@@ -216,8 +257,6 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                     getString(R.string.smart_lock_demo_description)
                 )
             )
-
-
             add(
                 ChannelSoundingDemo(
                     R.drawable.ic_channel_sound,
@@ -225,12 +264,18 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                     getString(R.string.channel_sounding_description)
                 )
             )
-
             add(
                 EnergyHarvestingDemo(
                     R.drawable.ic_energy_icon,
                     getString(R.string.energy_harvesting_demo_title),
                     getString(R.string.energy_harvesting_demo_description)
+                )
+            )
+            add(
+                CBAP_CPMSDemo(
+                    R.drawable.ic_cpab_icon,
+                    getString(R.string.cbap_cpms_title),
+                    getString(R.string.cbap_cpms_desc)
                 )
             )
         }
@@ -250,6 +295,8 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
 
     override fun onResume() {
         super.onResume()
+        refreshLogsMenuBadge()
+        restoreOtaProgressDialogIfNeeded()
         if (pendingReflectorPairingFlow) {
             pendingReflectorPairingFlow = false
             view?.post {
@@ -267,6 +314,31 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
             adapter = demoAdapter
         }
         demoAdapter?.toggleItemsEnabled(isBluetoothOperationPossible())
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
+        inflater.inflate(R.menu.menu_demo_fragment, menu)
+    }
+
+    override fun onPrepareOptionsMenu(menu: Menu) {
+        menu.findItem(R.id.demo_logs)?.title = getString(R.string.demo_logs_menu, logsMenuCount)
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.demo_logs -> {
+                findNavController().navigate(R.id.action_demoFragment_to_recentActivityLogsFragment)
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    private fun refreshLogsMenuBadge() {
+        lifecycleScope.launch {
+            logsMenuCount = browserActivityLogSessionManager.totalDisplaySessionCount()
+            activity?.invalidateOptionsMenu()
+        }
     }
 
     override val bluetoothDependent = object : BluetoothDependent {
@@ -319,6 +391,8 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
 
         if (demoItem.connectType == BluetoothService.GattConnectType.MATTER_DEMO) {
             requireContext().startActivity(Intent(requireContext(), MatterDemoActivity::class.java))
+        } else if (demoItem.connectType == BluetoothService.GattConnectType.CBAP_CPMS_DEMO) {
+            requireContext().startActivity(Intent(requireContext(), CbapDemoActivity::class.java))
         } else if (demoItem.connectType == BluetoothService.GattConnectType.RANGE_TEST) {
             BLEUtils.GATT_DEVICE_SELECTED = BluetoothService.GattConnectType.RANGE_TEST
             startActivity(Intent(requireContext(), RangeTestActivity::class.java))
@@ -543,13 +617,17 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
     private fun initOtaProgressDialog() {
         otaProgressDialog = WiFiOtaProgressDialog(requireContext())
         initializeToDefaultValues()
+        otaProgressDialog?.onActivityLogClick = { showOtaActivityLog() }
         otaProgressDialog?.btnOtaEnd?.setOnClickListener {
+            val isComplete = otaProgressDialog?.btnOtaEnd?.text == getString(R.string.done)
+            endOtaActivityLogSession(if (isComplete) END_REASON_COMPLETED else END_REASON_USER_CANCELLED)
             initializeToDefaultValues()
             otaProgressDialog?.dismiss()
             socket?.close()
             serverSocket?.close()
         }
         otaProgressDialog?.btnCancel?.setOnClickListener {
+            endOtaActivityLogSession(END_REASON_USER_CANCELLED)
             initializeToDefaultValues()
             otaProgressDialog?.dismiss()
             socket?.close()
@@ -559,6 +637,8 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
 
     private fun initializeToDefaultValues() {
         isClientConnected = false
+        packetCount = 0
+        otaTransferUiCompleted = false
         otaProgressDialog?.progressBar?.progress = 0
         otaProgressDialog?.dataRate?.visibility = View.INVISIBLE
         otaProgressDialog?.dataSize?.text = getString(R.string.iop_test_n_percent, 0)
@@ -584,10 +664,12 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         activity?.runOnUiThread {
             showOtaProgressDialog()
             portId = Integer.parseInt(otaFileSelectionDialog?.getPortId())
+            val ipAddress = getLocalIpAddress()
+            beginOtaActivityLogSession(ipAddress, portId.toString())
             otaProgressDialog?.setProgressInfo(
                 otaFileManager?.otaFilename,
                 otaFileManager?.otaFile?.size,
-                getLocalIpAddress(),
+                ipAddress,
                 portId.toString()
             )
 
@@ -630,6 +712,8 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         activity?.runOnUiThread {
             alertErrorDialog = AlertErrorDialog(object : AlertErrorDialog.OtaErrorCallback {
                 override fun onDismiss() {
+                    otaSessionLogKey?.let { activityLogRepository.addWifiOtaTcpTimeoutEntry(it) }
+                    endOtaActivityLogSession(END_REASON_TCP_TIMEOUT)
                     initializeToDefaultValues()
                     otaProgressDialog?.dismiss()
                     socket?.close()
@@ -644,6 +728,7 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
     private fun showTimeOutError() {
         activity?.runOnUiThread {
             if (!isClientConnected) {
+                otaSessionLogKey?.let { activityLogRepository.addWifiOtaServerTimeoutEntry(it) }
                 otaProgressDialog?.firmwareStatus?.text = getString(R.string.server_timeout)
                 otaProgressDialog?.firmwareStatus?.setTextColor(
                     getColor(
@@ -692,8 +777,7 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
             var length = 0
             val outputStream = socket!!.getOutputStream()
             val inputStream = socket!!.getInputStream()
-            val totalPackets =
-                Integer.parseInt(otaFileManager?.otaFile?.size?.div(1024).toString()) + 1
+            val totalPackets = calculateTotalOtaPackets(otaFileManager?.otaFile?.size ?: 0)
             while (true) {
                 retLen = inputStream.read(data, 0, 3)
                 if (retLen > 0) {
@@ -711,7 +795,6 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                         data1[2] = (length shr 8 and 0x00ff).toByte()
                         if (length == -1) {
                             fp.close()
-                            outputStream.write(data1, 0, length + 3)
                             length = 0
                             data1[0] = RPS_DATA
                             data1[1] = (length and 0x00ff).toByte()
@@ -719,6 +802,7 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                             outputStream.write(data1, 0, length + 3)
                             outputStream.flush()
                             outputStream.close()
+                            updateProgressDialog(ctr, totalPackets, forceComplete = true)
                             return ctr
                         }
                     }
@@ -726,6 +810,7 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                     fp.close()
                     socket!!.close()
                     outputStream.write(data1, 0, length + 3)
+                    updateProgressDialog(ctr, totalPackets, forceComplete = true)
                     return ctr
                 }
                 println("Size of data: $length")
@@ -736,8 +821,9 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                     return 0
                 }
                 //Update the Progress Dialog UI
-                updateProgressDialog(ctr++, totalPackets)
+                ctr++
                 packetCount = ctr
+                updateProgressDialog(ctr, totalPackets)
                 if (ctr < totalPackets)
                     checkTimeOut(ctr)
             }
@@ -757,10 +843,30 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         }, 30000)
     }
 
-    private fun updateProgressDialog(packetCount: Int, totalPackets: Int) {
-        val percentageSent = (packetCount * 100 / totalPackets)
+    private fun calculateTotalOtaPackets(fileSize: Int): Int {
+        val dataPackets = if (fileSize <= 0) 1 else (fileSize + OTA_DATA_CHUNK_SIZE - 1) / OTA_DATA_CHUNK_SIZE
+        // +1 accounts for the RPS_HEADER packet that also advances the progress counter.
+        return dataPackets + 1
+    }
+
+    private fun updateProgressDialog(
+        packetCount: Int,
+        totalPackets: Int,
+        forceComplete: Boolean = false,
+    ) {
+        val safeTotalPackets = totalPackets.coerceAtLeast(1)
+        val percentageSent = if (forceComplete) {
+            100
+        } else {
+            ((packetCount * 100) / safeTotalPackets).coerceIn(0, 100)
+        }
+        val isComplete = forceComplete || percentageSent >= 100 || packetCount >= safeTotalPackets
+        if (otaTransferUiCompleted && !forceComplete) return
+
         isClientConnected = true
+        logOtaTransferProgressIfNeeded(packetCount, safeTotalPackets, percentageSent)
         activity?.runOnUiThread {
+            val displayPackets = packetCount.coerceAtMost(safeTotalPackets)
             otaProgressDialog?.progressBar?.progress = percentageSent
             otaProgressDialog?.dataRate?.visibility = View.INVISIBLE
             val datarate = String.format(Locale.US, kBits, 1.024F)
@@ -769,17 +875,12 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                 getString(R.string.iop_test_n_percent, percentageSent)
             otaProgressDialog?.steps?.visibility = View.VISIBLE
             otaProgressDialog?.steps?.text =
-                getString(R.string.ota_count_test_label, packetCount, totalPackets)
-            otaProgressDialog?.firmwareStatus?.text = getString(R.string.client_connected)
-            otaProgressDialog?.firmwareStatus?.setTextColor(
-                getColor(
-                    requireContext(),
-                    R.color.silabs_primary_color
-                )
-            )
+                getString(R.string.ota_count_test_label, displayPackets, safeTotalPackets)
 
-            if (packetCount == totalPackets) {
-//                otaProgressDialog?.btnOtaEnd?.isEnabled = true
+            if (isComplete) {
+                otaTransferUiCompleted = true
+                otaProgressDialog?.progressBar?.progress = 100
+                otaProgressDialog?.dataSize?.text = getString(R.string.iop_test_n_percent, 100)
                 otaProgressDialog?.btnOtaEnd?.text = getString(R.string.done)
                 (otaProgressDialog?.btnOtaEnd as? MaterialButton)?.backgroundTintList =
                     ContextCompat.getColorStateList(
@@ -794,8 +895,130 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                         R.color.silabs_green
                     )
                 )
+            } else {
+                otaProgressDialog?.firmwareStatus?.text = getString(R.string.client_connected)
+                otaProgressDialog?.firmwareStatus?.setTextColor(
+                    getColor(
+                        requireContext(),
+                        R.color.silabs_primary_color
+                    )
+                )
             }
         }
+    }
+
+    private fun beginOtaActivityLogSession(ipAddress: String?, port: String) {
+        val sessionId = UUID.randomUUID().toString()
+        val logKey = "wifi_ota:$sessionId"
+        otaSessionId = sessionId
+        otaSessionLogKey = logKey
+        otaSessionStartTime = System.currentTimeMillis()
+        otaSessionArchived = false
+        otaClientConnectedLogged = false
+        lastLoggedOtaProgressPercent = -1
+        otaTransferUiCompleted = false
+        OtaSessionState.isActive = true
+        otaSessionDeviceLabel = "${ipAddress ?: getString(R.string.unknown)}:$port"
+        val fileName = otaFileManager?.otaFilename ?: getString(R.string.unknown)
+        val fileSize = otaFileManager?.otaFile?.size ?: 0
+        activityLogRepository.clearLiveLogs(logKey)
+        activityLogRepository.addDemoStartedEntry(logKey, otaSessionStartTime)
+        activityLogRepository.addWifiOtaServerStartedEntry(
+            logKey,
+            ipAddress ?: getString(R.string.unknown),
+            port,
+            fileName,
+            fileSize,
+        )
+        activityLogRepository.addWifiOtaWaitingForClientEntry(logKey)
+    }
+
+    private fun endOtaActivityLogSession(endReason: String) {
+        if (otaSessionArchived) return
+        val sessionId = otaSessionId ?: return
+        val logKey = otaSessionLogKey ?: return
+        OtaSessionState.isActive = false
+        lifecycleScope.launch {
+            activityLogRepository.addDemoStoppedEntry(
+                logKey,
+                getString(R.string.activity_log_demo_stopped_description, getString(R.string.ota_demo_title)),
+            )
+            val session = activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.WIFI_OTA,
+                demoName = getString(R.string.ota_demo_title),
+                deviceName = otaSessionDeviceLabel ?: getString(R.string.unknown),
+                deviceAddress = logKey,
+                startedAt = otaSessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
+            activityLogRepository.archiveSession(session)
+            otaSessionArchived = true
+            otaSessionId = null
+            otaSessionLogKey = null
+            refreshLogsMenuBadge()
+        }
+    }
+
+    private fun logOtaTransferProgressIfNeeded(packetCount: Int, totalPackets: Int, percent: Int) {
+        val logKey = otaSessionLogKey ?: return
+        if (!otaClientConnectedLogged) {
+            otaClientConnectedLogged = true
+            activityLogRepository.addWifiOtaClientConnectedEntry(logKey)
+        }
+        if (percent >= 100 && lastLoggedOtaProgressPercent < 100) {
+            for (milestone in (lastLoggedOtaProgressPercent + 1) until 100) {
+                val packetsAtPercent = (totalPackets * milestone / 100).coerceAtMost(totalPackets)
+                activityLogRepository.addWifiOtaTransferProgressEntry(
+                    logKey,
+                    milestone,
+                    packetsAtPercent,
+                    totalPackets,
+                )
+            }
+            activityLogRepository.addWifiOtaTransferCompleteEntry(logKey)
+            lastLoggedOtaProgressPercent = 100
+            return
+        }
+        val clampedPercent = percent.coerceIn(0, 99)
+        if (clampedPercent <= lastLoggedOtaProgressPercent) return
+        for (milestone in (lastLoggedOtaProgressPercent + 1)..clampedPercent) {
+            val packetsAtPercent = if (milestone == clampedPercent) {
+                packetCount.coerceAtMost(totalPackets)
+            } else {
+                (totalPackets * milestone / 100).coerceAtMost(totalPackets)
+            }
+            activityLogRepository.addWifiOtaTransferProgressEntry(
+                logKey,
+                milestone,
+                packetsAtPercent,
+                totalPackets,
+            )
+        }
+        lastLoggedOtaProgressPercent = clampedPercent
+    }
+
+    private fun isOtaSessionActive(): Boolean = otaSessionLogKey != null && !otaSessionArchived
+
+    private fun showOtaActivityLog() {
+        val logKey = otaSessionLogKey ?: return
+        isViewingOtaLiveLog = true
+        otaProgressDialog?.hide()
+        otaLiveLogLauncher.launch(
+            WifiOtaLiveLogActivity.createIntent(
+                requireContext(),
+                logKey,
+                getString(R.string.ota_demo_title),
+            ),
+        )
+    }
+
+    private fun restoreOtaProgressDialogIfNeeded() {
+        if (!isOtaSessionActive() || isViewingOtaLiveLog) return
+        if (otaProgressDialog?.isShowing == true) return
+        otaProgressDialog?.show()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, intent: Intent?) {
@@ -829,9 +1052,13 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
 
     companion object {
         private const val RECEIVER_BUFFER_SIZE = 2920
+        private const val OTA_DATA_CHUNK_SIZE = 1024
         private const val RPS_FILE_CHOICE_REQUEST_CODE = 202
         private const val RPS_HEADER: Byte = 0x01
         private const val RPS_DATA: Byte = 0x00
+        private const val END_REASON_COMPLETED = "completed"
+        private const val END_REASON_USER_CANCELLED = "user_cancelled"
+        private const val END_REASON_TCP_TIMEOUT = "tcp_timeout"
 
         @Volatile
         private var pendingReflectorPairingFlow: Boolean = false

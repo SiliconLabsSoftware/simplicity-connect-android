@@ -2,9 +2,13 @@ package com.siliconlabs.bledemo.features.demo.blinky.activities
 
 import android.annotation.SuppressLint
 import android.bluetooth.*
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.appcompat.widget.Toolbar
 import androidx.lifecycle.Observer
@@ -14,6 +18,7 @@ import com.siliconlabs.bledemo.bluetooth.ble.GattCharacteristic
 import com.siliconlabs.bledemo.bluetooth.ble.GattService
 import com.siliconlabs.bledemo.bluetooth.ble.TimeoutGattCallback
 import com.siliconlabs.bledemo.R
+import com.siliconlabs.bledemo.databinding.DialogInfoOkCancelBinding
 import com.siliconlabs.bledemo.features.demo.blinky.models.LightState
 import com.siliconlabs.bledemo.features.demo.blinky.viewmodels.BlinkyViewModel
 import com.siliconlabs.bledemo.base.activities.BaseDemoActivity
@@ -22,16 +27,66 @@ import com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.models.Thun
 import com.siliconlabs.bledemo.utils.AppUtil
 import com.siliconlabs.bledemo.utils.BLEUtils
 import com.siliconlabs.bledemo.utils.Notifications
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogDemoTypes
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogGattRequestLogger
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogCoordinator
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogHost
+import com.siliconlabs.bledemo.features.activity_log.ui.LogFragment
+import com.siliconlabs.bledemo.home_screen.activities.MainActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.lifecycleScope
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.util.*
 import java.util.concurrent.locks.Lock
 import java.util.concurrent.locks.ReentrantLock
 
-class BlinkyActivity : BaseDemoActivity() {
+@AndroidEntryPoint
+class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
     private lateinit var viewModel: BlinkyViewModel
     private val processor = GattProcessor()
     private var isDeviceThunderboard = false
     lateinit var mToolbar: Toolbar
     private var statusFragment: StatusFragment? = null
+
+    @Inject lateinit var activityLogRepository: ActivityLogRepository
+    @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+    @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
+
+    private var currentSessionId: String? = null
+    private var sessionStartTime: Long = 0L
+    private var sessionArchived = false
+    private var isLogVisible = false
+    private var pendingArchiveEndReason: String? = null
+    private var exitingToDemos = false
+
+    private val gattExitHelper by lazy {
+        demoGattExitHelper(
+            scope = lifecycleScope,
+            isExitingOrFinishing = { exitingToDemos || isFinishing },
+            onExitToDemos = { onDisconnectedExitToDemos() },
+            onPrepareForDisconnect = { disconnectGatt ->
+                if (isDeviceThunderboard) {
+                    BLEUtils.setNotificationForCharacteristic(
+                        disconnectGatt,
+                        getDigitalCharacteristicWithNotify(),
+                        Notifications.DISABLED,
+                    )
+                } else {
+                    BLEUtils.setNotificationForCharacteristic(
+                        disconnectGatt,
+                        GattService.BlinkyExample,
+                        GattCharacteristic.ReportButton,
+                        Notifications.DISABLED,
+                    )
+                }
+            },
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,28 +97,256 @@ class BlinkyActivity : BaseDemoActivity() {
         if (boardType == "BRD4184A" || boardType == "BRD4184B") isDeviceThunderboard = true
         prepareToolBar()
         observeChanges()
+        setupBackNavigation()
+        findViewById<View>(R.id.showLogs).setOnClickListener { showActivityLog() }
+        refreshLogsButtonVisibility()
+    }
+
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                processHomeAsUpAction()
+            }
+        })
+    }
+
+    private fun processHomeAsUpAction() {
+        if (isLogVisible) {
+            activityLogCoordinator.hideLogFragment(
+                this@BlinkyActivity,
+                findViewById(R.id.log_fragment_container),
+                this@BlinkyActivity,
+            )
+            return
+        }
+        exitDemo()
+    }
+
+    private fun exitDemo() {
+        gattExitHelper.beginUserExit(sessionArchived) {
+            finish()
+        }
+    }
+
+    private fun refreshLogsButtonVisibility() {
+        findViewById<View>(R.id.showLogs).visibility = if (isLogVisible) View.GONE else View.VISIBLE
     }
 
     private fun prepareToolBar() {
         AppUtil.setEdgeToEdge(window, this)
         setSupportActionBar(mToolbar)
+        mToolbar.popupTheme = androidx.appcompat.R.style.ThemeOverlay_AppCompat_Light
         val actionBar = supportActionBar
         if (actionBar != null) {
             actionBar.setHomeAsUpIndicator(R.drawable.matter_back)
             actionBar.setDisplayHomeAsUpEnabled(true)
             actionBar.title = this.getString(R.string.title_Blinky)
         }
+        mToolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+    }
+
+    override fun onSupportNavigateUp(): Boolean {
+        onBackPressedDispatcher.onBackPressed()
+        return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return if (item.itemId == android.R.id.home) {
-            gatt?.disconnect()
-            onBackPressed()
-            true
-        } else super.onOptionsItemSelected(item)
+        return when (item.itemId) {
+            android.R.id.home -> {
+                onBackPressedDispatcher.onBackPressed()
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    private fun showActivityLog() {
+        activityLogCoordinator.showLogFragment(
+            activity = this,
+            containerId = R.id.log_fragment_container,
+            containerView = findViewById(R.id.log_fragment_container),
+            deviceAddress = connectionAddress,
+            host = this,
+        )
+    }
+
+    override fun onLogFragmentShown() {
+        isLogVisible = true
+        findViewById<View>(R.id.demo_content_container).visibility = View.GONE
+        findViewById<View>(R.id.log_fragment_container).visibility = View.VISIBLE
+        supportActionBar?.title = getString(R.string.activity_log)
+        refreshLogsButtonVisibility()
+    }
+
+    override fun onLogFragmentHidden() {
+        isLogVisible = false
+        findViewById<View>(R.id.log_fragment_container).visibility = View.GONE
+        findViewById<View>(R.id.demo_content_container).visibility = View.VISIBLE
+        supportActionBar?.title = getString(R.string.title_Blinky)
+        refreshLogsButtonVisibility()
+        (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+            ?.refreshConnectionState()
+    }
+
+    override fun getLiveLogDeviceAddress(): String? = connectionAddress
+
+    override fun isLogHostDeviceConnected(): Boolean {
+        return service?.isGattConnected(connectionAddress) == true
+    }
+
+    override fun onDisconnectedExitToDemos() {
+        exitToDemosAfterDisconnect()
+    }
+
+    private fun exitToDemosAfterDisconnect() {
+        if (exitingToDemos || isFinishing) return
+        exitingToDemos = true
+        lifecycleScope.launch {
+            archiveSessionIfNeeded(String.format(END_REASON_DISCONNECT, 0))
+            gattExitHelper.releaseGatt()
+            navigateToMainActivityDemos()
+        }
+    }
+
+    private fun navigateToMainActivityDemos() {
+        if (isFinishing) return
+        val intent = Intent(this, MainActivity::class.java)
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        startActivity(intent)
+        finish()
+    }
+
+    override fun onDestroy() {
+        gattExitHelper.releaseGatt()
+        if (!sessionArchived) {
+            runBlocking {
+                archiveSessionIfNeeded(END_REASON_DESTROY)
+            }
+        }
+        super.onDestroy()
+    }
+
+    private suspend fun archiveSessionIfNeeded(endReason: String) {
+        if (sessionArchived) return
+        val sessionId = currentSessionId ?: return
+        val address = connectionAddress ?: return
+        activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
+        val session = activityLogRepository.buildArchiveSession(
+            id = sessionId,
+            demoType = ActivityLogDemoTypes.BLINKY,
+            demoName = getString(R.string.title_Blinky),
+            deviceName = gatt?.device?.name ?: getString(R.string.unknown),
+            deviceAddress = address,
+            startedAt = sessionStartTime,
+            endedAt = System.currentTimeMillis(),
+            endReason = endReason,
+            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+        )
+        activityLogCoordinator.finalizeDemoSession(session)
+        sessionArchived = true
+    }
+
+    private fun demoStoppedDescription(): String {
+        val deviceLabel = gatt?.device?.name ?: getString(R.string.title_Blinky)
+        return getString(R.string.activity_log_demo_stopped_description, deviceLabel)
+    }
+
+    private fun onDemoDisconnected(status: Int) {
+        if (sessionArchived || isFinishing || exitingToDemos) return
+
+        if (gattExitHelper.onConnectionDisconnected()) return
+
+        connectionAddress?.let { address ->
+            activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
+        }
+
+        val endReason = pendingArchiveEndReason
+        if (endReason != null) {
+            pendingArchiveEndReason = null
+            lifecycleScope.launch {
+                archiveSessionIfNeeded(endReason)
+                gattExitHelper.releaseGatt()
+                finish()
+            }
+            return
+        }
+
+        handleUnexpectedDisconnect(status)
+    }
+
+    private fun handleUnexpectedDisconnect(status: Int) {
+        if (sessionArchived || isFinishing || exitingToDemos) return
+        if (isLogVisible) {
+            (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+                ?.refreshConnectionState()
+        } else {
+            showConnectionLostDialog(status)
+        }
+    }
+
+    private fun showConnectionLostDialog(status: Int) {
+        runOnUiThread {
+            if (isFinishing) return@runOnUiThread
+
+            val deviceLabel = gatt?.device?.name ?: getString(R.string.unknown)
+            val dialogBinding = DialogInfoOkCancelBinding.inflate(layoutInflater)
+            dialogBinding.tvDialogTitle.setText(R.string.status_connection_lost)
+            dialogBinding.tvDialogContent.text =
+                getString(R.string.status_connection_lost_long, deviceLabel)
+            dialogBinding.cbDontShowAgain.visibility = View.GONE
+            dialogBinding.btnOk.visibility = View.GONE
+            dialogBinding.btnCancel.setText(R.string.return_to_demos)
+            dialogBinding.btnOk.setText(R.string.view_activity_log)
+
+            val dialog = AlertDialog.Builder(this)
+                .setView(dialogBinding.root)
+                .setCancelable(false)
+                .create()
+
+            dialogBinding.btnOk.setOnClickListener {
+                dialog.dismiss()
+                showActivityLog()
+                (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+                    ?.refreshConnectionState()
+            }
+            dialogBinding.btnCancel.setOnClickListener {
+                dialog.dismiss()
+                exitingToDemos = true
+                lifecycleScope.launch {
+                    archiveSessionIfNeeded(String.format(END_REASON_DISCONNECT, status))
+                    gattExitHelper.releaseGatt()
+                    navigateToMainActivityDemos()
+                }
+            }
+
+            dialog.show()
+            dialog.window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setLayout(
+                    (resources.displayMetrics.widthPixels * 0.85f).toInt(),
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                setDimAmount(0.55f)
+            }
+        }
     }
 
     override fun onBluetoothServiceBound() {
+        currentSessionId = UUID.randomUUID().toString()
+        sessionStartTime = System.currentTimeMillis()
+        sessionArchived = false
+        pendingArchiveEndReason = null
+        gattExitHelper.reset()
+        activityLogCoordinator.attachBluetoothService(service)
+        connectionAddress?.let { address ->
+            activityLogRepository.clearLiveLogs(address)
+            activityLogRepository.addDemoStartedEntry(address, sessionStartTime)
+            activityLogRepository.addConnectedEntry(
+                address,
+                sessionStartTime + CONNECTED_LOG_OFFSET_MS,
+                gatt?.device?.name ?: getString(R.string.unknown),
+            )
+        }
         if (isDeviceThunderboard) {
             statusFragment = (supportFragmentManager.findFragmentById(R.id
                     .status_fragment) as StatusFragment).apply {
@@ -81,8 +364,12 @@ class BlinkyActivity : BaseDemoActivity() {
     private fun observeChanges() {
         viewModel.lightState.observe(this, Observer { state ->
             when (state) {
-                LightState.TOGGLING_ON -> gatt?.let { processor.switchLightOn(it) }
-                LightState.TOGGLING_OFF -> gatt?.let { processor.switchLightOff(it) }
+                LightState.TOGGLING_ON -> {
+                    gatt?.let { processor.switchLightOn(it) }
+                }
+                LightState.TOGGLING_OFF -> {
+                    gatt?.let { processor.switchLightOff(it) }
+                }
                 else -> {
                 }
             }
@@ -192,9 +479,28 @@ class BlinkyActivity : BaseDemoActivity() {
                 val characteristic = command.characteristic
 
                 success = when (command.type) {
-                    GattCommand.Type.Read -> gatt.readCharacteristic(characteristic)
-                    GattCommand.Type.Write -> gatt.writeCharacteristic(characteristic)
+                    GattCommand.Type.Read -> {
+                        activityLogGattRequestLogger.logReadRequest(
+                            connectionAddress,
+                            gatt,
+                            characteristic,
+                        )
+                        gatt.readCharacteristic(characteristic)
+                    }
+                    GattCommand.Type.Write -> {
+                        activityLogGattRequestLogger.logWriteRequest(
+                            connectionAddress,
+                            gatt,
+                            characteristic,
+                        )
+                        gatt.writeCharacteristic(characteristic)
+                    }
                     GattCommand.Type.Notify -> {
+                        activityLogGattRequestLogger.logEnableNotificationsRequest(
+                            connectionAddress,
+                            gatt,
+                            characteristic,
+                        )
                         val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
                         val gattService = GattService.fromUuid(characteristic.service.uuid)
                         BLEUtils.setNotificationForCharacteristic(gatt, gattService, gattCharacteristic, Notifications.NOTIFY)
@@ -220,7 +526,7 @@ class BlinkyActivity : BaseDemoActivity() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             super.onConnectionStateChange(gatt, status, newState)
             if (newState == BluetoothGatt.STATE_DISCONNECTED) {
-                onDeviceDisconnected()
+                onDemoDisconnected(status)
             }
         }
 
@@ -284,4 +590,11 @@ class BlinkyActivity : BaseDemoActivity() {
         }
     }
 
+    companion object {
+        private const val END_REASON_USER_EXIT = "user_exit"
+        private const val END_REASON_DESTROY = "activity_destroyed"
+        private const val END_REASON_DISCONNECT = "disconnect_status_%d"
+        private const val CONNECTED_LOG_OFFSET_MS = 10L
+        private const val DISCOVER_SERVICES_LOG_OFFSET_MS = 20L
+    }
 }

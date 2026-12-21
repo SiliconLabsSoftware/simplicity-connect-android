@@ -23,7 +23,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import timber.log.Timber
 import javax.inject.Inject
 import kotlin.coroutines.resume
-import kotlin.system.measureTimeMillis
 
 @HiltViewModel
 class EVViewModel @Inject constructor(
@@ -53,12 +52,27 @@ class EVViewModel @Inject constructor(
     )
 
     // --- Offline detection variables ---
-    private val inactivityThresholdMs = 4_000L // mark offline if no successful attribute read within window
-    private val consecutiveFailureThreshold = 2 // or earlier if we hit this many consecutive failures quickly
+    private val inactivityThresholdMs = 20_000L // mark offline only after sustained lack of any successful read
+    private val consecutiveFailureThreshold = 8 // ChargingState must fail repeatedly before marking offline
+    private val connectionGracePeriodMs = 12_000L // ignore transient startup read issues right after connect
 
     @Volatile private var lastAnySuccessTimestamp: Long = System.currentTimeMillis()
+    @Volatile private var deviceConnectedAtMs: Long = 0L
     @Volatile private var consecutiveFailures: Int = 0
     @Volatile private var offlineMarked: Boolean = false
+    @Volatile private var observationStopped: Boolean = false
+    @Volatile private var lastLoggedChargingStateCode: Int? = null
+    @Volatile private var lastLoggedStateOfCharge: Int? = null
+    private var chargingStateObservationLogged: Boolean = false
+    private var stateOfChargeReadLogged: Boolean = false
+
+    var activityLogger: EvseActivityLogger? = null
+
+    interface EvseActivityLogger {
+        fun onChargingStateObservationStarted()
+        fun onChargingStateReceived(state: String, source: String)
+        fun onStateOfChargeReceived(stateOfCharge: String?, source: String)
+    }
 
     init {
         // Collect repository demo status (connectivity / timer / legacy mode). Battery percent is
@@ -81,16 +95,20 @@ class EVViewModel @Inject constructor(
     private fun startWatchdog() {
         if (watchdogJob?.isActive == true) return
         watchdogJob = viewModelScope.launch(Dispatchers.Default) {
-            while (isActive) {
+            while (isActive && !observationStopped) {
                 if (!offlineMarked) {
                     val now = System.currentTimeMillis()
-                    val inactivity = now - lastAnySuccessTimestamp
-                    if ((inactivity > inactivityThresholdMs && consecutiveFailures > 0) ||
-                        (consecutiveFailures >= consecutiveFailureThreshold)) {
-                        markOfflineInternal(reason = buildString {
-                            append("No response ")
-                            append(inactivity).append("ms; failures=").append(consecutiveFailures)
-                        })
+                    val inGracePeriod = deviceConnectedAtMs > 0L &&
+                        now - deviceConnectedAtMs < connectionGracePeriodMs
+                    if (!inGracePeriod) {
+                        val inactivity = now - lastAnySuccessTimestamp
+                        if ((inactivity > inactivityThresholdMs && consecutiveFailures > 0) ||
+                            (consecutiveFailures >= consecutiveFailureThreshold)) {
+                            markOfflineInternal(reason = buildString {
+                                append("No response ")
+                                append(inactivity).append("ms; failures=").append(consecutiveFailures)
+                            })
+                        }
                     }
                 }
                 delay(500L)
@@ -111,38 +129,101 @@ class EVViewModel @Inject constructor(
     // New: update vehicle ID when retrieved from cluster
     fun setVehicleId(vehicleId: String?) { _ui.update { it.copy(vehicleId = vehicleId) } }
 
+    /** Called when the EVSE device pointer is obtained successfully. */
+    fun onDeviceConnected() {
+        deviceConnectedAtMs = System.currentTimeMillis()
+        recordSuccess()
+    }
+
     /** Public entry point from Fragment to begin continuous observation of StateOfCharge attribute. */
     fun startObservingStateOfCharge(cluster: ChipClusters.EnergyEvseCluster) {
-        if (observingStateOfCharge || offlineMarked) return // already running or offline
+        if (observingStateOfCharge || offlineMarked || observationStopped) return // already running or offline
         observingStateOfCharge = true
         socJob = viewModelScope.launch(pollDispatcher) {
             Timber.i("Starting StateOfCharge observation loop")
-            while (isActive && !offlineMarked) {
-                val value = readStateOfChargeOnce(cluster)
-                if (value != null) { _ui.update { it.copy(percent = value.coerceIn(0, 100)) }; recordSuccess() } else recordFailure("StateOfCharge")
-                delay(1500L)
+            while (isActive && !offlineMarked && !observationStopped) {
+                when (val result = readStateOfChargeOnce(cluster)) {
+                    is AttributeReadResult.Success -> {
+                        val source = if (!stateOfChargeReadLogged) "Read" else "Poll"
+                        val shouldLog = !stateOfChargeReadLogged || result.value != lastLoggedStateOfCharge
+                        if (shouldLog) {
+                            activityLogger?.onStateOfChargeReceived(
+                                stateOfCharge = result.value?.toString(),
+                                source = source,
+                            )
+                            stateOfChargeReadLogged = true
+                            lastLoggedStateOfCharge = result.value
+                        }
+                        result.value?.let { percent ->
+                            _ui.update { it.copy(percent = percent.coerceIn(0, 100)) }
+                        } ?: Timber.v("StateOfCharge is null (no vehicle); treating as successful device response")
+                        // Null is valid when no vehicle is connected; still proves the device is reachable.
+                        recordSuccess()
+                    }
+                    is AttributeReadResult.Unavailable -> recordSuccess()
+                    is AttributeReadResult.Error -> {
+                        // Optional attribute: do not use SoC errors for offline detection.
+                        Timber.w("StateOfCharge read error (ignored for offline detection)")
+                    }
+                }
+                delay(2000L)
             }
         }
     }
 
     /** Public entry point from Fragment to begin continuous observation of ChargingState attribute. */
     fun startObservingChargingState(cluster: ChipClusters.EnergyEvseCluster) {
-        if (observingChargingState || offlineMarked) return // already running or offline
+        if (observingChargingState || offlineMarked || observationStopped) return // already running or offline
         observingChargingState = true
         chargingStateJob = viewModelScope.launch(pollDispatcher) {
             Timber.i("Starting ChargingState observation loop")
-            while (isActive && !offlineMarked) {
-                val code = readChargingStateOnce(cluster)
-                if (code != null) {
-                    val label = chargingStateLabels[code] ?: "Unknown ($code)"
-                    _ui.update { it.copy(chargingStateCode = code, chargingStateLabel = label, connected = code != 0) }
-                    recordSuccess()
-                } else recordFailure("ChargingState")
+            if (!chargingStateObservationLogged) {
+                activityLogger?.onChargingStateObservationStarted()
+                chargingStateObservationLogged = true
+            }
+            while (isActive && !offlineMarked && !observationStopped) {
+                when (val result = readChargingStateOnce(cluster)) {
+                    is AttributeReadResult.Success -> {
+                        val code = result.value ?: DEFAULT_CHARGING_STATE_CODE
+                        val label = chargingStateLabels[code] ?: "Unknown ($code)"
+                        val source = if (lastLoggedChargingStateCode == null) "Read" else "Poll"
+                        if (code != lastLoggedChargingStateCode) {
+                            activityLogger?.onChargingStateReceived(label, source)
+                            lastLoggedChargingStateCode = code
+                        }
+                        _ui.update {
+                            it.copy(
+                                chargingStateCode = code,
+                                chargingStateLabel = label,
+                                connected = code != DEFAULT_CHARGING_STATE_CODE,
+                            )
+                        }
+                        recordSuccess()
+                    }
+                    is AttributeReadResult.Unavailable -> {
+                        applyDefaultChargingState()
+                        recordSuccess()
+                    }
+                    is AttributeReadResult.Error -> recordFailure("ChargingState")
+                }
                 delay(2000L)
             }
         }
     }
 
+    fun stopObserving() {
+        observationStopped = true
+        observingStateOfCharge = false
+        observingChargingState = false
+        socJob?.cancel()
+        chargingStateJob?.cancel()
+        socJob = null
+        chargingStateJob = null
+        watchdogJob?.cancel()
+        watchdogJob = null
+    }
+
+    @Synchronized
     private fun recordSuccess() {
         lastAnySuccessTimestamp = System.currentTimeMillis()
         consecutiveFailures = 0
@@ -152,6 +233,7 @@ class EVViewModel @Inject constructor(
         }
     }
 
+    @Synchronized
     private fun recordFailure(attr: String) {
         consecutiveFailures++
         Timber.w("Failure reading attribute $attr; consecutiveFailures=$consecutiveFailures")
@@ -168,29 +250,92 @@ class EVViewModel @Inject constructor(
         chargingStateJob?.cancel()
     }
 
-    /** Attempt a single async read of StateOfCharge attribute, returning null on error. */
-    private suspend fun readStateOfChargeOnce(cluster: ChipClusters.EnergyEvseCluster): Int? = withContext(pollDispatcher) {
-        suspendCancellableCoroutine { cont ->
-            try {
-                cluster.readStateOfChargeAttribute(object : ChipClusters.EnergyEvseCluster.StateOfChargeAttributeCallback {
-                    override fun onSuccess(value: Int?) { Timber.v("StateOfCharge read success: $value"); if (cont.isActive) cont.resume(value) }
-                    override fun onError(error: Exception?) { Timber.e(error, "StateOfCharge read failed"); if (cont.isActive) cont.resume(null) }
-                })
-            } catch (e: Exception) { Timber.e(e, "Exception invoking readStateOfChargeAttribute"); if (cont.isActive) cont.resume(null) }
+  private sealed class AttributeReadResult {
+        data class Success(val value: Int?) : AttributeReadResult()
+        data object Unavailable : AttributeReadResult()
+        data object Error : AttributeReadResult()
+    }
+
+    private fun applyDefaultChargingState() {
+        val code = DEFAULT_CHARGING_STATE_CODE
+        _ui.update {
+            it.copy(
+                chargingStateCode = code,
+                chargingStateLabel = chargingStateLabels[code],
+                connected = false,
+            )
         }
     }
 
-    /** Attempt a single async read of ChargingState attribute, returning null on error. */
-    private suspend fun readChargingStateOnce(cluster: ChipClusters.EnergyEvseCluster): Int? = withContext(pollDispatcher) {
-        suspendCancellableCoroutine { cont ->
-            try {
-                cluster.readStateAttribute(object : ChipClusters.EnergyEvseCluster.StateAttributeCallback {
-                    override fun onSuccess(value: Int?) { Timber.v("ChargingState read success: $value"); if (cont.isActive) cont.resume(value) }
-                    override fun onError(error: Exception?) { Timber.e(error, "ChargingState read failed"); if (cont.isActive) cont.resume(null) }
-                })
-            } catch (e: Exception) { Timber.e(e, "Exception invoking readStateAttribute"); if (cont.isActive) cont.resume(null) }
+    private fun classifyChipReadError(error: Exception?): AttributeReadResult {
+        val message = error?.message.orEmpty()
+        return when {
+            message.contains("0x9c", ignoreCase = true) ||
+                message.contains("0x86", ignoreCase = true) ||
+                message.contains("Unsupported", ignoreCase = true) ||
+                message.contains("NotFound", ignoreCase = true) -> AttributeReadResult.Unavailable
+            else -> AttributeReadResult.Error
         }
     }
 
-    override fun onCleared() { super.onCleared(); socJob?.cancel(); chargingStateJob?.cancel(); watchdogJob?.cancel() }
+    /** Attempt a single async read of StateOfCharge attribute. */
+    private suspend fun readStateOfChargeOnce(
+        cluster: ChipClusters.EnergyEvseCluster,
+    ): AttributeReadResult = withContext(pollDispatcher) {
+        suspendCancellableCoroutine { cont ->
+            try {
+                cluster.readStateOfChargeAttribute(
+                    object : ChipClusters.EnergyEvseCluster.StateOfChargeAttributeCallback {
+                        override fun onSuccess(value: Int?) {
+                            Timber.v("StateOfCharge read success: $value")
+                            if (cont.isActive) cont.resume(AttributeReadResult.Success(value))
+                        }
+
+                        override fun onError(error: Exception?) {
+                            Timber.w(error, "StateOfCharge read failed")
+                            if (cont.isActive) cont.resume(classifyChipReadError(error))
+                        }
+                    },
+                )
+            } catch (e: Exception) {
+                Timber.e(e, "Exception invoking readStateOfChargeAttribute")
+                if (cont.isActive) cont.resume(AttributeReadResult.Error)
+            }
+        }
+    }
+
+    /** Attempt a single async read of ChargingState attribute. */
+    private suspend fun readChargingStateOnce(
+        cluster: ChipClusters.EnergyEvseCluster,
+    ): AttributeReadResult = withContext(pollDispatcher) {
+        suspendCancellableCoroutine { cont ->
+            try {
+                cluster.readStateAttribute(
+                    object : ChipClusters.EnergyEvseCluster.StateAttributeCallback {
+                        override fun onSuccess(value: Int?) {
+                            Timber.v("ChargingState read success: $value")
+                            if (cont.isActive) cont.resume(AttributeReadResult.Success(value))
+                        }
+
+                        override fun onError(error: Exception?) {
+                            Timber.w(error, "ChargingState read failed")
+                            if (cont.isActive) cont.resume(classifyChipReadError(error))
+                        }
+                    },
+                )
+            } catch (e: Exception) {
+                Timber.e(e, "Exception invoking readStateAttribute")
+                if (cont.isActive) cont.resume(AttributeReadResult.Error)
+            }
+        }
+    }
+
+    private companion object {
+        const val DEFAULT_CHARGING_STATE_CODE = 0
+    }
+
+    override fun onCleared() {
+        stopObserving()
+        super.onCleared()
+    }
 }

@@ -39,7 +39,8 @@ class ScanRecordCompat {
 
 
     fun getManufacturerSpecificData(manufacturer: Int): ByteArray? {
-        return sr?.getManufacturerSpecificData(manufacturer)
+        sr?.getManufacturerSpecificData(manufacturer)?.let { return it }
+        return manufacturerSpecificData?.get(manufacturer)
     }
 
     override fun toString(): String {

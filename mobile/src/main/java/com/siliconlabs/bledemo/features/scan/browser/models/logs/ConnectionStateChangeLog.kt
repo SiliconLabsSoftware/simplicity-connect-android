@@ -9,6 +9,7 @@ class ConnectionStateChangeLog(
         private val newState: Int
 ) : Log(gatt) {
 
+    val connectionNewState: Int get() = newState
 
     override fun generateLogInfo() : String {
         return StringBuilder().apply {

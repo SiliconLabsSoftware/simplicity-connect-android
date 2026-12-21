@@ -2,7 +2,6 @@ package com.siliconlabs.bledemo.features.demo.smartlock.activities
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.app.NotificationManager
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
@@ -19,8 +18,10 @@ import android.os.Build
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresPermission
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
@@ -34,6 +35,13 @@ import com.siliconlabs.bledemo.bluetooth.ble.GattCharacteristic
 import com.siliconlabs.bledemo.bluetooth.ble.GattService
 import com.siliconlabs.bledemo.bluetooth.ble.TimeoutGattCallback
 import com.siliconlabs.bledemo.databinding.ActivitySmartLockDemoBinding
+import com.siliconlabs.bledemo.databinding.DialogInfoOkCancelBinding
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogDemoTypes
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogGattRequestLogger
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogCoordinator
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogHost
+import com.siliconlabs.bledemo.features.activity_log.ui.LogFragment
 import com.siliconlabs.bledemo.features.configure.advertiser.services.MqttForegroundService
 import com.siliconlabs.bledemo.features.configure.advertiser.services.MqttForegroundService.Companion.NOTIFICATION_ID
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
@@ -41,17 +49,22 @@ import com.siliconlabs.bledemo.features.demo.smartlock.dialogs.SmartLockConfigur
 import com.siliconlabs.bledemo.features.demo.smartlock.dialogs.SmartLockConfigurationDialog.Companion.PICK_P12_FILE_REQUEST_CODE
 import com.siliconlabs.bledemo.features.demo.smartlock.dialogs.SmartLockSelectionDialog
 import com.siliconlabs.bledemo.features.demo.smartlock.models.LockState
+import com.siliconlabs.bledemo.features.demo.smartlock.models.SmartLockLogValueDecoder
 import com.siliconlabs.bledemo.features.demo.smartlock.repository.SmartLockConnectionResult
 import com.siliconlabs.bledemo.features.demo.smartlock.utils.DebouncedUpdater
 import com.siliconlabs.bledemo.features.demo.smartlock.viewmodels.SmartLockAwsViewModel
 import com.siliconlabs.bledemo.features.demo.smartlock.viewmodels.SmartLockBleViewModel
+import com.siliconlabs.bledemo.features.demo.awsiot.AwsIotLogValueFormatter
 import com.siliconlabs.bledemo.features.demo.wifi_commissioning.activities.WifiCommissioningActivity
+import com.siliconlabs.bledemo.home_screen.activities.MainActivity
 import com.siliconlabs.bledemo.utils.AppUtil
 import com.siliconlabs.bledemo.utils.BLEUtils
 import com.siliconlabs.bledemo.utils.GattQueue
 import com.siliconlabs.bledemo.utils.Notifications
 import kotlinx.coroutines.CompletableDeferred
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.io.InputStream
@@ -60,14 +73,29 @@ import java.util.LinkedList
 import java.util.UUID
 import java.util.concurrent.locks.Lock
 import java.util.concurrent.locks.ReentrantLock
+import javax.inject.Inject
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import kotlin.collections.set
 
+@AndroidEntryPoint
 class SmartLockActivity : BaseDemoActivity(),
-    SmartLockSelectionDialog.SmartLockOptionSelectedListener {
+    SmartLockSelectionDialog.SmartLockOptionSelectedListener,
+    ActivityLogHost {
+
+    @Inject lateinit var activityLogRepository: ActivityLogRepository
+    @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+    @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
+
+    private var currentSessionId: String? = null
+    private var sessionStartTime: Long = 0L
+    private var sessionArchived = false
+    private var isLogVisible = false
+    private var pendingArchiveEndReason: String? = null
+    private var exitingToDemos = false
+    private var serviceHasBeenSet = false
+
     private lateinit var filePickedUri: Uri
-    private lateinit var backPressedCallback: OnBackPressedCallback
     private lateinit var binding: ActivitySmartLockDemoBinding
     private lateinit var sharedPreferences: SharedPreferences
     private lateinit var connectionType: String
@@ -95,6 +123,31 @@ class SmartLockActivity : BaseDemoActivity(),
     private val pendingWrites = mutableMapOf<UUID, CompletableDeferred<Boolean>>()
     private lateinit var awsLockUiDebouncer: DebouncedUpdater<Boolean>
 
+    private val gattExitHelper by lazy {
+        demoGattExitHelper(
+            scope = lifecycleScope,
+            isExitingOrFinishing = { exitingToDemos || isFinishing },
+            onExitToDemos = { leaveDemo() },
+            onPrepareForDisconnect = { disconnectGatt ->
+                if (::viewModelAws.isInitialized) {
+                    viewModelAws.disconnect()
+                }
+                stopMqttForegroundService()
+                cancelNotification()
+                try {
+                    BLEUtils.setNotificationForCharacteristic(
+                        disconnectGatt,
+                        GattService.WifiCommissioningService,
+                        GattCharacteristic.WifiCommissioningNotify,
+                        Notifications.DISABLED,
+                    )
+                } catch (_: Exception) {
+                    // Best-effort.
+                }
+            },
+        )
+    }
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,6 +158,7 @@ class SmartLockActivity : BaseDemoActivity(),
         sharedPreferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         AppUtil.setEdgeToEdge(window, this)
         setSupportActionBar(binding.toolbar)
+        binding.toolbar.popupTheme = androidx.appcompat.R.style.ThemeOverlay_AppCompat_Light
         val actionBar = supportActionBar
         if (actionBar != null) {
             actionBar.setHomeAsUpIndicator(R.drawable.matter_back)
@@ -121,25 +175,311 @@ class SmartLockActivity : BaseDemoActivity(),
         initSmartLockAWSObservers()
         initBleConnection()
         setupToolbarIconListener()
-        backKeyHandling()
+        setupBackNavigation()
+        binding.showLogs.setOnClickListener { showActivityLog() }
+        refreshLogsButtonVisibility()
     }
 
-    private fun backKeyHandling() {
-        // Register the back press callback
-        backPressedCallback = object : OnBackPressedCallback(true) {
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                Timber.tag(TAG)
-                    .d("S---- Back button pressed with OnBackPressedDispatcher!!!")
-                if (viewModelAws != null) {
-                    viewModelAws.disconnect()
+                if (isLogVisible) {
+                    activityLogCoordinator.hideLogFragment(
+                        this@SmartLockActivity,
+                        binding.logFragmentContainer,
+                        this@SmartLockActivity,
+                    )
+                } else {
+                    exitDemo()
                 }
             }
+        })
+    }
+
+    private fun exitDemo() {
+        gattExitHelper.beginUserExit(sessionArchived) {
+            closeSmartLock()
+            finish()
         }
-        // Add callback to the dispatcher
-        onBackPressedDispatcher.addCallback(
-            this,
-            backPressedCallback
+    }
+
+    private fun refreshLogsButtonVisibility() {
+        binding.showLogs.visibility = if (isLogVisible) View.GONE else View.VISIBLE
+        binding.smartLockConfigure.visibility = if (isLogVisible) View.GONE else View.VISIBLE
+    }
+
+    private fun showActivityLog() {
+        activityLogCoordinator.showLogFragment(
+            activity = this,
+            containerId = R.id.log_fragment_container,
+            containerView = binding.logFragmentContainer,
+            deviceAddress = connectionAddress,
+            host = this,
         )
+    }
+
+    override fun onLogFragmentShown() {
+        isLogVisible = true
+        binding.demoContentContainer.visibility = View.GONE
+        binding.logFragmentContainer.visibility = View.VISIBLE
+        binding.smartLockConfigure.visibility = View.GONE
+        supportActionBar?.title = getString(R.string.activity_log)
+        refreshLogsButtonVisibility()
+    }
+
+    override fun onLogFragmentHidden() {
+        isLogVisible = false
+        binding.logFragmentContainer.visibility = View.GONE
+        binding.demoContentContainer.visibility = View.VISIBLE
+        supportActionBar?.title = getString(R.string.smart_lock_title_name)
+        refreshLogsButtonVisibility()
+        if (connectType == AWS_CONNECTION) {
+            showConfigureButton()
+        } else {
+            hideConfigureButton()
+        }
+        (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+            ?.refreshConnectionState()
+    }
+
+    override fun getLiveLogDeviceAddress(): String? = connectionAddress
+
+    override fun isLogHostDeviceConnected(): Boolean {
+        return service?.isGattConnected(connectionAddress) == true
+    }
+
+    override fun onDisconnectedExitToDemos() {
+        leaveDemo()
+    }
+
+    override fun onLiveActivityLogCleared() {
+        if (!isLogVisible) return
+        val address = connectionAddress ?: return
+        if (isLogHostDeviceConnected()) {
+            val now = System.currentTimeMillis()
+            activityLogRepository.addDemoStartedEntry(address, now)
+            activityLogRepository.addConnectedEntry(
+                address,
+                now + CONNECTED_LOG_OFFSET_MS,
+                gatt?.device?.name ?: getString(R.string.unknown),
+            )
+            activityLogRepository.addGattDiscoverServicesRequestEntry(
+                address,
+                now + DISCOVER_SERVICES_LOG_OFFSET_MS,
+            )
+        } else {
+            activityLogRepository.addSmartLockDisconnectedEntry(address)
+        }
+        (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+            ?.refreshConnectionState()
+    }
+
+    private fun leaveDemo() {
+        if (exitingToDemos || isFinishing) return
+        exitingToDemos = true
+        lifecycleScope.launch {
+            archiveSessionIfNeeded(String.format(END_REASON_DISCONNECT, 0))
+            closeSmartLock()
+            gattExitHelper.releaseGatt()
+            navigateToMainActivityDemos()
+        }
+    }
+
+    private fun navigateToMainActivityDemos() {
+        if (isFinishing) return
+        val intent = Intent(this, MainActivity::class.java)
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        startActivity(intent)
+        finish()
+    }
+
+    private suspend fun archiveSessionIfNeeded(endReason: String) {
+        if (sessionArchived) return
+        val sessionId = currentSessionId ?: return
+        val address = connectionAddress ?: return
+        activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
+        val session = activityLogRepository.buildArchiveSession(
+            id = sessionId,
+            demoType = ActivityLogDemoTypes.SMART_LOCK,
+            demoName = getString(R.string.smart_lock_title_name),
+            deviceName = gatt?.device?.name ?: getString(R.string.unknown),
+            deviceAddress = address,
+            startedAt = sessionStartTime,
+            endedAt = System.currentTimeMillis(),
+            endReason = endReason,
+            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+        )
+        activityLogCoordinator.finalizeDemoSession(session)
+        sessionArchived = true
+    }
+
+    private fun demoStoppedDescription(): String {
+        val deviceLabel = gatt?.device?.name ?: getString(R.string.smart_lock_title_name)
+        return getString(R.string.activity_log_demo_stopped_description, deviceLabel)
+    }
+
+    private fun onDemoDisconnected(status: Int) {
+        if (sessionArchived || isFinishing || exitingToDemos) return
+
+        if (gattExitHelper.onConnectionDisconnected()) return
+
+        connectionAddress?.let { address ->
+            activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
+        }
+
+        val endReason = pendingArchiveEndReason
+        if (endReason != null) {
+            pendingArchiveEndReason = null
+            lifecycleScope.launch {
+                archiveSessionIfNeeded(endReason)
+                closeSmartLock()
+                gattExitHelper.releaseGatt()
+                finish()
+            }
+            return
+        }
+
+        handleUnexpectedDisconnect(status)
+    }
+
+    private fun handleUnexpectedDisconnect(status: Int) {
+        if (sessionArchived || isFinishing || exitingToDemos) return
+        if (isLogVisible) {
+            (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+                ?.refreshConnectionState()
+        } else {
+            showConnectionLostDialog(status)
+        }
+    }
+
+    private fun showConnectionLostDialog(status: Int) {
+        runOnUiThread {
+            if (isFinishing) return@runOnUiThread
+
+            val deviceLabel = gatt?.device?.name ?: getString(R.string.unknown)
+            val dialogBinding = DialogInfoOkCancelBinding.inflate(layoutInflater)
+            dialogBinding.tvDialogTitle.setText(R.string.status_connection_lost)
+            dialogBinding.tvDialogContent.text =
+                getString(R.string.status_connection_lost_long, deviceLabel)
+            dialogBinding.cbDontShowAgain.visibility = View.GONE
+            dialogBinding.btnOk.visibility = View.GONE
+            dialogBinding.btnCancel.setText(R.string.return_to_demos)
+            dialogBinding.btnOk.setText(R.string.view_activity_log)
+
+            val dialog = AlertDialog.Builder(this)
+                .setView(dialogBinding.root)
+                .setCancelable(false)
+                .create()
+
+            dialogBinding.btnOk.setOnClickListener {
+                dialog.dismiss()
+                showActivityLog()
+                (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+                    ?.refreshConnectionState()
+            }
+            dialogBinding.btnCancel.setOnClickListener {
+                dialog.dismiss()
+                exitingToDemos = true
+                lifecycleScope.launch {
+                    archiveSessionIfNeeded(String.format(END_REASON_DISCONNECT, status))
+                    closeSmartLock()
+                    gattExitHelper.releaseGatt()
+                    navigateToMainActivityDemos()
+                }
+            }
+
+            dialog.show()
+            dialog.window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setLayout(
+                    (resources.displayMetrics.widthPixels * 0.85f).toInt(),
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                setDimAmount(0.55f)
+            }
+        }
+    }
+
+    private fun logControlModeSelected(type: String) {
+        val address = connectionAddress ?: return
+        val modeLabel = when (type) {
+            AWS_CONNECTION -> getString(R.string.smart_lock_demo_dialog_btn_aws)
+            BLE_CONNECTION -> getString(R.string.smart_lock_demo_dialog_btn_ble)
+            else -> type
+        }
+        activityLogRepository.addSmartLockControlModeEntry(address, modeLabel)
+        refreshVisibleLogFragment()
+    }
+
+    private fun certificateFileName(): String {
+        return AwsIotLogValueFormatter.certificateDisplayName(smartLockFilePath)
+    }
+
+    private fun refreshVisibleLogFragment() {
+        if (!isLogVisible) return
+        (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+            ?.refreshConnectionState()
+    }
+
+    private fun logNetworkOnlineIfNeeded(address: String) {
+        if (isNetworkAvailable(this)) {
+            activityLogRepository.addAwsIotNetworkOnlineEntry(address)
+        }
+    }
+
+    private fun logSmartLockDemoReadyIfNeeded(address: String) {
+        activityLogRepository.addSmartLockDemoReadyEntry(address)
+        logNetworkOnlineIfNeeded(address)
+        refreshVisibleLogFragment()
+    }
+
+    private fun beginActivityLogSessionIfNeeded() {
+        if (currentSessionId != null) return
+        if (intent.getBooleanExtra(EXTRA_FROM_WIFI_COMMISSIONING, false)) {
+            currentSessionId = intent.getStringExtra(EXTRA_ACTIVITY_LOG_SESSION_ID)
+            intent.getStringExtra(EXTRA_ACTIVITY_LOG_KEY)?.let { connectionAddress = it }
+            sessionStartTime = intent.getLongExtra(
+                EXTRA_ACTIVITY_LOG_SESSION_START_TIME,
+                System.currentTimeMillis(),
+            )
+        } else {
+            currentSessionId = UUID.randomUUID().toString()
+            sessionStartTime = System.currentTimeMillis()
+        }
+    }
+
+    private fun isFromWifiCommissioningHandoff(): Boolean {
+        return intent.getBooleanExtra(EXTRA_FROM_WIFI_COMMISSIONING, false) &&
+            intent.hasExtra(EXTRA_ACTIVITY_LOG_SESSION_ID)
+    }
+
+    private fun logSmartLockMqttReceived(address: String, topic: String, payload: String) {
+        activityLogRepository.addSmartLockMqttMessageReceivedEntry(address, topic, payload)
+        SmartLockLogValueDecoder.formatMqttLockStatus(this, payload)?.let { status ->
+            activityLogRepository.addSmartLockStatusLoadedEntry(address, status)
+        }
+    }
+
+    private fun logSmartLockMqttPublish(address: String, topic: String, body: String) {
+        activityLogRepository.addSmartLockMqttPublishEntry(address, topic, body)
+        refreshVisibleLogFragment()
+    }
+
+    private fun logAwsConnectionError(address: String, message: String) {
+        when {
+            message.contains(getString(R.string.subscription_failed), ignoreCase = true) ||
+                message.contains("subscribe", ignoreCase = true) -> {
+                activityLogRepository.addAwsIotSubscribeFailedEntry(address, message)
+            }
+            message.contains(getString(R.string.publish_failed), ignoreCase = true) ||
+                message.contains("publish", ignoreCase = true) -> {
+                activityLogRepository.addAwsIotPublishFailedEntry(address, message)
+            }
+            else -> {
+                activityLogRepository.addAwsIotConnectionFailedEntry(address, message)
+            }
+        }
+        refreshVisibleLogFragment()
     }
 
     private fun setupToolbarIconListener() {
@@ -201,6 +541,21 @@ class SmartLockActivity : BaseDemoActivity(),
                 }
                 smartLockMqttPassword = password
                 smartLockMqttCert = endPoint
+                connectionAddress?.let { address ->
+                    activityLogRepository.addAwsIotTopicsConfiguredEntry(
+                        address,
+                        subcribeTopic,
+                        pubTopic,
+                    )
+                    activityLogRepository.addAwsIotConnectRequestedEntry(
+                        address,
+                        certificateFileName(),
+                        endPoint,
+                        subcribeTopic,
+                        pubTopic,
+                    )
+                    refreshVisibleLogFragment()
+                }
                 showSmartLockProgressDialog(getString(R.string.demo_connection_progress_dialog_loading))
                 processP12File(uriPath, endPoint, password)
                 if (certSelectionDialog != null && certSelectionDialog?.isShowing() == true) {
@@ -216,7 +571,6 @@ class SmartLockActivity : BaseDemoActivity(),
             PICK_P12_FILE_REQUEST_CODE -> {
                 intent?.data?.let {
                     filePickedUri = it
-                    //smartLockFilePath = it
                     Timber.tag(TAG).d("Selected file path: $smartLockFilePath")
                     if (certSelectionDialog != null) {
                         smartLockFilePath = certSelectionDialog?.readFilename(it)
@@ -225,7 +579,13 @@ class SmartLockActivity : BaseDemoActivity(),
                             smartLockFilePath
                         )
                     }
-                    //Timber.tag(TAG).d("Selected file path: ${smartLockFilePath?.path}")
+                    connectionAddress?.let { address ->
+                        activityLogRepository.addAwsIotCertificateSelectedEntry(
+                            address,
+                            certificateFileName(),
+                        )
+                        refreshVisibleLogFragment()
+                    }
                 } ?: run {
                     Timber.tag(TAG).e("No file selected or intent data is null.")
                 }
@@ -238,12 +598,21 @@ class SmartLockActivity : BaseDemoActivity(),
         endPoint: String,
         certificatePassword: String?
     ): SSLContext? {
+        connectionAddress?.let { address ->
+            activityLogRepository.addAwsIotCertificateImportStartedEntry(address, certificateFileName())
+            refreshVisibleLogFragment()
+        }
         val inputStream: InputStream? = contentResolver?.openInputStream(fileUri!!)
         return inputStream?.use { stream ->
             try {
                 val keyStore = KeyStore.getInstance("PKCS12")
                 val password = certificatePassword?.toCharArray() // Replace with actual password
                 keyStore.load(stream, password)
+
+                connectionAddress?.let { address ->
+                    activityLogRepository.addAwsIotCertificateImportedEntry(address, certificateFileName())
+                    refreshVisibleLogFragment()
+                }
 
                 val keyManagerFactory =
                     KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
@@ -253,6 +622,16 @@ class SmartLockActivity : BaseDemoActivity(),
                 sslContext.init(keyManagerFactory.keyManagers, null, null)
                 println("SSLContext ${sslContext.toString()}")
                 if (isNetworkAvailable(this)) {
+                    connectionAddress?.let { address ->
+                        activityLogRepository.addAwsIotMqttConnectingEntry(
+                            address,
+                            certificateFileName(),
+                            endPoint,
+                            smartLockSubscribeTopic,
+                            smartLockPublishTopic,
+                        )
+                        refreshVisibleLogFragment()
+                    }
                     runOnUiThread {
                         DynamicToast.makeSuccess(
                             this,
@@ -341,14 +720,36 @@ class SmartLockActivity : BaseDemoActivity(),
 
 
     override fun onBluetoothServiceBound() {
+        serviceHasBeenSet = true
+        beginActivityLogSessionIfNeeded()
+        sessionArchived = false
+        pendingArchiveEndReason = null
+        gattExitHelper.reset()
+        activityLogCoordinator.attachBluetoothService(service)
 
         service?.registerGattCallback(true, processor)
-//        service?.registerGattCallback(mBluetoothGattCallback)
         service?.getActiveConnections()?.let { connDev ->
             if (connDev.isNotEmpty()) {
                 val dev = connDev[0].connection.gatt
                 if (gatt == null) {
                     gatt = dev
+                    if (connectionAddress == null) {
+                        connectionAddress = gatt?.device?.address
+                    }
+                    connectionAddress?.let { address ->
+                        val fromCommissioningHandoff = isFromWifiCommissioningHandoff()
+                        if (!fromCommissioningHandoff) {
+                            activityLogRepository.clearLiveLogs(address)
+                            activityLogRepository.addDemoStartedEntry(address, sessionStartTime)
+                            activityLogRepository.addConnectedEntry(
+                                address,
+                                sessionStartTime + CONNECTED_LOG_OFFSET_MS,
+                                gatt?.device?.name ?: getString(R.string.unknown),
+                            )
+                        } else {
+                            logSmartLockDemoReadyIfNeeded(address)
+                        }
+                    }
                     gattQueue = GattQueue(gatt)
                     lifecycleScope.launch {
                         gatt?.discoverServices()
@@ -359,7 +760,6 @@ class SmartLockActivity : BaseDemoActivity(),
                 Timber.tag(TAG).e("No active connections found.")
             }
         } ?: Timber.tag(TAG).e("Service is null or has no active connections.")
-
     }
 
     fun hideConfigureButton() {
@@ -397,6 +797,9 @@ class SmartLockActivity : BaseDemoActivity(),
 
                 is SmartLockConnectionResult.AWSConnectError -> {
                     removeSmartLockProgress()
+                    connectionAddress?.let { address ->
+                        logAwsConnectionError(address, result.message)
+                    }
                     // Handle the error
                     Timber.tag(TAG).e("Connection Error: ${result.message}")
                     result.throwable?.printStackTrace() // Print the stack trace for debugging
@@ -426,6 +829,10 @@ class SmartLockActivity : BaseDemoActivity(),
                 }
 
                 SmartLockConnectionResult.AWSSubscribed -> {
+                    connectionAddress?.let { address ->
+                        activityLogRepository.addAwsIotMqttSubscribeEntry(address, smartLockSubscribeTopic)
+                        refreshVisibleLogFragment()
+                    }
                     runOnUiThread {
                         DynamicToast.make(this, "Subscribed to $smartLockSubscribeTopic", 3000)
                             .show()
@@ -452,6 +859,10 @@ class SmartLockActivity : BaseDemoActivity(),
                             Timber.tag(TAG).d("AWS MQTT ignored echo: $payload")
                             return@Observer
                         }
+                        connectionAddress?.let { address ->
+                            logSmartLockMqttReceived(address, smartLockSubscribeTopic, payload)
+                            refreshVisibleLogFragment()
+                        }
                         Timber.tag(TAG).d("AWS MQTT status: $payload")
                         val unlocked = parseAwsLockUnlocked(payload) ?: return@Observer
                         refreshAwsLockUi(unlocked)
@@ -465,6 +876,10 @@ class SmartLockActivity : BaseDemoActivity(),
                 }
 
                 SmartLockConnectionResult.AWSDisconnected -> {
+                    connectionAddress?.let { address ->
+                        activityLogRepository.addAwsIotDisconnectedEntry(address)
+                        refreshVisibleLogFragment()
+                    }
                     removeSmartLockProgress()
                 }
 
@@ -610,6 +1025,9 @@ class SmartLockActivity : BaseDemoActivity(),
         }
         refreshAwsLockUi(unlocked, fromUserCommand = true)
         val command = if (unlocked) UNLOCK_CMD else LOCK_CMD
+        connectionAddress?.let { address ->
+            logSmartLockMqttPublish(address, smartLockPublishTopic, command)
+        }
         viewModelAws.publish(topic = smartLockPublishTopic, message = command)
     }
 
@@ -681,6 +1099,9 @@ class SmartLockActivity : BaseDemoActivity(),
         if (connectType == AWS_CONNECTION) {
             refreshAwsLockUi(unlocked = false, fromUserCommand = true)
             val mqttMessage = GET_STATUS
+            connectionAddress?.let { address ->
+                logSmartLockMqttPublish(address, smartLockPublishTopic, mqttMessage)
+            }
             viewModelAws.publish(topic = smartLockPublishTopic, message = mqttMessage)
         } else {
             Timber.tag(TAG).e("onAWSSmartUnlockButtonClicked: Invalid connection type $connectType")
@@ -694,6 +1115,9 @@ class SmartLockActivity : BaseDemoActivity(),
         Timber.tag(TAG).d("onAWSSmartLockStatusButtonClicked: $connectType")
         if (isMqttConfigValid() && connectType == AWS_CONNECTION) {
             val mqttMessage = awsSubData
+            connectionAddress?.let { address ->
+                logSmartLockMqttPublish(address, smartLockPublishTopic, mqttMessage)
+            }
             viewModelAws.publish(topic = smartLockPublishTopic, message = mqttMessage)
         } else {
             runOnUiThread {
@@ -732,11 +1156,12 @@ class SmartLockActivity : BaseDemoActivity(),
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
     override fun onDestroy() {
-        // Unregister the back press callback
-        // backPressedCallback.remove()
-        // Clean up the handler to prevent memory leaks
-        stopMqttForegroundService()
-        cancelNotification()
+        gattExitHelper.releaseGatt()
+        if (!sessionArchived) {
+            runBlocking {
+                archiveSessionIfNeeded(END_REASON_DESTROY)
+            }
+        }
         removeSmartLockProgress()
         if (customProgressDialog != null) {
             customProgressDialog = null
@@ -744,30 +1169,36 @@ class SmartLockActivity : BaseDemoActivity(),
         if (certSelectionDialog != null) {
             certSelectionDialog = null
         }
-        service?.disconnectAllGatts()
-        service?.clearConnectedGatt()
-        service?.unregisterGattCallback()
-        gatt?.close()
         if (::awsLockUiDebouncer.isInitialized) {
             awsLockUiDebouncer.cancel()
         }
         viewModelBle.resetDebouncers()
         super.onDestroy()
+    }
 
+    override fun onResume() {
+        super.onResume()
+        if (sessionArchived || isFinishing || exitingToDemos ||
+            gattExitHelper.isPendingExitAfterDisconnect
+        ) {
+            return
+        }
+        if (serviceHasBeenSet && service == null ||
+            service != null && service?.isGattConnected(connectionAddress) != true
+        ) {
+            onDemoDisconnected(0)
+        }
     }
 
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-
-        when (item.getItemId()) {
+        return when (item.itemId) {
             android.R.id.home -> {
-                onBackPressed()
-                closeSmartLock()
-                this.finish()
-                return true
+                onBackPressedDispatcher.onBackPressed()
+                true
             }
+            else -> super.onOptionsItemSelected(item)
         }
-        return super.onOptionsItemSelected(item)
     }
 
     private fun closeSmartLock() {
@@ -785,6 +1216,7 @@ class SmartLockActivity : BaseDemoActivity(),
         when (type) {
             AWS_CONNECTION -> {
                 connectType = type
+                logControlModeSelected(type)
 
                 getFragmentRefreshListener()?.onSmartLockConnectionTypeSelected()
                 Timber.tag(TAG).d("AWS Smart Lock option selected")
@@ -796,6 +1228,7 @@ class SmartLockActivity : BaseDemoActivity(),
 
             BLE_CONNECTION -> {
                 connectType = type
+                logControlModeSelected(type)
 
                 getFragmentRefreshListener()?.onSmartLockConnectionTypeSelected()
                 Timber.tag(TAG).d("BLE Smart Lock option selected")
@@ -935,9 +1368,28 @@ class SmartLockActivity : BaseDemoActivity(),
                 val characteristic = command.characteristic
 
                 success = when (command.type) {
-                    GattCommand.Type.WRITE -> gatt.writeCharacteristic(characteristic)
-                    GattCommand.Type.READ -> gatt.readCharacteristic(characteristic)
+                    GattCommand.Type.WRITE -> {
+                        activityLogGattRequestLogger.logWriteRequest(
+                            connectionAddress,
+                            gatt,
+                            characteristic,
+                        )
+                        gatt.writeCharacteristic(characteristic)
+                    }
+                    GattCommand.Type.READ -> {
+                        activityLogGattRequestLogger.logReadRequest(
+                            connectionAddress,
+                            gatt,
+                            characteristic,
+                        )
+                        gatt.readCharacteristic(characteristic)
+                    }
                     GattCommand.Type.NOTIFY -> {
+                        activityLogGattRequestLogger.logEnableNotificationsRequest(
+                            connectionAddress,
+                            gatt,
+                            characteristic,
+                        )
                         val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
                         val gattService = GattService.fromUuid(characteristic.service.uuid)
                         BLEUtils.setNotificationForCharacteristic(
@@ -966,6 +1418,11 @@ class SmartLockActivity : BaseDemoActivity(),
 
 
         private fun readOperation(): BluetoothGattCharacteristic? {
+            activityLogGattRequestLogger.logReadRequest(
+                connectionAddress,
+                gatt,
+                characteristicRead,
+            )
             gatt?.readCharacteristic(characteristicRead)
             println("SmartLockActivity: Read operation completed: $characteristicRead")
             when (connectType) {
@@ -1062,8 +1519,7 @@ class SmartLockActivity : BaseDemoActivity(),
 
                     else -> {
                         println("SmartLockActivity: Disconnected from Smart Lock device")
-                        closeSmartLock()
-                        onDeviceDisconnected()
+                        onDemoDisconnected(status)
                     }
                 }
             }
@@ -1071,6 +1527,14 @@ class SmartLockActivity : BaseDemoActivity(),
 
         override fun onServicesDiscovered(gatt: BluetoothGatt?, status: Int) {
             super.onServicesDiscovered(gatt, status)
+            if (!isFromWifiCommissioningHandoff()) {
+                connectionAddress?.let { address ->
+                    activityLogRepository.addGattDiscoverServicesRequestEntry(
+                        address,
+                        System.currentTimeMillis(),
+                    )
+                }
+            }
             gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
             gatt?.getService(GattService.WifiCommissioningService.number)?.let {
                 characteristicWrite =
@@ -1158,6 +1622,11 @@ class SmartLockActivity : BaseDemoActivity(),
 
     companion object {
 
+        const val EXTRA_FROM_WIFI_COMMISSIONING = "extra_from_wifi_commissioning"
+        const val EXTRA_ACTIVITY_LOG_SESSION_ID = "extra_activity_log_session_id"
+        const val EXTRA_ACTIVITY_LOG_KEY = "extra_activity_log_key"
+        const val EXTRA_ACTIVITY_LOG_SESSION_START_TIME = "extra_activity_log_session_start_time"
+        const val EXTRA_DEVICE_NAME = "extra_device_name"
         private const val PREFS_NAME = "MqttPrefs"
         private const val KEY_SUBSCRIBE_TOPIC = "subscribeTopic"
         private const val KEY_PUBLISH_TOPIC = "publishTopic"
@@ -1169,6 +1638,11 @@ class SmartLockActivity : BaseDemoActivity(),
         private const val GET_STATUS = "query"
         private const val LOCK_UI_DEBOUNCE_MS = 400L
         private const val LOCK_COMMAND_SUPPRESS_MS = 1200L
+        private const val END_REASON_USER_EXIT = "user_exit"
+        private const val END_REASON_DESTROY = "activity_destroyed"
+        private const val END_REASON_DISCONNECT = "disconnect_status_%d"
+        private const val CONNECTED_LOG_OFFSET_MS = 10L
+        private const val DISCOVER_SERVICES_LOG_OFFSET_MS = 20L
         const val BLE_CONNECTION = "BLE"
         const val AWS_CONNECTION = "AWS"
         const val UNKNOW_CONNECTION = "UNKNOWN"

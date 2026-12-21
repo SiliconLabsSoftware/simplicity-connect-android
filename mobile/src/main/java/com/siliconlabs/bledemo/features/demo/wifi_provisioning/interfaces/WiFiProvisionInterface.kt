@@ -23,6 +23,9 @@ interface WiFiProvisionInterface {
     @GET("/all_sensors")
     suspend fun getLedStatus(): Response<LEDStatusResponse>
 
+    @GET("/status_led")
+    suspend fun getStatusLed(): Response<LEDStatusResponse>
+
     @POST("/status_led")
     fun setLEDStatusON(@Body body: Map<String, String>): Call<LEDStatusResponse>
 }

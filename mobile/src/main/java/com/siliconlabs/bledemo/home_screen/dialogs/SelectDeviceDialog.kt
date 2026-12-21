@@ -119,25 +119,28 @@ class SelectDeviceDialog(
                 when (connectType) {
                     GattConnectType.MOTION -> launchDemo(characteristic.getStringValue(0))
                     GattConnectType.BLINKY -> {
-                        when (characteristic.getStringValue(0)) {
-                            ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V3,
-                            ThunderBoardDevice.THUNDERBOARD_MODEL_SENSE,
-                            ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V1,
-                            ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V2 -> {
+                        val model = characteristic.getStringValue(0)
+                        when {
+                            // iOS: non-4184 Dev Kit / Sense → Thunderboard IO Blinky
+                            // (BRD2601A/B, BRD2608A/B, BRD2602A/B, BRD4166A)
+                            model in ThunderBoardDevice.BLINKY_THUNDERBOARD_MODELS -> {
                                 connectType = GattConnectType.BLINKY_THUNDERBOARD
-                                cachedBoardType = characteristic.getStringValue(0)
+                                cachedBoardType = model
                                 gatt?.readCharacteristic(getPowerSourceCharacteristic(gatt))
                             }
 
-                            ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V1,
-                            ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V2 -> {
-                                launchDemo(characteristic.getStringValue(0))
+                            // iOS: BRD4184A/B → classic Blinky with isThunderboard=true
+                            model == ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V1 ||
+                                model == ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V2 -> {
+                                launchDemo(model)
                             }
 
                             else -> {
-                                showMessage(R.string.unknown_model)
-                                (activity as MainActivity).dismissModalDialog()
-                                Timber.d("Unknown model")
+                                Timber.d(
+                                    "Blinky model %s — launching demo anyway",
+                                    model,
+                                )
+                                launchDemo(model)
                             }
                         }
                     }

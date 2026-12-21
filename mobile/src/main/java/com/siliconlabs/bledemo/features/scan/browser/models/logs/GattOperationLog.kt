@@ -4,8 +4,10 @@ import android.bluetooth.BluetoothGatt
 
 abstract class GattOperationLog(
         gatt : BluetoothGatt,
-        private val type: Type
+        private val type: Type,
 ) : Log(gatt) {
+
+    val operationType: Type get() = type
 
     protected fun parseType() : String {
         return when (type) {

@@ -7,155 +7,206 @@
     android:background="@drawable/modal_bg"
     android:orientation="vertical">
 
-    <View
-        android:id="@+id/fakeStatusBar"
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/toolbar_container"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:background="@color/silabs_redtheme_status_bar_color" />
+        android:layout_height="wrap_content"
+        android:elevation="@dimen/matter_8dp">
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/matter_1dp"
-        android:background="@color/grey" />
+        <View
+            android:id="@+id/fakeStatusBar"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:background="@color/silabs_redtheme_status_bar_color"
+            app:layout_constraintBottom_toTopOf="@+id/statusBarToolbarSeparator"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="@color/silabs_redtheme_tool_bar_color"
-        android:minHeight="?attr/actionBarSize"
-        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
-        app:navigationIconTint="@color/silabs_white"
-        app:titleCentered="true"
-        app:titleTextAppearance="@style/TextAppearance.ToolbarTitle"
-        app:titleTextColor="@color/silabs_white"
-        tools:title="@string/title_Blinky" />
+        <View
+            android:id="@+id/statusBarToolbarSeparator"
+            android:layout_width="0dp"
+            android:layout_height="@dimen/matter_1dp"
+            android:background="@color/grey"
+            app:layout_constraintBottom_toTopOf="@id/toolbar"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/fakeStatusBar" />
 
-    <ScrollView
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="@color/silabs_redtheme_tool_bar_color"
+            android:minHeight="?attr/actionBarSize"
+            android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/statusBarToolbarSeparator"
+            app:navigationIconTint="@color/silabs_white"
+            app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
+            app:titleCentered="true"
+            app:titleTextAppearance="@style/TextAppearance.ToolbarTitle"
+            app:titleTextColor="@color/silabs_white"
+            tools:title="@string/thunderboard_io_demo_title" />
+
+        <ImageView
+            android:id="@+id/showLogs"
+            android:layout_width="@dimen/matter_36dp"
+            android:layout_height="@dimen/matter_36dp"
+            android:layout_marginEnd="@dimen/matter_15dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/activity_log"
+            android:focusable="true"
+            android:padding="@dimen/matter_5dp"
+            android:scaleType="fitCenter"
+            app:layout_constraintBottom_toBottomOf="@id/toolbar"
+            app:layout_constraintEnd_toEndOf="@id/toolbar"
+            app:layout_constraintTop_toTopOf="@id/toolbar"
+            app:srcCompat="@drawable/redesign_ic_menu_device_services_logs"
+            app:tint="@color/silabs_white" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <FrameLayout
+        android:id="@+id/log_fragment_container"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true"
-        android:overScrollMode="never">
+        android:visibility="gone" />
 
-        <LinearLayout
+    <FrameLayout
+        android:id="@+id/demo_content_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="@dimen/blinky_tb_content_padding">
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:overScrollMode="never">
 
-            <com.google.android.material.card.MaterialCardView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardBackgroundColor="@color/silabs_white"
-                app:cardCornerRadius="@dimen/blinky_tb_card_corner_radius"
-                app:cardElevation="@dimen/blinky_tb_card_elevation">
+                android:orientation="vertical"
+                android:padding="@dimen/blinky_tb_content_padding">
 
-                <RelativeLayout
+                <com.google.android.material.card.MaterialCardView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:paddingHorizontal="16dp"
-                    android:paddingVertical="14dp">
+                    app:cardBackgroundColor="@color/silabs_white"
+                    app:cardCornerRadius="@dimen/blinky_tb_card_corner_radius"
+                    app:cardElevation="@dimen/blinky_tb_card_elevation">
 
-                    <TextView
-                        android:id="@+id/textview_menu_title3"
-                        android:layout_width="wrap_content"
+                    <RelativeLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="4dp"
-                        android:fontFamily="@font/stolzl_medium"
-                        android:text="@string/blinky_tb_switch_status"
-                        android:textColor="@color/silabs_redtheme_scanner_header_text_color"
-                        android:textSize="@dimen/text_size_ML" />
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="14dp">
 
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:orientation="horizontal">
-
-                        <com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.blinky_thunderboard.control.SwitchControl
-                            android:id="@+id/switch_0"
-                            android:layout_width="@dimen/space_L"
+                        <TextView
+                            android:id="@+id/textview_menu_title3"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="@dimen/space_XS" />
+                            android:layout_centerVertical="true"
+                            android:layout_marginStart="4dp"
+                            android:fontFamily="@font/stolzl_medium"
+                            android:text="@string/blinky_tb_switch_status"
+                            android:textColor="@color/silabs_redtheme_scanner_header_text_color"
+                            android:textSize="@dimen/text_size_ML" />
 
-                        <com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.blinky_thunderboard.control.SwitchControl
-                            android:id="@+id/switch_1"
-                            android:layout_width="@dimen/space_L"
-                            android:layout_height="wrap_content" />
-                    </LinearLayout>
-                </RelativeLayout>
-            </com.google.android.material.card.MaterialCardView>
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_alignParentEnd="true"
+                            android:layout_centerVertical="true"
+                            android:orientation="horizontal">
 
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/leds_control"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/blinky_tb_card_spacing"
-                app:cardBackgroundColor="@color/silabs_white"
-                app:cardCornerRadius="@dimen/blinky_tb_card_corner_radius"
-                app:cardElevation="@dimen/blinky_tb_card_elevation">
+                            <com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.blinky_thunderboard.control.SwitchControl
+                                android:id="@+id/switch_0"
+                                android:layout_width="@dimen/space_L"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="@dimen/space_XS" />
 
-                <RelativeLayout
+                            <com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.blinky_thunderboard.control.SwitchControl
+                                android:id="@+id/switch_1"
+                                android:layout_width="@dimen/space_L"
+                                android:layout_height="wrap_content" />
+                        </LinearLayout>
+                    </RelativeLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/leds_control"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:paddingHorizontal="16dp"
-                    android:paddingVertical="14dp">
+                    android:layout_marginTop="@dimen/blinky_tb_card_spacing"
+                    app:cardBackgroundColor="@color/silabs_white"
+                    app:cardCornerRadius="@dimen/blinky_tb_card_corner_radius"
+                    app:cardElevation="@dimen/blinky_tb_card_elevation">
 
-                    <TextView
-                        android:id="@+id/lightsTitle"
-                        android:layout_width="wrap_content"
+                    <RelativeLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_centerVertical="true"
-                        android:layout_marginStart="4dp"
-                        android:fontFamily="@font/stolzl_medium"
-                        android:text="@string/blinky_tb_leds"
-                        android:textColor="@color/silabs_redtheme_scanner_header_text_color"
-                        android:textSize="@dimen/text_size_ML" />
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="14dp">
 
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true"
-                        android:orientation="horizontal">
-
-                        <androidx.appcompat.widget.SwitchCompat
-                            android:id="@+id/led_0"
+                        <TextView
+                            android:id="@+id/lightsTitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:minWidth="32dp"
-                            android:padding="0dp"
-                            android:layout_marginStart="@dimen/matter_5dp"
-                            android:thumb="@drawable/sw_thumb"
-                            app:splitTrack="false"
-                            app:switchMinWidth="32dp"
-                            app:track="@drawable/sw_track"  />
+                            android:layout_centerVertical="true"
+                            android:layout_marginStart="4dp"
+                            android:fontFamily="@font/stolzl_medium"
+                            android:text="@string/blinky_tb_leds"
+                            android:textColor="@color/silabs_redtheme_scanner_header_text_color"
+                            android:textSize="@dimen/text_size_ML" />
 
-                        <androidx.appcompat.widget.SwitchCompat
-                            android:id="@+id/led_1"
-                            android:layout_marginStart="@dimen/matter_15dp"
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:minWidth="32dp"
-                            android:padding="0dp"
-                            android:thumb="@drawable/sw_thumb"
-                            app:splitTrack="false"
-                            app:switchMinWidth="32dp"
-                            app:track="@drawable/sw_track"  />
-                    </LinearLayout>
-                </RelativeLayout>
-            </com.google.android.material.card.MaterialCardView>
+                            android:layout_alignParentEnd="true"
+                            android:layout_centerVertical="true"
+                            android:orientation="horizontal">
 
-            <com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.blinky_thunderboard.control.ColorLEDControl
-                android:id="@+id/color_led_control"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/blinky_tb_card_spacing" />
-        </LinearLayout>
-    </ScrollView>
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/led_0"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="center"
+                                android:layout_marginStart="@dimen/matter_5dp"
+                                android:minWidth="32dp"
+                                android:padding="0dp"
+                                android:thumb="@drawable/sw_thumb"
+                                app:splitTrack="false"
+                                app:switchMinWidth="32dp"
+                                app:track="@drawable/sw_track" />
+
+                            <androidx.appcompat.widget.SwitchCompat
+                                android:id="@+id/led_1"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="center"
+                                android:layout_marginStart="@dimen/matter_15dp"
+                                android:minWidth="32dp"
+                                android:padding="0dp"
+                                android:thumb="@drawable/sw_thumb"
+                                app:splitTrack="false"
+                                app:switchMinWidth="32dp"
+                                app:track="@drawable/sw_track" />
+                        </LinearLayout>
+                    </RelativeLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.blinky_thunderboard.control.ColorLEDControl
+                    android:id="@+id/color_led_control"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/blinky_tb_card_spacing" />
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
 </LinearLayout>

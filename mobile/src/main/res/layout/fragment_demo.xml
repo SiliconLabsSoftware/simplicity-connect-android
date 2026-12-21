@@ -3,8 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="@drawable/modal_bg"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:orientation="vertical"
     tools:context=".home_screen.fragments.DemoFragment">
 
     <com.siliconlabs.bledemo.home_screen.views.BluetoothEnableBar
@@ -35,11 +37,12 @@
         android:visibility="gone"
         tools:visibility="visible" />
 
-
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_demo_menu"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:padding="4dp"
         android:splitMotionEvents="false" />
 

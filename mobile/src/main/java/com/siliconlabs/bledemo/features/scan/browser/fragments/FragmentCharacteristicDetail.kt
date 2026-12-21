@@ -215,6 +215,7 @@ open class FragmentCharacteristicDetail : Fragment() {
             mBluetoothCharact?.let {
                 it.writeType = editableFieldsDialog?.getChosenWriteMethod()
                     ?: BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                (activity as DeviceServicesActivity).logActivityLogWriteRequest(it)
                 (activity as DeviceServicesActivity).bluetoothGatt?.writeCharacteristic(it)
                 println("statusPropertyDetail :${it.writeType}")
                 if(it.writeType != 1){
@@ -443,9 +444,9 @@ open class FragmentCharacteristicDetail : Fragment() {
                     }
                 }
             }
-        } else {
-            offset += field.getSizeInBytes()
         }
+        /* A field excluded by the Flags field contributes no bytes to the packet,
+         * so the offset must not advance for it. */
     }
 
     private fun handleNumberOfRecordsView(field: Field, fieldSize: Int, currentRange: ByteArray) {

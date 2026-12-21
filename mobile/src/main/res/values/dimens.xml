@@ -240,6 +240,7 @@
     <dimen name="recycler_view_card_view_horizontal_margin">16dp</dimen>
 
     <dimen name="card_view_corner_radius">8dp</dimen>
+    <dimen name="demo_menu_card_shadow_offset">4dp</dimen>
     <dimen name="card_view_border_width">2dp</dimen>
     <dimen name="card_view_margin_vertical">12dp</dimen>
     <dimen name="card_view_margin_horizontal">16dp</dimen>
@@ -351,6 +352,7 @@
     <dimen name="matter_90dp">90dp</dimen>
     <dimen name="matter_100dp">100dp</dimen>
     <dimen name="matter_150dp">150dp</dimen>
+    <dimen name="matter_175dp">175dp</dimen>
     <dimen name="matter_200dp">200dp</dimen>
     <dimen name="matter_250dp">250dp</dimen>
     <dimen name="matter_350dp">380dp</dimen>
@@ -363,6 +365,7 @@
     <dimen name="smart_lock_segment_padding">2dp</dimen>
     <dimen name="smart_lock_segment_corner_radius">6dp</dimen>
     <dimen name="smart_lock_segment_thumb_corner_radius">4dp</dimen>
+
     <dimen name="smart_lock_icon_bottom_spacing">36dp</dimen>
     <dimen name="smart_lock_segment_to_actions_spacing">12dp</dimen>
 
@@ -397,7 +400,7 @@
     <dimen name="matter_scanned_card_elevation_selected">5dp</dimen>
     <dimen name="matter_scanned_item_vertical_margin">8dp</dimen>
     <dimen name="matter_scanned_item_horizontal_margin">16dp</dimen>
-    <dimen name="matter_scanned_list_item_height">60dp</dimen>
+    <dimen name="matter_scanned_list_item_height">75dp</dimen>
     <!-- Caps list row device art (e.g. plug vector is large intrinsic size); keeps row height consistent -->
     <dimen name="matter_scanned_list_device_icon_size">36dp</dimen>
     <dimen name="matter_scanned_list_item_card_elevation">8dp</dimen>
@@ -480,4 +483,11 @@
 
     <dimen name="dev_kit_btn_width">120dp</dimen>
     <dimen name="dev_kit_ambient_light_dialog_value_text_size">12sp</dimen>
+
+    <!-- CBAP Toolbar common dimensions -->
+    <dimen name="toolbar_min_height">60dp</dimen>
+
+    <!-- Dialog: loading spinner -->
+    <dimen name="dialog_loading_image_and_text_spacing">10dp</dimen>
+    <dimen name="item_margin">24dp</dimen>
 </resources>

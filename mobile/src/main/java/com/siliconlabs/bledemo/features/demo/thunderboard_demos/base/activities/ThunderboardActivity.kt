@@ -55,7 +55,7 @@ abstract class ThunderboardActivity : BaseDemoActivity() {
         showModalDialog(ConnectionStatus.READING_DEVICE_STATE)
     }
 
-    protected fun queueReadingDeviceCharacteristics() {
+    protected open fun queueReadingDeviceCharacteristics() {
         gattQueue.let {
             if (statusFragment.viewModel.thunderboardDevice.value?.name == null) {
                 it.queueRead(

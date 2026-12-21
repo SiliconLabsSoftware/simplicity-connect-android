@@ -17,6 +17,7 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.ViewModelProvider
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.NavigationUI
 import com.siliconlabs.bledemo.base.activities.BaseActivity
 import com.siliconlabs.bledemo.bluetooth.services.BluetoothService
@@ -115,17 +116,31 @@ open class MainActivity : BaseActivity(),
         val navFragment = supportFragmentManager.findFragmentById(R.id.main_fragment) as NavHostFragment
         val navController = navFragment.navController
 
+        val topLevelDestinations = setOf(
+            R.id.demoFragment,
+            R.id.scanFragment,
+            R.id.configureFragment,
+            R.id.testFragment,
+            R.id.settingsFragment,
+        )
+        val appBarConfiguration = AppBarConfiguration(topLevelDestinations)
+        NavigationUI.setupActionBarWithNavController(
+            this,
+            navController,
+            appBarConfiguration,
+        )
         NavigationUI.setupWithNavController(_binding.mainNavigation, navController)
+
+        navController.addOnDestinationChangedListener { _, destination, _ ->
+            val hideBottomNav = destination.id == R.id.recentActivityLogsFragment
+                || destination.id == R.id.activityLogDetailFragment
+            toggleMainNavigation(isOn = !hideBottomNav)
+        }
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            android.R.id.home -> {
-                onBackPressed()
-                true
-            }
-            else -> super.onOptionsItemSelected(item)
-        }
+    override fun onSupportNavigateUp(): Boolean {
+        val navController = (supportFragmentManager.findFragmentById(R.id.main_fragment) as NavHostFragment).navController
+        return navController.navigateUp() || super.onSupportNavigateUp()
     }
 
     fun toggleMainNavigation(isOn: Boolean) {

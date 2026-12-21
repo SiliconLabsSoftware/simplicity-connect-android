@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/dialog_title_background"
+    android:padding="@dimen/item_margin">
+
+    <TextView
+        style="@style/HeadLine"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_weight="1"
+        android:maxLines="2"
+        android:lines="2"
+        android:fontFamily="@font/stolzl_regular"
+        android:textAlignment="center"
+        android:text="@string/cbap_flyout_title_select_device"
+        android:textColor="@color/primary_text"
+        android:textSize="15sp" />
+
+</LinearLayout>
+

@@ -10,14 +10,16 @@
         android:id="@+id/scrollview"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginHorizontal="@dimen/filters_margin_horizontal"
         android:layout_marginTop="16dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:scrollbarStyle="outsideOverlay"
+        android:scrollbars="vertical">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/filters_margin_horizontal">
 
             <TextView
                 style="@style/filter_fragment_setting_header"
@@ -39,7 +41,9 @@
                 android:layout_marginHorizontal="@dimen/space_XS"
                 android:layout_marginTop="@dimen/space_XS"
                 android:layout_marginBottom="@dimen/space_SM"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/matter_12dp"
+                android:padding="@dimen/matter_2dp">
 
                 <EditText
                     android:id="@+id/et_search_device_name"
@@ -50,7 +54,10 @@
                     android:gravity="center_vertical"
                     android:hint="@string/filter_edit_text_search_criteria"
                     android:imeOptions="actionDone"
-                    android:inputType="text" />
+                    android:inputType="text"
+                    android:minHeight="48dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp" />
 
                 <ImageView
                     android:layout_width="wrap_content"
@@ -130,7 +137,25 @@
                     style="@style/full_line_checkbox_view"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginBottom="4dp"
                     android:text="@string/eddystone"
+                    app:buttonTint="@color/filter_fragment_checkbox_button_tint" />
+
+                <androidx.appcompat.widget.AppCompatCheckBox
+                    android:id="@+id/beacon_type_findMy"
+                    style="@style/full_line_checkbox_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="4dp"
+                    android:text="@string/find_my"
+                    app:buttonTint="@color/filter_fragment_checkbox_button_tint" />
+
+                <androidx.appcompat.widget.AppCompatCheckBox
+                    android:id="@+id/beacon_type_findHub"
+                    style="@style/full_line_checkbox_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/find_hub"
                     app:buttonTint="@color/filter_fragment_checkbox_button_tint" />
 
             </LinearLayout>
@@ -218,9 +243,8 @@
             android:id="@+id/btn_apply_filters"
             style="@style/FilterApplyFiltersButton"
             android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:maxHeight="30dp"
-            android:minHeight="30dp"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
             android:text="@string/filter_btn_apply_filters"
             android:textColor="@color/silabs_redtheme_primary_color"
             app:backgroundTint="@color/silabs_white"

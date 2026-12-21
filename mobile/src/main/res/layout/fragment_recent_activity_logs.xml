@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/modal_bg">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rv_sessions"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingHorizontal="@dimen/card_view_margin_horizontal"
+        android:paddingTop="@dimen/space_S"
+        android:paddingBottom="@dimen/space_S"
+        android:scrollbars="vertical"
+        tools:listitem="@layout/adapter_session_card" />
+
+    <TextView
+        android:id="@+id/tv_empty"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:fontFamily="@font/helvetica_neue_regular"
+        android:gravity="center"
+        android:paddingHorizontal="@dimen/space_L"
+        android:text="@string/activity_log_no_archived_sessions"
+        android:textColor="@color/silabs_dark_gray_text"
+        android:textSize="14sp"
+        android:visibility="gone"
+        tools:visibility="visible" />
+
+</FrameLayout>

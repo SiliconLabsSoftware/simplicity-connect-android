@@ -131,19 +131,29 @@ class BluetoothManager : BleCallback {
      */
     @SuppressLint("MissingPermission")
     suspend fun connect(context: Context, device: BluetoothDevice): BluetoothGatt? {
-        return suspendCancellableCoroutine { continuation ->
-            val bluetoothGattCallback = getBluetoothGattCallback(context, continuation)
+        closeConnection()
+        return withTimeoutOrNull(BLE_CONNECT_TIMEOUT_MS) {
+            suspendCancellableCoroutine { continuation ->
+                val bluetoothGattCallback = getBluetoothGattCallback(context, continuation)
 
-            // Log.i(TAG, "Connecting")
-            Timber.tag(TAG).i("Connecting")
-            bleGatt = device.connectGatt(context, false, bluetoothGattCallback)
+                Timber.tag(TAG).i("Connecting")
+                bleGatt = device.connectGatt(context, false, bluetoothGattCallback)
 
-            connectionId =
-                ChipClient.getAndroidChipPlatform(context).bleManager.addConnection(bleGatt)
-            ChipClient.getAndroidChipPlatform(context).bleManager.setBleCallback(this)
+                connectionId =
+                    ChipClient.getAndroidChipPlatform(context).bleManager.addConnection(bleGatt)
+                ChipClient.getAndroidChipPlatform(context).bleManager.setBleCallback(this@BluetoothManager)
 
-            continuation.invokeOnCancellation { bleGatt?.disconnect() }
+                continuation.invokeOnCancellation { closeConnection() }
+            }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun closeConnection() {
+        bleGatt?.disconnect()
+        bleGatt?.close()
+        bleGatt = null
+        connectionId = 0
     }
 
     private fun getBluetoothGattCallback(
@@ -173,6 +183,15 @@ class BluetoothManager : BleCallback {
                 if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                     Log.i("$TAG|onConnectionStateChange", "Discovering Services...")
                     gatt?.discoverServices()
+                } else if (
+                    coroutineContinuation.isActive &&
+                    (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS)
+                ) {
+                    Timber.tag(TAG).e(
+                        "BLE connection failed status=$status newState=$newState for ${gatt?.device?.address}"
+                    )
+                    closeConnection()
+                    coroutineContinuation.resume(null)
                 }
             }
 
@@ -192,8 +211,13 @@ class BluetoothManager : BleCallback {
                Timber.tag(TAG).d("${gatt?.device?.name}.onMtuChanged: connecting to CHIP device")
                 super.onMtuChanged(gatt, mtu, status)
                 wrappedCallback.onMtuChanged(gatt, mtu, status)
-                if (coroutineContinuation.isActive) {
+                if (!coroutineContinuation.isActive) return
+                if (status == BluetoothGatt.GATT_SUCCESS) {
                     coroutineContinuation.resume(gatt)
+                } else {
+                    Timber.tag(TAG).e("MTU negotiation failed with status $status")
+                    closeConnection()
+                    coroutineContinuation.resume(null)
                 }
             }
 
@@ -269,6 +293,7 @@ class BluetoothManager : BleCallback {
     companion object {
         private const val TAG = "chip.BluetoothManager"
         private const val CHIP_UUID = "0000FFF6-0000-1000-8000-00805F9B34FB"
+        private const val BLE_CONNECT_TIMEOUT_MS = 15_000L
     }
 
     override fun onCloseBleComplete(connId: Int) {

@@ -229,6 +229,10 @@ class IOPTestActivity : AppCompatActivity() {
     private var homekit = false
     private var otaMode = false
 
+    // Guards the test-parameters re-read in updateDataTest() during the OTA ack / non-ack
+    // pre-checks so it is issued once per service discovery instead of on every GATT callback.
+    private var otaTestParamsReadIssued = false
+
     private var mtu = 247
     private var currentRxPhy: Int? = null
     private var mtuDivisible = 0
@@ -766,7 +770,10 @@ class IOPTestActivity : AppCompatActivity() {
 
             if (mIndexRunning == POSITION_TEST_IOP3_OTA_ACK || mIndexRunning == POSITION_TEST_IOP3_OTA_WITHOUT_ACK) {
                 if (!otaProcess) {
-                    testParametersService?.let { readCharacteristic(it.characteristics[0]) }
+                    if (!otaTestParamsReadIssued) {
+                        otaTestParamsReadIssued = true
+                        testParametersService?.let { readCharacteristic(it.characteristics[0]) }
+                    }
                     if (characteristicIOPPhase3DeviceName?.uuid.toString() == characteristic.uuid.toString()) {
                         if (isOtaNameCorrect(characteristic.getStringValue(0))) {
                             checkIOP3OTA(mIndexRunning, Common.IOP3_TC_STATUS_PASS)
@@ -1475,6 +1482,7 @@ class IOPTestActivity : AppCompatActivity() {
         characteristicsPhase3Security.clear()
 
         testParametersService = null
+        otaTestParamsReadIssued = false
         characteristicIOPPhase3Control = null
         characteristicIOPPhase3Throughput = null
         characteristicIOPPhase3ClientSupportedFeatures = null
@@ -2656,6 +2664,7 @@ class IOPTestActivity : AppCompatActivity() {
             POSITION_TEST_IOP3_OTA_WITHOUT_ACK,
             POSITION_TEST_IOP3_OTA_ACK -> {
                 if (!otaProcess) {
+                    otaTestParamsReadIssued = false
                     handler?.postDelayed({
                         Log.d(TAG, "read device name")
                         readCharacteristic(characteristicIOPPhase3DeviceName)

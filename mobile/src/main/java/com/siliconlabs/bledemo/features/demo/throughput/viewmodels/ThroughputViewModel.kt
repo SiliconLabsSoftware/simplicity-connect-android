@@ -8,7 +8,17 @@ import com.siliconlabs.bledemo.bluetooth.ble.GattCharacteristic
 import com.siliconlabs.bledemo.features.demo.throughput.models.PhyStatus
 import com.siliconlabs.bledemo.features.demo.throughput.utils.Converter
 import timber.log.Timber
-import java.util.*
+import java.util.Timer
+import java.util.TimerTask
+
+data class DataTransferMetrics(
+    val speedBitsPerSec: Int,
+    val packetCount: Int,
+    val pduSize: Int,
+    val isUpload: Boolean,
+    val notifications: Boolean,
+    val testActive: Boolean,
+)
 
 class ThroughputViewModel : ViewModel() {
     private val _phyStatus: MutableLiveData<PhyStatus> = MutableLiveData()
@@ -25,14 +35,20 @@ class ThroughputViewModel : ViewModel() {
     val supervisionTimeout: LiveData<Int> = _supervisionTimeout
     private val _throughputSpeed: MutableLiveData<Int> = MutableLiveData()
     val throughputSpeed: LiveData<Int> = _throughputSpeed
+    private val _dataTransferMetrics = MutableLiveData<DataTransferMetrics>()
+    val dataTransferMetrics: LiveData<DataTransferMetrics> = _dataTransferMetrics
+    private val _throughputResult = MutableLiveData<ByteArray>()
+    val throughputResult: LiveData<ByteArray> = _throughputResult
 
     private var bitsCounted: Int = 0
+    private var packetsCounted: Int = 0
     private var timerTask: TimerTask? = null
     private var timer: Timer? = null
 
     val isDownloadActive: MutableLiveData<Boolean> = MutableLiveData(false)
     var isUploadActive = false
     var isDownloadingNotifications = true
+    private var uploadUsesNotifications = true
 
     fun updateDownload(characteristic: BluetoothGattCharacteristic, gattCharacteristic: GattCharacteristic) {
         when (gattCharacteristic) {
@@ -55,21 +71,30 @@ class ThroughputViewModel : ViewModel() {
                 isDownloadingNotifications = true
                 addBitsToCount(characteristic.value.size)
             }
+            GattCharacteristic.ThroughputResult -> {
+                characteristic.value?.let { _throughputResult.postValue(it) }
+            }
             else -> { }
         }
     }
 
     fun addBitsToCount(packetSize: Int) {
-        bitsCounted += packetSize*8
+        bitsCounted += packetSize * 8
+        packetsCounted++
     }
+
+    fun setUploadUsesNotifications(notifications: Boolean) {
+        uploadUsesNotifications = notifications
+    }
+
+    fun currentUploadUsesNotifications(): Boolean = uploadUsesNotifications
 
     fun toggleTestState(toggleOn: Boolean, isUpload: Boolean) {
         Timber.d("Toggle test state. IsActive = %s, isUpload = %s", toggleOn, isUpload)
         if (toggleOn) {
             if (isUpload) isUploadActive = true
             else isDownloadActive.postValue(true)
-        }
-        else {
+        } else {
             if (isUpload) isUploadActive = false
             else isDownloadActive.postValue(false)
         }
@@ -80,9 +105,11 @@ class ThroughputViewModel : ViewModel() {
         when (toggleOn) {
             true -> startTimer()
             false -> {
+                publishDataTransferMetrics(testActive = false, speedBitsPerSec = 0, packetCount = 0)
                 cancelTimer()
                 updateSpeed(0)
                 bitsCounted = 0
+                packetsCounted = 0
             }
         }
     }
@@ -97,6 +124,7 @@ class ThroughputViewModel : ViewModel() {
 
     private fun cancelTimer() {
         bitsCounted = 0
+        packetsCounted = 0
         timerTask?.cancel()
         timer?.cancel()
         timer?.purge()
@@ -104,9 +132,28 @@ class ThroughputViewModel : ViewModel() {
         timer = null
     }
 
-
     private fun updateSpeed(number: Int) {
         _throughputSpeed.postValue(number)
+    }
+
+    private fun publishDataTransferMetrics(
+        testActive: Boolean,
+        speedBitsPerSec: Int,
+        packetCount: Int,
+    ) {
+        val pdu = pduSize.value ?: 0
+        val isUpload = isUploadActive
+        val notifications = if (isUpload) uploadUsesNotifications else isDownloadingNotifications
+        _dataTransferMetrics.postValue(
+            DataTransferMetrics(
+                speedBitsPerSec = speedBitsPerSec,
+                packetCount = packetCount,
+                pduSize = pdu,
+                isUpload = isUpload,
+                notifications = notifications,
+                testActive = testActive,
+            ),
+        )
     }
 
     private fun updatePhyStatus(characteristic: BluetoothGattCharacteristic) {
@@ -135,13 +182,20 @@ class ThroughputViewModel : ViewModel() {
 
     private inner class PeriodicSpeedUpdate : TimerTask() {
         override fun run() {
-            updateSpeed((bitsCounted * 1000 / DISPLAY_REFRESH_PERIOD).toInt())
-            //Timber.d("Timer refresh. Bits counted = %d", bitsCounted)
+            val speed = (bitsCounted * 1000 / DISPLAY_REFRESH_PERIOD).toInt()
+            val packets = packetsCounted
+            updateSpeed(speed)
+            publishDataTransferMetrics(
+                testActive = true,
+                speedBitsPerSec = speed,
+                packetCount = packets,
+            )
             bitsCounted = 0
+            packetsCounted = 0
         }
     }
 
     companion object {
-        private const val DISPLAY_REFRESH_PERIOD: Long = 200 // in milliseconds
+        const val DISPLAY_REFRESH_PERIOD: Long = 200
     }
 }

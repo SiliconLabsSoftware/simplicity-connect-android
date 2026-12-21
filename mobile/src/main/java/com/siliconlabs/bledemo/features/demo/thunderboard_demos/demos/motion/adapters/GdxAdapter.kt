@@ -240,9 +240,12 @@ class GdxAdapter(private val backgroundColor: Int, modelType: String?) :
             ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V1,
             ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V2 -> this.modelType = ModelType.BLUE
             ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V3,
+            ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V4,
             ThunderBoardDevice.THUNDERBOARD_MODEL_SENSE,
             ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V1,
-            ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V2 -> this.modelType = ModelType.SENSE
+            ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V2,
+            ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_2602A,
+            ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_2602B -> this.modelType = ModelType.SENSE
             else -> this.modelType = ModelType.SENSE
         }
     }

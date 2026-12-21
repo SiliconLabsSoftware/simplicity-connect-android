@@ -17,9 +17,9 @@ data class MatterScannedResultModel(
     var isBindingInProgress:Boolean = false,
     var isBindingSuccessful:Boolean = false,
     var isAclWriteInProgress: Boolean = false,
-    var isUnbindingInProgress: Boolean = false
-
-    // val isDeleteIconVisible:Boolean
+    var isUnbindingInProgress: Boolean = false,
+    /** "Wi-Fi" or "Thread" — persisted so reopen control logs keep the correct transport. */
+    var commissionedVia: String? = null,
 ) : Parcelable {
 
 /*    fun setDeleteIconVisible(b: Boolean) {

@@ -1,5 +1,7 @@
 package com.siliconlabs.bledemo.bluetooth.beacon_utils
 
+import com.siliconlabs.bledemo.bluetooth.beacon_utils.findhub.FindHubInfo
+import com.siliconlabs.bledemo.bluetooth.beacon_utils.findmy.FindMyInfo
 import com.siliconlabs.bledemo.bluetooth.ble.BluetoothDeviceInfo
 import com.siliconlabs.bledemo.R
 import java.util.Locale
@@ -8,7 +10,9 @@ enum class BleFormat(val nameResId: Int, val iconResId: Int) {
     UNSPECIFIED(R.string.unspecified, R.drawable.ic_beacon_immediate),
     I_BEACON(R.string.ibeacon, R.drawable.ic_beacon_ibeacon),
     ALT_BEACON(R.string.alt_beacon, R.drawable.ic_beacon_alt),
-    EDDYSTONE(R.string.eddystone, R.drawable.ic_beacon_eddystone);
+    EDDYSTONE(R.string.eddystone, R.drawable.ic_beacon_eddystone),
+    FIND_MY(R.string.find_my, R.drawable.ic_beacon_find_my),
+    FIND_HUB(R.string.find_hub, R.drawable.ic_beacon_find_hub);
 
     companion object {
         private val IBEACON_BYTES_1 = byteArrayOf(0x02, 0x01)
@@ -20,6 +24,12 @@ enum class BleFormat(val nameResId: Int, val iconResId: Int) {
 
         fun getFormat(deviceInfo: BluetoothDeviceInfo): BleFormat {
             try {
+                if (FindMyInfo.isFindMy(deviceInfo)) {
+                    return FIND_MY
+                }
+                if (FindHubInfo.isFindHub(deviceInfo)) {
+                    return FIND_HUB
+                }
                 if (isAltBeacon(deviceInfo)) {
                     return ALT_BEACON
                 }
@@ -53,7 +63,6 @@ enum class BleFormat(val nameResId: Int, val iconResId: Int) {
                     return false
                 }
             }
-            // number of bytes from beginning of ad length to beacon code (alt beacon code is big endian 0xBEAC)
             val byteSpacing = 4
             for (i in ALT_BEACON_BYTES_2.indices) {
                 if (bytes[i + byteSpacing] != ALT_BEACON_BYTES_2[i]) {
@@ -64,6 +73,13 @@ enum class BleFormat(val nameResId: Int, val iconResId: Int) {
         }
 
         fun isEddyStone(deviceInfo: BluetoothDeviceInfo): Boolean {
+            if (FindHubInfo.isFindHub(deviceInfo)) return false
+
+            val serviceData = deviceInfo.scanInfo?.scanRecord?.serviceData?.get(FindHubInfo.SERVICE_UUID)
+            if (serviceData != null && FindHubInfo.isGoogleFindHubServiceData(serviceData)) {
+                return false
+            }
+
             val uuidList = deviceInfo.scanInfo?.scanRecord?.serviceUuids
             if (uuidList != null && !uuidList.isEmpty()) {
                 for (parcelUuid in uuidList) {
@@ -76,7 +92,6 @@ enum class BleFormat(val nameResId: Int, val iconResId: Int) {
             return false
         }
 
-        // Returns true for Blue Gecko-sourced iBeacons. For other iBeacons, checks using isOtherIBeacon
         fun isIBeacon(deviceInfo: BluetoothDeviceInfo): Boolean {
             val bytes = deviceInfo.scanInfo?.scanRecord?.bytes!!
             for (i in IBEACON_BYTES_1.indices) {
@@ -92,7 +107,6 @@ enum class BleFormat(val nameResId: Int, val iconResId: Int) {
             return true
         }
 
-        // Used to determine if a beacon is an iBeacon, in the case that it is not recognized as a Blue Gecko-sourced iBeacon
         private fun isOtherIBeacon(deviceInfo: BluetoothDeviceInfo): Boolean {
             val bytes = deviceInfo.scanInfo?.scanRecord?.bytes!!
             val bytes2 = deviceInfo.scanInfo?.scanRecord?.getManufacturerSpecificData(0x004C)
@@ -121,5 +135,4 @@ enum class BleFormat(val nameResId: Int, val iconResId: Int) {
             return -1
         }
     }
-
 }

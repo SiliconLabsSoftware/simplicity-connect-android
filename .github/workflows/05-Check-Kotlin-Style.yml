@@ -1,0 +1,64 @@
+name: 05-Check-Kotlin-Style
+
+on:
+  workflow_call:
+    inputs:
+      event_name:
+        description: "Event that started the pipeline"
+        required: true
+        type: string
+      base_sha:
+        description: "Base commit of the push or pull request"
+        required: false
+        type: string
+        default: ""
+      head_sha:
+        description: "Head commit of the push or pull request"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  ktlint:
+    name: Kotlin style
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Run Ktlint on changed Kotlin files
+        run: |
+          curl -sSL -o ktlint "https://github.com/ktlint/ktlint/releases/download/1.8.0/ktlint"
+          chmod a+x ktlint
+          ZERO="0000000000000000000000000000000000000000"
+          if [ "${{ inputs.event_name }}" = "pull_request" ]; then
+            git fetch --no-tags origin "${{ github.base_ref }}"
+            CHANGED_FILES=$(git diff --name-only --diff-filter=AM "origin/${{ github.base_ref }}" HEAD | grep '\.kt$' || true)
+          elif [ -n "${{ inputs.base_sha }}" ] && [ "${{ inputs.base_sha }}" != "$ZERO" ]; then
+            CHANGED_FILES=$(git diff --name-only --diff-filter=AM "${{ inputs.base_sha }}" "${{ inputs.head_sha }}" | grep '\.kt$' || true)
+          else
+            CHANGED_FILES=$(git diff --name-only --diff-filter=AM origin/main...HEAD | grep '\.kt$' || true)
+          fi
+          # Baseline records existing violations. ktlint still checks the whole changed file
+          # and fails on violations that are not in config/ktlint/baseline.xml.
+          # Package-name is disabled in that editorconfig because directories use underscores.
+          if [ -n "$CHANGED_FILES" ]; then
+            echo "Running ktlint on:"
+            echo "$CHANGED_FILES"
+            printf '%s\n' "$CHANGED_FILES" | xargs -d '\n' ./ktlint \
+              --editorconfig=config/ktlint/.editorconfig \
+              --baseline=config/ktlint/baseline.xml
+          else
+            echo "No Kotlin files changed."
+          fi

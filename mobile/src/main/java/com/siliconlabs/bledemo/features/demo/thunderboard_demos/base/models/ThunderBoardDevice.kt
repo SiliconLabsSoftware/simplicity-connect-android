@@ -32,8 +32,11 @@ class ThunderBoardDevice(
             THUNDERBOARD_MODEL_BLUE_V1,
             THUNDERBOARD_MODEL_BLUE_V2 -> Type.THUNDERBOARD_BLUE
             THUNDERBOARD_MODEL_DEV_KIT_V3,
+            THUNDERBOARD_MODEL_DEV_KIT_V4,
             THUNDERBOARD_MODEL_DEV_KIT_V1,
-            THUNDERBOARD_MODEL_DEV_KIT_V2 -> Type.THUNDERBOARD_DEV_KIT
+            THUNDERBOARD_MODEL_DEV_KIT_V2,
+            THUNDERBOARD_MODEL_DEV_KIT_2602A,
+            THUNDERBOARD_MODEL_DEV_KIT_2602B -> Type.THUNDERBOARD_DEV_KIT
             else -> Type.UNKNOWN
         }
 
@@ -66,6 +69,25 @@ class ThunderBoardDevice(
         const val THUNDERBOARD_MODEL_DEV_KIT_V1 = "BRD2601A"
         const val THUNDERBOARD_MODEL_DEV_KIT_V2 = "BRD2601B"
         const val THUNDERBOARD_MODEL_DEV_KIT_V3 = "BRD2608A"
+        /** Match iOS Blinky Thunderboard IO routing. */
+        const val THUNDERBOARD_MODEL_DEV_KIT_V4 = "BRD2608B"
+        const val THUNDERBOARD_MODEL_DEV_KIT_2602A = "BRD2602A"
+        const val THUNDERBOARD_MODEL_DEV_KIT_2602B = "BRD2602B"
+
+        /**
+         * Boards that open Thunderboard Blinky (IO) from the Blinky demo select dialog.
+         * Matches iOS [DeviceSelectionInteraction.configureForBlinky] non-4184 path.
+         * BRD4184A/B stay on classic BlinkyActivity with Thunderboard GATT (iOS isThunderboard=true).
+         */
+        val BLINKY_THUNDERBOARD_MODELS = setOf(
+            THUNDERBOARD_MODEL_SENSE,
+            THUNDERBOARD_MODEL_DEV_KIT_V1,
+            THUNDERBOARD_MODEL_DEV_KIT_V2,
+            THUNDERBOARD_MODEL_DEV_KIT_V3,
+            THUNDERBOARD_MODEL_DEV_KIT_V4,
+            THUNDERBOARD_MODEL_DEV_KIT_2602A,
+            THUNDERBOARD_MODEL_DEV_KIT_2602B,
+        )
     }
 
 }

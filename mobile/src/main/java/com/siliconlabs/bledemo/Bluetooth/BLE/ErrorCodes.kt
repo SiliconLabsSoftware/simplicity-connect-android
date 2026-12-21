@@ -102,6 +102,17 @@ object ErrorCodes {
         }
     }
 
+    fun getPlainAttErrorMessage(status: Int): String {
+        val description = getATTErrorDescription(status)
+            .replace("<br/>", " ")
+            .replace(Regex("<[^>]+>"), "")
+        return "${getOneOctetErrorCodeHexAsString(status)} ($description)"
+    }
+
+    fun getPlainConnectionErrorMessage(status: Int): String {
+        return "${getTwoOctetsErrorCodeHexAsString(status)} (${getConnectionErrorFlagAsString(status)})"
+    }
+
     fun getATTHTMLFormattedError(status: Int): String {
         return "<b>Error: </b>" + getOneOctetErrorCodeHexAsString(status) +
                 " (" + getATTErrorFlagAsString(status) + ")" + "<br/><br/>" +

@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Content packs from the top:
+  - Empty list  → Add Certificate sits directly under the certificate counter
+  - With items  → Add Certificate drops below the RecyclerView cards
+-->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/modal_bg"
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:overScrollMode="never">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="16dp">
+
+        <!-- Summary: certificate count -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card_certificate_summary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:cardBackgroundColor="@color/white"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="3dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="14dp">
+
+                <ImageView
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_cbap_add_certificate"
+                    app:tint="@color/silabs_primary_color" />
+
+                <TextView
+                    android:id="@+id/tv_certificate_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:fontFamily="@font/stolzl_regular"
+                    android:textColor="@color/primary_text_dark"
+                    android:textSize="@dimen/text_size_M"
+                    android:textStyle="bold"
+                    tools:text="3 certificates" />
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <!-- iOS-aligned hint under the certificate count card -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card_demo_certificates_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/white"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="3dp">
+
+            <TextView
+                android:id="@+id/tv_demo_certificates_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/stolzl_regular"
+                android:lineSpacingExtra="2dp"
+                android:paddingStart="16dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="14dp"
+                android:text="@string/cbap_demo_certificates_hint"
+                android:textColor="@color/secondary_text_color"
+                android:textSize="@dimen/text_size_S" />
+        </androidx.cardview.widget.CardView>
+
+        <!-- Certificate list — wrap_content so empty list collapses and Add button rises -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rv_certificates"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:nestedScrollingEnabled="false"
+            android:overScrollMode="never"
+            tools:itemCount="3"
+            tools:listitem="@layout/item_cbap_certificate" />
+
+        <!-- Add Certificate — always directly under counter (empty) or under last list item -->
+        <!-- marginTop comes from empty RV gap (12dp) or last list item's bottom margin -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/card_add_certificate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:cardBackgroundColor="@color/white"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="3dp">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btn_add_certificate"
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_margin="10dp"
+                android:background="@drawable/cbap_btn_red_filled_pill"
+                android:fontFamily="@font/stolzl_regular"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:stateListAnimator="@null"
+                android:text="@string/cbap_add_certificate"
+                android:textAllCaps="false"
+                android:textColor="@color/white"
+                android:textSize="@dimen/text_size_S"
+                android:textStyle="bold" />
+        </androidx.cardview.widget.CardView>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

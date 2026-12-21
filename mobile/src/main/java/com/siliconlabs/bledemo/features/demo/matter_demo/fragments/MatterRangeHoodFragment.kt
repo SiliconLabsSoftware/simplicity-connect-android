@@ -16,15 +16,18 @@ import androidx.fragment.app.FragmentTransaction
 import androidx.lifecycle.lifecycleScope
 import chip.devicecontroller.ChipClusters
 import chip.devicecontroller.ChipDeviceController
-import chip.devicecontroller.GetConnectedDeviceCallbackJni
 import com.siliconlabs.bledemo.R
-import com.siliconlabs.bledemo.bluetooth.beacon_utils.eddystone.Constants.SCAN_TIMER
 import com.siliconlabs.bledemo.databinding.FragmentMatterRangeHoodBinding
 import com.siliconlabs.bledemo.features.demo.matter_demo.activities.MatterDemoActivity
+import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterActivityLogListener
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResultModel
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterLogValueFormatter
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +57,13 @@ class MatterRangeHoodFragment : Fragment() {
     private var selectedFanSpeed: Int = 1
     private var fanControlEndpointId: Int = FAN_CONTROL_CLUSTER_ENDPOINT
     private var fanStatusPollingJob: Job? = null
+    private var onOffObservationJob: Job? = null
+    private var lastOnOffState: Boolean? = null
+    private var operationsActive = false
+    private var lastLoggedFanMode: Int? = null
+    private var fanReadLogged = false
+    private var fanObservationStartedLogged = false
+    private var offlineWatcher: MatterOfflineWatcher? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,29 +89,37 @@ class MatterRangeHoodFragment : Fragment() {
     }
 
     private suspend fun checkForDeviceStatus(): Boolean {
-        return withContext(Dispatchers.Default) {
-            deviceController.getConnectedDevicePointer(
-                deviceId,
-                object : GetConnectedDeviceCallbackJni.GetConnectedDeviceCallback {
-                    override fun onDeviceConnected(devicePointer: Long) {
-                        println("----DevicePointer:$devicePointer")
-                        model.isDeviceOnline = true
-                        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-                    }
-
-                    override fun onConnectionFailure(nodeId: Long, error: java.lang.Exception?) {
-                        model.isDeviceOnline = false
-                        removeProgress()
-                        println("----nodeId:$nodeId")
-                        println("----error:${error!!.message}")
-                        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                        showMessageDialog()
-                    }
-                })
-
-            delay(SCAN_TIMER * COUNTDOWN_INTERVAL)
-            true
+        val context = context ?: return false
+        val connected = MatterDeviceReachability.isReachable(context, deviceId)
+        if (!isAdded) {
+            return false
         }
+        model.isDeviceOnline = connected
+        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, connected)
+        if (connected) {
+            matterLogListener()?.onMatterDeviceConnected()
+        } else {
+            Timber.tag(TAG).w("Range hood unreachable for nodeId $deviceId")
+            removeProgress()
+            showMessageDialog()
+        }
+        return connected
+    }
+
+    private fun startOfflineWatcher() {
+        offlineWatcher?.cancel()
+        offlineWatcher = MatterOfflineWatcher(
+            scope = viewLifecycleOwner.lifecycleScope,
+            context = requireContext(),
+            nodeId = deviceId,
+            isActive = { isAdded && operationsActive },
+            onOffline = {
+                model.isDeviceOnline = false
+                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+                removeProgress()
+                showMessageDialog()
+            },
+        ).also { it.start() }
     }
 
     override fun onCreateView(
@@ -114,6 +132,7 @@ class MatterRangeHoodFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        operationsActive = true
         scope = viewLifecycleOwner.lifecycleScope
         (activity as MatterDemoActivity).hideQRScanner()
 
@@ -136,7 +155,9 @@ class MatterRangeHoodFragment : Fragment() {
         }
 
         // Start background polling task for Fan status
+        startOfflineWatcher()
         startFanStatusPolling()
+        startOnOffObservation()
 
         // Back handling
         requireActivity().onBackPressedDispatcher.addCallback(
@@ -144,10 +165,83 @@ class MatterRangeHoodFragment : Fragment() {
         )
     }
 
+    private fun matterLogListener(): MatterActivityLogListener? {
+        return activity as? MatterActivityLogListener
+    }
+
     override fun onDestroyView() {
-        super.onDestroyView()
-        // Stop background polling when view is destroyed
+        operationsActive = false
+        matterLogListener()?.onMatterRangeHoodControlClosed()
+        stopOnOffObservation()
         stopFanStatusPolling()
+        super.onDestroyView()
+    }
+
+    private fun startOnOffObservation() {
+        onOffObservationJob?.cancel()
+        lastOnOffState = null
+        onOffObservationJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            var onOffReadLogged = false
+            var onOffSubscriptionStartedLogged = false
+            while (isActive && operationsActive) {
+                delay(1000)
+                if (!operationsActive || !isAdded) {
+                    break
+                }
+                try {
+                    getOnOffClusterForDevice().readOnOffAttribute(object :
+                        ChipClusters.BooleanAttributeCallback {
+                        override fun onSuccess(value: Boolean) {
+                            offlineWatcher?.recordSuccess()
+                            if (!operationsActive || !isAdded) return
+                            val state = MatterLogValueFormatter.onOffStateLabel(requireContext(), value)
+                            when {
+                                !onOffReadLogged -> {
+                                    onOffReadLogged = true
+                                    matterLogListener()?.onMatterOnOffStateReceived(state, "Read")
+                                    lastOnOffState = value
+                                    if (!onOffSubscriptionStartedLogged) {
+                                        onOffSubscriptionStartedLogged = true
+                                        matterLogListener()?.onMatterOnOffSubscriptionStarted()
+                                    }
+                                }
+
+                                lastOnOffState != value -> {
+                                    lastOnOffState = value
+                                    matterLogListener()?.onMatterOnOffStateReceived(state, "Subscription")
+                                }
+                            }
+                            isRangeHoodOn = value
+                            requireActivity().runOnUiThread {
+                                if (isAdded) {
+                                    updatePowerUI()
+                                }
+                            }
+                            SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                        }
+
+                        override fun onError(error: Exception?) {
+                            if (operationsActive) {
+                                Timber.tag(TAG).w("Range hood OnOff read failed: $error")
+                            }
+                            offlineWatcher?.recordFailure()
+                        }
+                    })
+                } catch (error: Exception) {
+                    if (operationsActive) {
+                        Timber.tag(TAG).w(error, "Range hood OnOff observation failed")
+                    }
+                    offlineWatcher?.recordFailure()
+                }
+            }
+        }
+    }
+
+    private fun stopOnOffObservation() {
+        onOffObservationJob?.cancel()
+        onOffObservationJob = null
+        offlineWatcher?.cancel()
+        offlineWatcher = null
     }
 
     /**
@@ -287,7 +381,7 @@ class MatterRangeHoodFragment : Fragment() {
                 ContextCompat.getColor(requireContext(), R.color.silabs_green)
             )
             binding.ivFanIcon.setColorFilter(
-                ContextCompat.getColor(requireContext(), R.color.silabs_redtheme_scanner_header_text_color),
+                ContextCompat.getColor(requireContext(), R.color.silabs_red),
                 android.graphics.PorterDuff.Mode.SRC_IN
             )
         } else {
@@ -296,7 +390,7 @@ class MatterRangeHoodFragment : Fragment() {
                 ContextCompat.getColor(requireContext(), R.color.silabs_red)
             )
             binding.ivFanIcon.setColorFilter(
-                ContextCompat.getColor(requireContext(), R.color.silabs_redtheme_button_outline_color),
+                ContextCompat.getColor(requireContext(), R.color.silabs_grey),
                 android.graphics.PorterDuff.Mode.SRC_IN
             )
         }
@@ -384,6 +478,7 @@ class MatterRangeHoodFragment : Fragment() {
 
     private val onBackPressedCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
+            if (this@MatterRangeHoodFragment.consumeMatterActivityLogBack()) return
             if (isAdded) {
                 if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
                     requireActivity().supportFragmentManager.popBackStack()
@@ -423,6 +518,8 @@ class MatterRangeHoodFragment : Fragment() {
     }
 
     private suspend fun sendOnCommandClick() {
+        val onCommand = MatterLogValueFormatter.onOffStateOn(requireContext())
+        matterLogListener()?.onMatterOnOffCommandSent(onCommand)
         getOnOffClusterForDevice().on(object : ChipClusters.DefaultClusterCallback {
             override fun onSuccess() {
                 isRangeHoodOn = true
@@ -430,17 +527,29 @@ class MatterRangeHoodFragment : Fragment() {
                     updatePowerUI()
                 }
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = onCommand,
+                    result = "Success",
+                    state = onCommand,
+                )
             }
 
             override fun onError(ex: Exception) {
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
                 Timber.tag(TAG).e("ON command failure: $ex")
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = onCommand,
+                    result = "Failed",
+                    state = getString(R.string.unknown),
+                )
                 showMessageDialog()
             }
         })
     }
 
     private suspend fun sendOffCommandClick() {
+        val offCommand = MatterLogValueFormatter.onOffStateOff(requireContext())
+        matterLogListener()?.onMatterOnOffCommandSent(offCommand)
         getOnOffClusterForDevice().off(object : ChipClusters.DefaultClusterCallback {
             override fun onSuccess() {
                 isRangeHoodOn = false
@@ -448,20 +557,29 @@ class MatterRangeHoodFragment : Fragment() {
                     updatePowerUI()
                 }
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = offCommand,
+                    result = "Success",
+                    state = offCommand,
+                )
             }
 
             override fun onError(ex: Exception) {
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
                 Timber.tag(TAG).e("OFF command failure: $ex")
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = offCommand,
+                    result = "Failed",
+                    state = getString(R.string.unknown),
+                )
                 showMessageDialog()
             }
         })
     }
 
     private suspend fun sendFanOnCommandClick() {
-        // Write mode 4 to turn fan on using FanControlCluster
-
-
+        val fanOnCommand = getString(R.string.matter_range_hood_fan_on)
+        matterLogListener()?.onMatterRangeHoodFanCommandSent(fanOnCommand)
         try {
             getFanClusterForDevice().writeFanModeAttribute(object : ChipClusters.DefaultClusterCallback {
                 override fun onSuccess() {
@@ -471,21 +589,37 @@ class MatterRangeHoodFragment : Fragment() {
                         updateFanUI()
                     }
                     SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                    matterLogListener()?.onMatterRangeHoodFanCommandResponse(
+                        command = fanOnCommand,
+                        result = "Success",
+                        state = MatterLogValueFormatter.fanStateLabel(requireContext(), FAN_MODE_ON),
+                    )
                 }
 
                 override fun onError(ex: Exception) {
                     SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
                     Timber.tag(TAG).e("FAN ON command failure: $ex")
+                    matterLogListener()?.onMatterRangeHoodFanCommandResponse(
+                        command = fanOnCommand,
+                        result = "Failed",
+                        state = getString(R.string.unknown),
+                    )
                     showMessageDialog()
                 }
-            },4)
-        }catch (e: Exception) {
+            }, FAN_MODE_ON)
+        } catch (e: Exception) {
             Timber.tag(TAG).e("Exception in sendFanOnCommandClick: ${e.message}")
+            matterLogListener()?.onMatterRangeHoodFanCommandResponse(
+                command = fanOnCommand,
+                result = "Failed",
+                state = getString(R.string.unknown),
+            )
         }
     }
 
     private suspend fun sendFanOffCommandClick() {
-        // Write mode 1 to turn fan off using FanControlCluster
+        val fanOffCommand = getString(R.string.matter_range_hood_fan_off)
+        matterLogListener()?.onMatterRangeHoodFanCommandSent(fanOffCommand)
         try {
             getFanClusterForDevice().writeFanModeAttribute(object : ChipClusters.DefaultClusterCallback {
                 override fun onSuccess() {
@@ -494,21 +628,37 @@ class MatterRangeHoodFragment : Fragment() {
                         updateFanUI()
                     }
                     SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                    matterLogListener()?.onMatterRangeHoodFanCommandResponse(
+                        command = fanOffCommand,
+                        result = "Success",
+                        state = MatterLogValueFormatter.fanStateLabel(requireContext(), FAN_MODE_OFF),
+                    )
                 }
 
                 override fun onError(ex: Exception) {
                     SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
                     Timber.tag(TAG).e("FAN OFF command failure: $ex")
+                    matterLogListener()?.onMatterRangeHoodFanCommandResponse(
+                        command = fanOffCommand,
+                        result = "Failed",
+                        state = getString(R.string.unknown),
+                    )
                     showMessageDialog()
                 }
-            },0)
-        }catch (e: Exception) {
+            }, FAN_MODE_OFF)
+        } catch (e: Exception) {
             Timber.tag(TAG).e("Exception in sendFanOffCommandClick: ${e.message}")
+            matterLogListener()?.onMatterRangeHoodFanCommandResponse(
+                command = fanOffCommand,
+                result = "Failed",
+                state = getString(R.string.unknown),
+            )
         }
     }
 
     private suspend fun sendFanSpeedCommand(speed: Int) {
-        // Set fan speed using FanControlCluster
+        val speedCommand = MatterLogValueFormatter.fanSpeedCommandLabel(requireContext(), speed)
+        matterLogListener()?.onMatterRangeHoodFanCommandSent(speedCommand)
         Timber.tag(TAG).d("Setting fan speed to: $speed using FanControlCluster")
         getFanControlClusterForDevice().writeSpeedSettingAttribute(
             object : ChipClusters.DefaultClusterCallback {
@@ -526,11 +676,25 @@ class MatterRangeHoodFragment : Fragment() {
                         updateFanSpeedUI(fanSpeedButtons)
                     }
                     SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                    matterLogListener()?.onMatterRangeHoodFanCommandResponse(
+                        command = speedCommand,
+                        result = "Success",
+                        state = MatterLogValueFormatter.fanStateLabel(
+                            requireContext(),
+                            if (speed > 0) FAN_MODE_ON else FAN_MODE_OFF,
+                            speed,
+                        ),
+                    )
                 }
 
                 override fun onError(ex: Exception) {
                     SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
                     Timber.tag(TAG).e("Fan speed command failure: $ex")
+                    matterLogListener()?.onMatterRangeHoodFanCommandResponse(
+                        command = speedCommand,
+                        result = "Failed",
+                        state = getString(R.string.unknown),
+                    )
                     showMessageDialog()
                 }
             },
@@ -562,9 +726,32 @@ class MatterRangeHoodFragment : Fragment() {
         getFanControlClusterForDevice().readFanModeAttribute(object :
             ChipClusters.IntegerAttributeCallback {
             override fun onSuccess(value: Int) {
-                val speed = value ?: 0
-                isFanOn = speed > 0
-                selectedFanSpeed = if (speed > 0) speed else 1
+                val fanMode = value
+                isFanOn = fanMode > 0
+                selectedFanSpeed = if (fanMode > 0) fanMode else 1
+                if (operationsActive && isAdded) {
+                    val state = MatterLogValueFormatter.fanStateLabel(
+                        requireContext(),
+                        fanMode,
+                        if (fanMode > 0) selectedFanSpeed else null,
+                    )
+                    when {
+                        !fanReadLogged -> {
+                            fanReadLogged = true
+                            matterLogListener()?.onMatterRangeHoodFanStateReceived(state, "Read")
+                            lastLoggedFanMode = fanMode
+                            if (!fanObservationStartedLogged) {
+                                fanObservationStartedLogged = true
+                                matterLogListener()?.onMatterRangeHoodFanStateObservationStarted()
+                            }
+                        }
+
+                        lastLoggedFanMode != fanMode -> {
+                            lastLoggedFanMode = fanMode
+                            matterLogListener()?.onMatterRangeHoodFanStateReceived(state, "Subscription")
+                        }
+                    }
+                }
                 requireActivity().runOnUiThread {
                     updateFanUI()
                 }
@@ -612,6 +799,8 @@ class MatterRangeHoodFragment : Fragment() {
         const val COUNTDOWN_INTERVAL = 500L
         const val ON_OFF_CLUSTER_ENDPOINT = 2
         const val FAN_CONTROL_CLUSTER_ENDPOINT = 1
+        const val FAN_MODE_ON = 4
+        const val FAN_MODE_OFF = 0
         const val ARG_DEVICE_MODEL = "ARG_DEVICE_MODEL"
         private const val FAN_STATUS_POLL_INTERVAL_MS = 5000L // Poll every 5 seconds
 

@@ -4,7 +4,10 @@ import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.Bundle
 import android.view.MenuItem
+import android.view.View
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -63,15 +66,31 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.fragment.app.Fragment
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.databinding.ActivityWifiThroughputBinding
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogDemoTypes
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogCoordinator
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogHost
+import com.siliconlabs.bledemo.features.activity_log.ui.LogFragment
+import com.siliconlabs.bledemo.features.demo.wifi_throughput.ThroughputSessionState
 import com.siliconlabs.bledemo.features.demo.wifi_throughput.fragments.WifiThroughPutDetailScreen
+import com.siliconlabs.bledemo.features.demo.wifi_throughput.model.WifiThroughputActivityLogListener
 import com.siliconlabs.bledemo.features.demo.wifi_throughput.utils.ThroughputUtils
 import com.siliconlabs.bledemo.utils.AppUtil
 import com.siliconlabs.bledemo.utils.CustomToastManager
+import dagger.hilt.android.AndroidEntryPoint
 import java.net.InetAddress
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.UUID
+import javax.inject.Inject
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
-class WifiThroughputActivity : AppCompatActivity() {
+@AndroidEntryPoint
+class WifiThroughputActivity : AppCompatActivity(), ActivityLogHost, WifiThroughputActivityLogListener {
+
+    @Inject lateinit var activityLogRepository: ActivityLogRepository
+    @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
 
     private lateinit var binding: ActivityWifiThroughputBinding
     private val throughPutDemos = ThroughputUtils.WiFiThroughPutFeature.values()
@@ -83,6 +102,14 @@ class WifiThroughputActivity : AppCompatActivity() {
     var portNumber by mutableStateOf("")
     var userSelectedFeature: Int by mutableIntStateOf(0)
     private var isDownload = mutableStateOf(false)
+
+    private var currentSessionId: String? = null
+    private var sessionLogKey: String? = null
+    private var sessionStartTime: Long = 0L
+    private var sessionArchived = false
+    private var isLogVisible = false
+    private var sessionDeviceLabel: String? = null
+    private var activeThroughputModeLabel: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,6 +126,9 @@ class WifiThroughputActivity : AppCompatActivity() {
             setDisplayHomeAsUpEnabled(true)
             setTitle(R.string.wifi_title_Throughput)
         }
+        binding.toolbar.popupTheme = androidx.appcompat.R.style.ThemeOverlay_AppCompat_Light
+        setupBackNavigation()
+        setupDetailScreenVisibility()
         findViewById<ComposeView>(R.id.my_composable).setContent {
             GridLayout(this, throughPutDemos)
             val isConfirm = remember { isConfirmCalled }
@@ -106,6 +136,8 @@ class WifiThroughputActivity : AppCompatActivity() {
                 //FragmentContainer()
             }
         }
+        findViewById<View>(R.id.showLogs).setOnClickListener { showActivityLog() }
+        refreshLogsButtonVisibility()
     }
 
     // Function to update the ActionBar title
@@ -118,26 +150,232 @@ class WifiThroughputActivity : AppCompatActivity() {
         supportActionBar?.title = getString(R.string.wifi_title_Throughput)
     }
 
+    private fun refreshLogsButtonVisibility() {
+        findViewById<View>(R.id.showLogs).visibility = if (isLogVisible) View.GONE else View.VISIBLE
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             android.R.id.home -> {
-                onBackPressed()
+                onBackPressedDispatcher.onBackPressed()
                 true
             }
-
             else -> super.onOptionsItemSelected(item)
         }
     }
 
-    override fun onBackPressed() {
-
-        resetActionBarTitle()
-        val myFragment: WifiThroughPutDetailScreen? =
-            supportFragmentManager.findFragmentByTag("tag") as WifiThroughPutDetailScreen?
-        if (myFragment != null && myFragment.isVisible()) {
-            supportFragmentManager.popBackStack()
+    private fun setupDetailScreenVisibility() {
+        supportFragmentManager.addOnBackStackChangedListener {
+            updateGridVisibility()
         }
-        super.onBackPressed()
+    }
+
+    private fun updateGridVisibility() {
+        val detailVisible = supportFragmentManager.findFragmentByTag(DETAIL_FRAGMENT_TAG) != null
+        binding.myComposable.visibility = if (detailVisible) View.GONE else View.VISIBLE
+        binding.throughputContainer.visibility = if (detailVisible) View.VISIBLE else View.GONE
+    }
+
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (isLogVisible) {
+                    activityLogCoordinator.hideLogFragment(
+                        this@WifiThroughputActivity,
+                        binding.logFragmentContainer,
+                        this@WifiThroughputActivity,
+                    )
+                    return
+                }
+                resetActionBarTitle()
+                val detailFragment =
+                    supportFragmentManager.findFragmentByTag(DETAIL_FRAGMENT_TAG) as? WifiThroughPutDetailScreen
+                if (detailFragment != null && detailFragment.isVisible) {
+                    detailFragment.notifyTestCancelled()
+                    supportFragmentManager.popBackStack()
+                    return
+                }
+                lifecycleScope.launch {
+                    archiveSessionIfNeeded(END_REASON_USER_EXIT)
+                    finish()
+                }
+            }
+        })
+    }
+
+    private fun showActivityLog() {
+        if (sessionLogKey == null) {
+            beginSessionIfNeeded(getLocalIpAddress(context), "-")
+        }
+        val logKey = sessionLogKey ?: return
+        activityLogCoordinator.showLogFragment(
+            activity = this,
+            containerId = R.id.log_fragment_container,
+            containerView = binding.logFragmentContainer,
+            deviceAddress = logKey,
+            host = this,
+        )
+    }
+
+    private fun refreshVisibleLogFragment() {
+        if (!isLogVisible) return
+        (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+            ?.refreshConnectionState()
+    }
+
+    override fun onLogFragmentShown() {
+        isLogVisible = true
+        binding.demoContentContainer.visibility = View.GONE
+        binding.logFragmentContainer.visibility = View.VISIBLE
+        supportActionBar?.title = getString(R.string.activity_log)
+        refreshLogsButtonVisibility()
+    }
+
+    override fun onLogFragmentHidden() {
+        isLogVisible = false
+        binding.logFragmentContainer.visibility = View.GONE
+        binding.demoContentContainer.visibility = View.VISIBLE
+        val detailFragment =
+            supportFragmentManager.findFragmentByTag(DETAIL_FRAGMENT_TAG) as? WifiThroughPutDetailScreen
+        supportActionBar?.title = if (detailFragment != null && detailFragment.isVisible) {
+            detailFragment.arguments?.getString(ThroughputUtils.throughPutType)
+                ?: getString(R.string.wifi_title_Throughput)
+        } else {
+            getString(R.string.wifi_title_Throughput)
+        }
+        refreshLogsButtonVisibility()
+    }
+
+    override fun getLiveLogDeviceAddress(): String? = sessionLogKey
+
+    override fun isLogHostDeviceConnected(): Boolean = ThroughputSessionState.isActive
+
+    override fun onWifiThroughputTestStarted(modeLabel: String, ipAddress: String, port: String) {
+        activeThroughputModeLabel = modeLabel
+        beginSessionIfNeeded(ipAddress, port)
+        val logKey = sessionLogKey ?: return
+        ThroughputSessionState.isActive = true
+        activityLogRepository.addWifiThroughputTestStartedEntry(logKey, modeLabel, ipAddress, port)
+        refreshVisibleLogFragment()
+    }
+
+    override fun onWifiThroughputWaitingForConnection(waitingForClient: Boolean) {
+        val logKey = sessionLogKey ?: return
+        activityLogRepository.addWifiThroughputWaitingEntry(logKey, waitingForClient)
+        refreshVisibleLogFragment()
+    }
+
+    override fun onWifiThroughputConnected(peerLabel: String?) {
+        val logKey = sessionLogKey ?: return
+        activityLogRepository.addWifiThroughputConnectedEntry(logKey, peerLabel)
+        refreshVisibleLogFragment()
+    }
+
+    override fun onWifiThroughputPerSecondSample(
+        intervalLabel: String,
+        transfer: String,
+        bandwidthMbps: String,
+    ) {
+        val logKey = sessionLogKey ?: return
+        activityLogRepository.addWifiThroughputPerSecondEntry(
+            logKey,
+            intervalLabel,
+            transfer,
+            bandwidthMbps,
+        )
+        refreshVisibleLogFragment()
+    }
+
+    override fun onWifiThroughputTestCompleted(totalBytes: Long, bandwidthMbps: String) {
+        val logKey = sessionLogKey ?: return
+        activityLogRepository.addWifiThroughputTestCompletedEntry(logKey, totalBytes, bandwidthMbps)
+        refreshVisibleLogFragment()
+    }
+
+    override fun onWifiThroughputConnectionFailed() {
+        val logKey = sessionLogKey ?: return
+        ThroughputSessionState.isActive = false
+        activityLogRepository.addWifiThroughputConnectionFailedEntry(logKey)
+        refreshVisibleLogFragment()
+    }
+
+    override fun onWifiThroughputTlsZeroBytes() {
+        val logKey = sessionLogKey ?: return
+        ThroughputSessionState.isActive = false
+        activityLogRepository.addWifiThroughputTlsZeroBytesEntry(logKey)
+        refreshVisibleLogFragment()
+    }
+
+    override fun onWifiThroughputTestCancelled() {
+        val logKey = sessionLogKey ?: return
+        ThroughputSessionState.isActive = false
+        activityLogRepository.addWifiThroughputTestCancelledEntry(logKey)
+        refreshVisibleLogFragment()
+    }
+
+    override fun onDestroy() {
+        ThroughputSessionState.isActive = false
+        if (!sessionArchived) {
+            runBlocking {
+                archiveSessionIfNeeded(END_REASON_DESTROY)
+            }
+        }
+        super.onDestroy()
+    }
+
+    private fun beginSessionIfNeeded(ipAddress: String, port: String) {
+        if (sessionLogKey != null) return
+        val sessionId = UUID.randomUUID().toString()
+        val logKey = "wifi_throughput:$sessionId"
+        currentSessionId = sessionId
+        sessionLogKey = logKey
+        sessionStartTime = System.currentTimeMillis()
+        sessionArchived = false
+        sessionDeviceLabel = "${ipAddress.ifBlank { getString(R.string.unknown) }}:$port"
+        activityLogRepository.clearLiveLogs(logKey)
+        activityLogRepository.addDemoStartedEntry(logKey, sessionStartTime)
+    }
+
+    private suspend fun archiveSessionIfNeeded(endReason: String) {
+        if (sessionArchived) return
+        val sessionId = currentSessionId ?: return
+        val logKey = sessionLogKey ?: return
+        val entries = activityLogRepository.getLiveEntries(logKey)
+        if (entries.isEmpty()) {
+            sessionArchived = true
+            return
+        }
+        if (!activityLogRepository.hasDemoStoppedEntry(logKey)) {
+            activityLogRepository.addDemoStoppedEntry(
+                logKey,
+                getString(
+                    R.string.activity_log_demo_stopped_description,
+                    getString(R.string.wifi_title_Throughput),
+                ),
+            )
+        }
+        val session = activityLogRepository.buildArchiveSession(
+            id = sessionId,
+            demoType = ActivityLogDemoTypes.WIFI_THROUGHPUT,
+            demoName = wifiThroughputDemoName(activeThroughputModeLabel),
+            deviceName = sessionDeviceLabel ?: getString(R.string.wifi_title_Throughput),
+            deviceAddress = logKey,
+            startedAt = sessionStartTime,
+            endedAt = System.currentTimeMillis(),
+            endReason = endReason,
+            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+        )
+        activityLogCoordinator.finalizeDemoSession(session)
+        sessionArchived = true
+    }
+
+    private fun wifiThroughputDemoName(modeLabel: String?): String {
+        val baseName = getString(R.string.wifi_title_Throughput)
+        return if (modeLabel.isNullOrBlank()) {
+            baseName
+        } else {
+            getString(R.string.wifi_throughput_demo_name_with_mode, baseName, modeLabel)
+        }
     }
 
     private fun showThroughputDetailScreen(
@@ -156,13 +394,15 @@ class WifiThroughputActivity : AppCompatActivity() {
         showFragment(
             fragment,
             mBundle,
-            fragment::class.java.simpleName
+            DETAIL_FRAGMENT_TAG,
         )
     }
 
     private fun showFragment(
         fragment: Fragment, bundle: Bundle, tag: String? = null,
     ) {
+        binding.myComposable.visibility = View.GONE
+        binding.throughputContainer.visibility = View.VISIBLE
         val fManager = supportFragmentManager
         val fTransaction = fManager.beginTransaction()
         fragment.setArguments(bundle)
@@ -170,7 +410,6 @@ class WifiThroughputActivity : AppCompatActivity() {
         fTransaction.add(binding.throughputContainer, fragment, tag)
             .addToBackStack(null)
             .commit()
-
     }
 
     @OptIn(ExperimentalMaterialApi::class)
@@ -598,5 +837,11 @@ class WifiThroughputActivity : AppCompatActivity() {
         return InetAddress.getByAddress(
             ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(ipInt).array()
         ).hostAddress
+    }
+
+    companion object {
+        private const val DETAIL_FRAGMENT_TAG = "wifi_throughput_detail"
+        private const val END_REASON_USER_EXIT = "user_exit"
+        private const val END_REASON_DESTROY = "activity_destroyed"
     }
 }

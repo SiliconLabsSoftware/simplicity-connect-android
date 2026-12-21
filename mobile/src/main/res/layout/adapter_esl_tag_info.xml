@@ -10,7 +10,8 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingTop="8dp" >
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
 
         <ImageView
             android:id="@+id/tag_info_icon"
@@ -48,7 +49,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/esl_ping_tag_button"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.App.IconButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
@@ -73,71 +74,111 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/esl_light_button"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.App.IconButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/card_view_margin_horizontal"
             android:checkable="true"
             android:contentDescription="@string/content_desc_toggle_led"
             app:icon="@drawable/ic_esl_light"
-            app:layout_constraintBottom_toTopOf="@id/esl_tag_details"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/esl_divider" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/esl_upload_image_button"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.App.IconButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/space_XS"
             android:contentDescription="@string/content_desc_upload_image"
             app:icon="@drawable/ic_upload_new_image"
-            app:layout_constraintBottom_toTopOf="@id/esl_tag_details"
+            app:layout_constraintBottom_toBottomOf="@id/esl_light_button"
             app:layout_constraintStart_toEndOf="@id/esl_light_button"
-            app:layout_constraintTop_toBottomOf="@id/esl_divider" />
+            app:layout_constraintTop_toTopOf="@id/esl_light_button" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/esl_display_image_button"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.App.IconButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/space_XS"
             android:contentDescription="@string/content_desc_display_image"
             app:icon="@drawable/ic_display_image"
-            app:layout_constraintBottom_toTopOf="@id/esl_tag_details"
+            app:layout_constraintBottom_toBottomOf="@id/esl_light_button"
             app:layout_constraintStart_toEndOf="@id/esl_upload_image_button"
-            app:layout_constraintTop_toBottomOf="@id/esl_divider" />
+            app:layout_constraintTop_toTopOf="@id/esl_light_button" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/ib_esl_remove"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.App.IconButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/space_XS"
             android:contentDescription="@string/content_desc_remove_tag_icon"
             app:icon="@drawable/ic_unassociate_tag"
-            app:layout_constraintBottom_toTopOf="@id/esl_tag_details"
+            app:layout_constraintBottom_toBottomOf="@id/esl_light_button"
             app:layout_constraintStart_toEndOf="@id/esl_display_image_button"
-            app:layout_constraintTop_toBottomOf="@id/esl_divider" />
+            app:layout_constraintTop_toTopOf="@id/esl_light_button" />
 
         <com.siliconlabs.bledemo.common.views.ExpandArrow
             android:id="@+id/expand_arrow"
-            style="@style/Widget.Material3.Button.IconButton"
+            style="@style/Widget.App.ExpandArrow"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:contentDescription="@string/content_desc_dropdown_arrow"
+            app:layout_constraintBottom_toBottomOf="@id/esl_light_button"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/esl_divider" />
+            app:layout_constraintTop_toTopOf="@id/esl_light_button" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/esl_tag_id_footer"
+            style="@style/list_item_card_view_text_info_ellipsized"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/card_view_margin_horizontal"
+            android:layout_marginEnd="@dimen/space_XS"
+            android:gravity="center_vertical"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="@id/ib_esl_move_tag"
+            app:layout_constraintEnd_toStartOf="@id/ib_esl_move_tag"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@id/ib_esl_move_tag"
+            tools:text="ESL Tag ID: 0"
+            tools:visibility="visible" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/ib_esl_move_tag"
+            style="@style/Widget.App.IconButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/space_XS"
+            android:contentDescription="@string/content_desc_move_tag"
+            app:icon="@drawable/ic_esl_info"
+            app:iconTint="@color/silabs_redtheme_primary_color"
+            app:layout_constraintBottom_toBottomOf="@id/esl_light_button"
+            app:layout_constraintEnd_toStartOf="@id/expand_arrow"
+            app:layout_constraintTop_toTopOf="@id/esl_light_button" />
+
+        <androidx.constraintlayout.widget.Barrier
+            android:id="@+id/esl_action_row_barrier"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:barrierDirection="bottom"
+            app:constraint_referenced_ids="esl_light_button,expand_arrow,ib_esl_move_tag,esl_tag_id_footer" />
 
         <LinearLayout
             android:id="@+id/esl_tag_details"
+            style="@style/list_item_card_view_details_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
+            android:paddingBottom="8dp"
+            android:visibility="gone"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/expand_arrow" />
+            app:layout_constraintTop_toBottomOf="@id/esl_action_row_barrier"
+            tools:visibility="visible" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 

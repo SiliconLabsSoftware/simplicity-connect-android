@@ -132,6 +132,7 @@ class BluetoothService : LocalService<BluetoothService>() {
         SMART_LOCK,
         CHANNEL_SOUNDING_DEMO,
         ENERGY_HARVESTING_DEMO,
+        CBAP_CPMS_DEMO,
         NOTHING
     }
 
@@ -158,6 +159,10 @@ class BluetoothService : LocalService<BluetoothService>() {
 
     }
 
+    fun interface GattDisconnectListener {
+        fun onGattDisconnected(deviceAddress: String, status: Int)
+    }
+
     private val scanReceiver: BroadcastReceiver = BluetoothScanCallback(this)
     private val scanListeners = ScanListeners()
 
@@ -182,6 +187,7 @@ class BluetoothService : LocalService<BluetoothService>() {
     private var retryAttempts = 0
 
     private val connectionLogs: MutableList<Log> = mutableListOf()
+    private val gattDisconnectListeners = java.util.concurrent.CopyOnWriteArrayList<GattDisconnectListener>()
 
     private var gattServerServicesToAdd: LinkedList<BluetoothGattService>? = null
     private val devicesToNotify = mutableMapOf<UUID, MutableSet<BluetoothDevice>>()
@@ -332,6 +338,39 @@ class BluetoothService : LocalService<BluetoothService>() {
             bluetoothGattServer = bluetoothManager.openGattServer(this, bluetoothGattServerCallback)
             setGattServer()
         }
+    }
+
+    /**
+     * Reloads the active GATT Configurator database into the app GATT server.
+     * Used by Local (Server) so demo peripherals that share the process GATT server
+     * do not permanently change what the browser Local tab shows.
+     */
+    fun reloadConfiguredGattServer() {
+        if (bluetoothAdapter?.isEnabled != true || !areBluetoothPermissionsEnabled) return
+        if (bluetoothGattServer == null) {
+            initGattServer()
+            return
+        }
+        if (hasUnexpectedDemoServices()) {
+            reopenConfiguredGattServer()
+            return
+        }
+        runCatching { setGattServer() }.onFailure {
+            reopenConfiguredGattServer()
+        }
+    }
+
+    private fun reopenConfiguredGattServer() {
+        runCatching { bluetoothGattServer?.close() }
+        bluetoothGattServer = null
+        initGattServer()
+    }
+
+    private fun hasUnexpectedDemoServices(): Boolean {
+        val cbapPlusUuid = UUID.fromString("d8818cc6-8147-414d-918e-dd40d0285610")
+        return runCatching {
+            bluetoothGattServer?.services?.any { it.uuid == cbapPlusUuid } == true
+        }.getOrDefault(false)
     }
 
     fun clearGattServer() {
@@ -862,6 +901,20 @@ class BluetoothService : LocalService<BluetoothService>() {
         }
     }
 
+    fun addGattDisconnectListener(listener: GattDisconnectListener) {
+        if (!gattDisconnectListeners.contains(listener)) {
+            gattDisconnectListeners.add(listener)
+        }
+    }
+
+    fun removeGattDisconnectListener(listener: GattDisconnectListener) {
+        gattDisconnectListeners.remove(listener)
+    }
+
+    private fun notifyGattDisconnected(deviceAddress: String, status: Int) {
+        gattDisconnectListeners.forEach { it.onGattDisconnected(deviceAddress, status) }
+    }
+
     private var extraGattCallback: TimeoutGattCallback? = null
 
     fun registerGattCallback(callback: TimeoutGattCallback) {
@@ -893,7 +946,10 @@ class BluetoothService : LocalService<BluetoothService>() {
                 BluetoothProfile.STATE_DISCONNECTED ->
                     when (status) {
                         133 -> handleReconnection(gatt)
-                        else -> clearGattConnection(gatt.device.address)
+                        else -> {
+                            notifyGattDisconnected(gatt.device.address, status)
+                            clearGattConnection(gatt.device.address)
+                        }
                     }
             }
 

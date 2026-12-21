@@ -338,7 +338,10 @@ class ScanFragmentViewModel(private val context: Context) : ScannerViewModel() {
                 if (device.rssi !in rssiRange.first.toInt()..rssiRange.second.toInt()) return false
             }
 
-            if (it.bleFormats.isNotEmpty() && !it.bleFormats.contains(device.bleFormat)) return false
+            if (it.bleFormats.isNotEmpty()) {
+                val format = device.bleFormat ?: device.getBleFormat(shouldCheckAgain = true)
+                if (!it.bleFormats.contains(format)) return false
+            }
             if (it.isOnlyFavourite && !(device.isFavorite)) return false
             if (it.isOnlyBonded && device.device.bondState != BluetoothDevice.BOND_BONDED) return false
             if (it.isOnlyConnectable && !device.isConnectable) return false

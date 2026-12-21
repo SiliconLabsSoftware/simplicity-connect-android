@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Compose Reliability UI (hidden while live Activity Log is shown). -->
+    <FrameLayout
+        android:id="@+id/reliability_compose_host"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Live Activity Log overlay: section header (back + title) matches GATT Reliability Test bar. -->
+    <LinearLayout
+        android:id="@+id/reliability_log_fragment_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/reliability_log_section_header"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/matter_36dp"
+            android:background="@color/silabs_redtheme_tool_bar_color"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <ImageButton
+                android:id="@+id/reliability_log_back"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center_vertical|start"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/reliability_test_back"
+                android:padding="0dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/matter_back" />
+
+            <TextView
+                android:id="@+id/reliability_log_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:ellipsize="end"
+                android:fontFamily="@font/stolzl_medium"
+                android:maxLines="1"
+                android:text="@string/reliability_test_run_title"
+                android:textColor="@android:color/white"
+                android:textSize="17sp"
+                android:textStyle="normal" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/reliability_log_fragment_host"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+</FrameLayout>

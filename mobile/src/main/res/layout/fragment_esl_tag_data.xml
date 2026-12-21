@@ -3,80 +3,116 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical">
 
     <include
         android:id="@+id/container_no_tags_configured"
         layout="@layout/full_screen_info"
-        tools:visibility="gone"/>
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        tools:visibility="visible" />
 
     <LinearLayout
         android:id="@+id/container_tags_configured"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:orientation="vertical"
         android:visibility="gone"
-        tools:visibility="visible">
+        tools:visibility="gone">
+
+        <!-- Shown only in Group mode (iOS parity: One-to-One has no group control bar). -->
+        <LinearLayout
+            android:id="@+id/esl_group_control_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="16dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tv_esl_control_group_label"
+                    style="@style/TitleLarge"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/esl_label_control_group" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/ib_esl_group_control_info"
+                    style="@style/Widget.App.IconButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/content_desc_group_control_info"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_info_outline"
+                    app:iconTint="@color/silabs_dark_gray_icon"
+                    tools:visibility="visible" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/ib_esl_group_led"
+                    style="@style/Widget.App.IconButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/space_XS"
+                    android:contentDescription="@string/content_desc_toggle_led"
+                    app:icon="@drawable/ic_esl_light"
+                    app:iconTint="@color/silabs_dark_gray_icon" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/ib_esl_upload_image"
+                    style="@style/Widget.App.IconButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/space_XS"
+                    android:contentDescription="@string/content_desc_upload_image"
+                    android:enabled="false"
+                    android:visibility="gone"
+                    app:icon="@drawable/ic_upload_new_image"
+                    app:iconTint="@color/silabs_dark_gray_icon" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/ib_esl_display_image"
+                    style="@style/Widget.App.IconButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/content_desc_display_image"
+                    app:icon="@drawable/ic_display_image"
+                    app:iconTint="@color/silabs_dark_gray_icon" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="16dp"
+                android:background="@color/silabs_click_grey" />
+        </LinearLayout>
 
         <TextView
+            android:id="@+id/tv_esl_list_section_title"
             style="@style/TitleLarge"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"
             android:layout_marginTop="16dp"
-            android:layout_marginBottom="4dp"
-            android:text="@string/esl_label_control_group" />
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/ib_esl_group_led"
-                style="@style/Widget.Material3.Button.IconButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="@dimen/space_XS"
-                app:icon="@drawable/ic_esl_light"
-                app:iconTint="@color/silabs_dark_gray_icon"
-                android:contentDescription="@string/content_desc_toggle_led"/>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/ib_esl_upload_image"
-                style="@style/Widget.Material3.Button.IconButton"
-                android:enabled="false"
-                android:visibility="gone"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="@dimen/space_XS"
-                app:icon="@drawable/ic_upload_new_image"
-                app:iconTint="@color/silabs_dark_gray_icon"
-                android:contentDescription="@string/content_desc_upload_image"/>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/ib_esl_display_image"
-                style="@style/Widget.Material3.Button.IconButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                app:icon="@drawable/ic_display_image"
-                app:iconTint="@color/silabs_dark_gray_icon"
-                android:contentDescription="@string/content_desc_display_image"/>
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="16dp"
-            android:background="@color/silabs_click_grey"/>
-
-        <TextView
-            style="@style/TitleLarge"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
             android:text="@string/esl_label_configured_tags" />
 
         <androidx.recyclerview.widget.RecyclerView

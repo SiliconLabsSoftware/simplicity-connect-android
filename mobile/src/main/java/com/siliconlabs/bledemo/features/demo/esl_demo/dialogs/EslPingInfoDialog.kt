@@ -11,15 +11,17 @@ import com.siliconlabs.bledemo.databinding.DialogEslPingInfoBinding
 import com.siliconlabs.bledemo.features.demo.esl_demo.model.PingInfo
 import com.siliconlabs.bledemo.utils.addIf
 
-class EslPingInfoDialog(private val pingInfo: PingInfo)
-    : DialogFragment(R.layout.dialog_esl_ping_info) {
+class EslPingInfoDialog(
+    private val pingInfo: PingInfo,
+    private val onDeleteTimed: (() -> Unit)? = null,
+) : DialogFragment(R.layout.dialog_esl_ping_info) {
 
     private val binding by viewBinding(DialogEslPingInfoBinding::bind)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         showBasicStateText()
-        setOkButtonListener()
+        setupButtons()
         dialog?.apply {
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setCanceledOnTouchOutside(true)
@@ -40,7 +42,19 @@ class EslPingInfoDialog(private val pingInfo: PingInfo)
         addIf(isEmpty()) { getString(R.string.ping_dialog_reserved_for_future_use) }
     }.joinToString(NEWLINE_SEPARATOR)
 
-    private fun setOkButtonListener() = binding.okButton.setOnClickListener { dismiss() }
+    private fun setupButtons() {
+        binding.okButton.setOnClickListener { dismiss() }
+        val deleteTimed = onDeleteTimed
+        if (deleteTimed != null) {
+            binding.btnDeleteTimed.visibility = View.VISIBLE
+            binding.btnDeleteTimed.setOnClickListener {
+                dismiss()
+                deleteTimed()
+            }
+        } else {
+            binding.btnDeleteTimed.visibility = View.GONE
+        }
+    }
 
     companion object {
         private const val NEWLINE_SEPARATOR = "\n"

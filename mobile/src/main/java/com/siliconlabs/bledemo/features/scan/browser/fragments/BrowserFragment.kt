@@ -285,23 +285,17 @@ class BrowserFragment : BaseServiceDependentMainMenuFragment(),
 
     override fun onResume() {
         super.onResume()
-        if(BLEUtils.IS_FIRMWARE_REBOOTED == true){
-            Log.d("BLE_DEBUG","refreshing rebooted firmware name")
+        if (BLEUtils.IS_FIRMWARE_REBOOTED == true) {
+            Log.d("BLE_DEBUG", "refreshing rebooted firmware name")
+            BLEUtils.IS_FIRMWARE_REBOOTED = false
             bluetoothService?.clearConnectedGatt()
             viewBinding.swipeRefreshContainer.isRefreshing = true
-            Handler(Looper.getMainLooper()).postDelayed({
-                viewBinding.rvDebugDevices.adapter!!.notifyDataSetChanged()
-                viewBinding.swipeRefreshContainer.isRefreshing = false
-            },2000)
-            Handler(Looper.getMainLooper()).postDelayed({
-                triggerSortMenuClick()
-            },500)
-            Handler(Looper.getMainLooper()).postDelayed({
-                triggerSortMenuClick()
-            },500)
-            Handler(Looper.getMainLooper()).postDelayed({
-                triggerSortMenuClick()
-            },500)
+            // Cancel any previous pending work, then schedule once. Uncancellable
+            // Handler(Looper.getMainLooper()) posts previously crashed after detach.
+            handler.removeCallbacks(firmwareRebootRefreshRunnable)
+            handler.removeCallbacks(firmwareRebootSortRunnable)
+            handler.postDelayed(firmwareRebootRefreshRunnable, FIRMWARE_REBOOT_REFRESH_DELAY)
+            handler.postDelayed(firmwareRebootSortRunnable, FIRMWARE_REBOOT_SORT_DELAY)
         }
         bluetoothService?.apply {
             registerGattServerCallback(gattServerCallback)
@@ -315,7 +309,19 @@ class BrowserFragment : BaseServiceDependentMainMenuFragment(),
         }
     }
 
-    private fun triggerSortMenuClick(){
+    private val firmwareRebootRefreshRunnable = Runnable {
+        if (!isAdded || view == null) return@Runnable
+        viewBinding.rvDebugDevices.adapter?.notifyDataSetChanged()
+        viewBinding.swipeRefreshContainer.isRefreshing = false
+    }
+
+    private val firmwareRebootSortRunnable = Runnable {
+        if (!isAdded || view == null) return@Runnable
+        triggerSortMenuClick()
+    }
+
+    private fun triggerSortMenuClick() {
+        if (!isAdded || view == null) return
         onOptionsItemSelected(MenuItemStub(R.id.menu_sort))
     }
 
@@ -403,6 +409,14 @@ class BrowserFragment : BaseServiceDependentMainMenuFragment(),
         }
     }
 
+    override fun onDestroyView() {
+        if (::handler.isInitialized) {
+            handler.removeCallbacks(firmwareRebootRefreshRunnable)
+            handler.removeCallbacks(firmwareRebootSortRunnable)
+        }
+        super.onDestroyView()
+    }
+
     override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
         menu.clear()
         inflater.inflate(R.menu.menu_browser, menu)
@@ -415,18 +429,28 @@ class BrowserFragment : BaseServiceDependentMainMenuFragment(),
                 true
             }
             R.id.menu_sort -> {
+                // Programmatic sort from firmware-reboot path can land after detach;
+                // never call requireContext() unless the fragment is still attached.
+                val ctx = context ?: return true
                 viewModel.let { model ->
                     devicesAdapter?.let { adapter ->
                         model.sortDevices()
                         adapter.updateDevices(model.getBluetoothInfoViewsState(), withMoves = true)
-                        viewBinding.rvDebugDevices.scrollToPosition(0)
-                        CustomToastManager.show(requireContext(),getString(R.string.devices_sorted_by_descending_rssi),5000)
+                        if (view != null) {
+                            viewBinding.rvDebugDevices.scrollToPosition(0)
+                        }
+                        CustomToastManager.show(
+                            ctx,
+                            getString(R.string.devices_sorted_by_descending_rssi),
+                            5000
+                        )
                     }
                 }
                 true
             }
             R.id.menu_uuid_dictionary -> {
-                startActivity(Intent(requireContext(), UuidDictionaryActivity::class.java))
+                val ctx = context ?: return true
+                startActivity(Intent(ctx, UuidDictionaryActivity::class.java))
                 true
             }
             else -> return super.onOptionsItemSelected(item)
@@ -668,6 +692,8 @@ class BrowserFragment : BaseServiceDependentMainMenuFragment(),
         private const val SCAN_UPDATE_PERIOD = 1000L //ms
         private const val START_ACTIVITY_DELAY = 250L
         private const val ANIMATION_DELAY = 1000L // give time to display animation
+        private const val FIRMWARE_REBOOT_REFRESH_DELAY = 2000L
+        private const val FIRMWARE_REBOOT_SORT_DELAY = 500L
         const val RECYCLERVIEW_POSITION = "rv_position"
         const val ORIGIN = "origin"
 

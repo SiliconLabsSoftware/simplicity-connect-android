@@ -1,10 +1,7 @@
 package com.siliconlabs.bledemo.features.demo.esl_demo.dialogs
 
-import android.content.ContentResolver
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
-import android.util.Log
 import android.view.View
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,45 +10,43 @@ import coil.load
 import coil.size.Scale
 import coil.transform.RoundedCornersTransformation
 import com.siliconlabs.bledemo.R
-import com.siliconlabs.bledemo.features.demo.esl_demo.model.ImageSize
-import java.io.FileNotFoundException
-import java.io.IOException
-import java.io.InputStream
+import com.siliconlabs.bledemo.features.demo.esl_demo.activities.EslDemoActivity
+import com.siliconlabs.bledemo.features.demo.esl_demo.model.EslImageOptimizer
 
 class EslUploadImageDialog(
     imageArray: Array<Uri?>,
     callback: Callback,
 ) : EslLoadedImagesDialog(imageArray, callback) {
-    private val maxImageSizeKB = 100 // Maximum allowed image size in KB
     private var imageLoaderRequest =
-    registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { result ->
-        Log.e("ESIUPLOADDIALOG",""+result.toString())
-        result?.let { updateSelectedImage(it) }
-    }
+        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { result ->
+            result?.let { updateSelectedImage(it) }
+        }
 
-    private var imageToUpload: Uri? = null
+    /** Slot index → image chosen in this dialog (not yet uploaded). */
+    private val pendingBySlot = linkedMapOf<Int, Uri>()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         binding.cbDisplayAfterUpload.isChecked = true
         binding.cbDisplayAfterUpload.visibility = View.VISIBLE
+        binding.eslSelectedImageMessage.setText(R.string.dialog_image_to_upload_message)
     }
 
     private fun updateSelectedImage(uri: Uri) {
-        imageToUpload = uri
-        this.context?.let {
-            binding.eslImageSelected.load(uri) {
-                scale(Scale.FILL)
-                transformations(RoundedCornersTransformation())
-            }
+        val slot = slotIndex ?: return
+        pendingBySlot[slot] = uri
+        loadedImagesAdapter.setImageAt(slot, uri)
 
-            binding.eslSelectedImageMessage.visibility = View.VISIBLE
-            binding.eslImageSelected.visibility = View.VISIBLE
-            binding.btnPositiveAction.isEnabled = true
+        binding.eslImageSelected.load(uri) {
+            scale(Scale.FILL)
+            transformations(RoundedCornersTransformation())
         }
+        binding.eslSelectedImageMessage.visibility = View.VISIBLE
+        binding.eslImageSelected.visibility = View.VISIBLE
+        binding.btnPositiveAction.isEnabled = pendingBySlot.isNotEmpty()
     }
 
-    override fun getDialogTitle() : String {
+    override fun getDialogTitle(): String {
         return getString(R.string.dialog_upload_image_title)
     }
 
@@ -68,86 +63,161 @@ class EslUploadImageDialog(
     }
 
     override fun onPositiveButtonClicked() {
-        super.onPositiveButtonClicked()
-        slotIndex?.let {slot ->
-            imageToUpload?.let {uri ->
-                Log.e("ESL_DEM0_DIALOG","URI:-"+uri)
-                val imageSize = getImageSize(uri)
-                if (imageSize.sizeInKB > maxImageSizeKB) {
+        val uploads = pendingBySlot.entries
+            .sortedBy { it.key }
+            .map { PendingImageUpload(it.key, it.value) }
+        if (uploads.isEmpty()) return
 
-                    Log.e("ImageHelper", "Image size exceeds the limit: ${imageSize.sizeInKB} KB")
-                    showImageSizeExceededDialog(uri = uri,slot)
-                } else {
-                    Log.d("ImageHelper", "Image Size: Width = ${imageSize.width}, Height = ${imageSize.height}, Size = ${imageSize.sizeInKB} KB")
-                    // Process the image here, as it's within the allowed size
-                    // You can use the imageSize.width and imageSize.height here
-                    // to update your UI or perform other operations.
-                    callback.onUploadButtonClicked(slot, uri, binding.cbDisplayAfterUpload.isChecked)
-                }
-
+        val displayAfterUpload = binding.cbDisplayAfterUpload.isChecked
+        if (uploads.size == 1) {
+            val only = uploads.first()
+            val info = EslImageOptimizer.info(requireContext(), only.uri)
+            if (info?.needsOptimization == true) {
+                showOptimizationChoices(only, info, displayAfterUpload)
+            } else {
+                dismiss()
+                callback.onUploadButtonClicked(uploads, displayAfterUpload)
             }
+            return
+        }
+
+        val anyNeedsOpt = uploads.any {
+            EslImageOptimizer.info(requireContext(), it.uri)?.needsOptimization == true
+        }
+        if (anyNeedsOpt) {
+            showMultiOptimizationChoices(uploads, displayAfterUpload)
+        } else {
+            dismiss()
+            callback.onUploadButtonClicked(uploads, displayAfterUpload)
         }
     }
 
-    private fun showImageSizeExceededDialog(uri: Uri, slot: Int) {
-        val builder = AlertDialog.Builder(requireContext())
-        builder.setTitle(getString(R.string.alert))
-            .setMessage(getString(R.string.big_size_image_content))
-            .setPositiveButton(getString(R.string.yes)) { dialog, _ ->
-                // User wants to continue uploading
-                Log.d("ImageHelper", "User chose to continue uploading large image.")
-                // Process the image here
-                //binding  = viewBinding(DialogEslLoadedImagesBinding::bind)
-                callback.onUploadButtonClicked(slot, uri, true)
+    private fun showOptimizationChoices(
+        upload: PendingImageUpload,
+        info: EslImageOptimizer.OptimizationInfo,
+        displayAfterUpload: Boolean,
+    ) {
+        val message = getString(
+            R.string.esl_optimize_image_message,
+            info.originalWidth,
+            info.originalHeight,
+            info.optimizedWidth,
+            info.optimizedHeight,
+            info.approximateOptimizedSizeKb.toInt(),
+        )
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.esl_optimize_image_title)
+            .setMessage(message)
+            .setPositiveButton(R.string.esl_optimize_and_upload) { dialog, _ ->
                 dialog.dismiss()
+                (activity as? EslDemoActivity)?.logImageOptimized(
+                    originalWidth = info.originalWidth,
+                    originalHeight = info.originalHeight,
+                    optimizedWidth = info.optimizedWidth,
+                    optimizedHeight = info.optimizedHeight,
+                    approximateSizeKb = info.approximateOptimizedSizeKb.toInt(),
+                )
+                val optimizedUri =
+                    EslImageOptimizer.writeOptimizedVariant(requireContext(), upload.uri)
+                dismiss()
+                callback.onUploadButtonClicked(
+                    listOf(PendingImageUpload(upload.slotIndex, optimizedUri ?: upload.uri)),
+                    displayAfterUpload,
+                )
             }
-            .setNegativeButton(getString(R.string.button_cancel)) { dialog, _ ->
-                // User canceled the upload
-                Log.d("ImageHelper", "User canceled uploading large image.")
+            .setNeutralButton(R.string.esl_upload_original) { dialog, _ ->
                 dialog.dismiss()
+                showUploadOriginalWarning(listOf(upload), displayAfterUpload)
+            }
+            .setNegativeButton(R.string.button_cancel) { dialog, _ ->
+                dialog.dismiss()
+                dismiss()
+                (activity as? EslDemoActivity)?.logImageUploadCancelled()
                 callback.onShowingUploadDialogAgain()
             }
-            .setCancelable(false) // Prevent dismissing the dialog by tapping outside
+            .setCancelable(false)
             .show()
+    }
 
+    private fun showMultiOptimizationChoices(
+        uploads: List<PendingImageUpload>,
+        displayAfterUpload: Boolean,
+    ) {
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.esl_optimize_image_title)
+            .setMessage(R.string.esl_optimize_multiple_images_message)
+            .setPositiveButton(R.string.esl_optimize_and_upload) { dialog, _ ->
+                dialog.dismiss()
+                val prepared = uploads.map { upload ->
+                    val info = EslImageOptimizer.info(requireContext(), upload.uri)
+                    if (info?.needsOptimization == true) {
+                        (activity as? EslDemoActivity)?.logImageOptimized(
+                            originalWidth = info.originalWidth,
+                            originalHeight = info.originalHeight,
+                            optimizedWidth = info.optimizedWidth,
+                            optimizedHeight = info.optimizedHeight,
+                            approximateSizeKb = info.approximateOptimizedSizeKb.toInt(),
+                        )
+                        val optimized =
+                            EslImageOptimizer.writeOptimizedVariant(requireContext(), upload.uri)
+                        PendingImageUpload(upload.slotIndex, optimized ?: upload.uri)
+                    } else {
+                        upload
+                    }
+                }
+                dismiss()
+                callback.onUploadButtonClicked(prepared, displayAfterUpload)
+            }
+            .setNeutralButton(R.string.esl_upload_original) { dialog, _ ->
+                dialog.dismiss()
+                showUploadOriginalWarning(uploads, displayAfterUpload)
+            }
+            .setNegativeButton(R.string.button_cancel) { dialog, _ ->
+                dialog.dismiss()
+                dismiss()
+                (activity as? EslDemoActivity)?.logImageUploadCancelled()
+                callback.onShowingUploadDialogAgain()
+            }
+            .setCancelable(false)
+            .show()
+    }
 
+    private fun showUploadOriginalWarning(
+        uploads: List<PendingImageUpload>,
+        displayAfterUpload: Boolean,
+    ) {
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.esl_upload_original_title)
+            .setMessage(R.string.esl_upload_original_warning)
+            .setPositiveButton(R.string.esl_upload_original) { dialog, _ ->
+                dialog.dismiss()
+                dismiss()
+                (activity as? EslDemoActivity)?.logImageUploadOriginal()
+                callback.onUploadButtonClicked(uploads, displayAfterUpload)
+            }
+            .setNegativeButton(R.string.button_cancel) { dialog, _ ->
+                dialog.dismiss()
+                dismiss()
+                (activity as? EslDemoActivity)?.logImageUploadCancelled()
+                callback.onShowingUploadDialogAgain()
+            }
+            .setCancelable(false)
+            .show()
     }
 
     override fun onSlotClicked(index: Int) {
         super.onSlotClicked(index)
-        imageLoaderRequest.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-    }
-
-    private fun getImageSize(uri: Uri): ImageSize {
-        val contentResolver: ContentResolver = requireActivity().contentResolver
-        var inputStream: InputStream? = null
-        try {
-            inputStream = contentResolver.openInputStream(uri)
-            if (inputStream != null) {
-                val options = BitmapFactory.Options()
-                options.inJustDecodeBounds = true
-                BitmapFactory.decodeStream(inputStream, null, options)
-
-                // Calculate the file size
-                val fileSizeInBytes = contentResolver.openAssetFileDescriptor(uri, "r")?.length ?: 0
-                val fileSizeInKB = fileSizeInBytes / 1024
-
-                return ImageSize(options.outWidth, options.outHeight, fileSizeInKB)
-            } else {
-                Log.e("ImageHelper", "Failed to open input stream for URI: $uri")
+        // Show last-picked preview for this slot if already chosen.
+        pendingBySlot[index]?.let { uri ->
+            binding.eslImageSelected.load(uri) {
+                scale(Scale.FILL)
+                transformations(RoundedCornersTransformation())
             }
-        } catch (e: FileNotFoundException) {
-            Log.e("ImageHelper", "File not found for URI: $uri", e)
-        } catch (e: IOException) {
-            Log.e("ImageHelper", "IO Exception for URI: $uri", e)
-        } finally {
-            try {
-                inputStream?.close()
-            } catch (e: IOException) {
-                Log.e("ImageHelper", "Error closing input stream", e)
-            }
+            binding.eslSelectedImageMessage.visibility = View.VISIBLE
+            binding.eslImageSelected.visibility = View.VISIBLE
         }
-        return ImageSize(0, 0, 0)
+        imageLoaderRequest.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+        )
     }
-
 }

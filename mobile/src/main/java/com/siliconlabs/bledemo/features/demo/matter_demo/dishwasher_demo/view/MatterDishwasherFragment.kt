@@ -20,10 +20,9 @@ import androidx.fragment.app.FragmentTransaction
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
+import chip.devicecontroller.ChipClusters
 import chip.devicecontroller.ChipDeviceController
-import chip.devicecontroller.GetConnectedDeviceCallbackJni
 import com.siliconlabs.bledemo.R
-import com.siliconlabs.bledemo.bluetooth.beacon_utils.eddystone.Constants.SCAN_TIMER
 import com.siliconlabs.bledemo.databinding.FragmentMatterDishwasherBinding
 import com.siliconlabs.bledemo.features.demo.matter_demo.activities.MatterDemoActivity
 import com.siliconlabs.bledemo.features.demo.matter_demo.dishwasher_demo.utils.DishWasherEnumConstants
@@ -32,18 +31,25 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.dishwasher_demo.viewmod
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment.Companion.ARG_DEVICE_MODEL
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment.Companion.INIT
+import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterActivityLogListener
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResultModel
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterLogValueFormatter
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
 import com.siliconlabs.bledemo.utils.CustomToastManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -74,6 +80,10 @@ class MatterDishwasherFragment : Fragment() {
     var mInCurrentCycleGlobalState = DISHWASHER_ZERO_ENERGY_KWH
     private lateinit var dishwasherPref: SharedPreferences
     private val viewModel: DishwasherViewModel by viewModels()
+    private var operationsActive = false
+    private var lastOperationalState: Int? = null
+    private var operationalStateObservationJob: Job? = null
+    private var offlineWatcher: MatterOfflineWatcher? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,45 +97,40 @@ class MatterDishwasherFragment : Fragment() {
         deviceId = model.deviceId
         Timber.tag(TAG).e("deviceID: $model")
         viewModel.setDeviceId(deviceId)
-        showMatterProgressDialog(getString(R.string.matter_device_status))
-        CoroutineScope(Dispatchers.IO).launch {
-            val resultInfo = checkForDeviceStatus()
-            withContext(Dispatchers.Main) {
-                if (resultInfo) {
-                    println("Operation was successful")
-                    removeProgress()
-                }
-            }
-        }
     }
 
     private suspend fun checkForDeviceStatus(): Boolean {
-        return withContext(Dispatchers.Default) {
-            // Simulate a time-consuming task
-
-            deviceController.getConnectedDevicePointer(
-                deviceId,
-                object : GetConnectedDeviceCallbackJni.GetConnectedDeviceCallback {
-                    override fun onDeviceConnected(devicePointer: Long) {
-                        println("----DevicePointer:$devicePointer")
-                        model.isDeviceOnline = true
-                        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-                    }
-
-                    override fun onConnectionFailure(nodeId: Long, error: java.lang.Exception?) {
-                        model.isDeviceOnline = false
-                        removeProgress()
-                        println("----nodeId:$nodeId")
-                        println("----error:${error!!.message}")
-                        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                        showMessageDialog()
-
-                    }
-                })
-
-            delay(SCAN_TIMER * COUNTDOWN_INTERVAL)
-            true
+        val context = context ?: return false
+        val connected = MatterDeviceReachability.isReachable(context, deviceId)
+        if (!isAdded) {
+            return false
         }
+        model.isDeviceOnline = connected
+        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, connected)
+        if (connected) {
+            matterLogListener()?.onMatterDeviceConnected()
+        } else {
+            Timber.tag(TAG).w("Dishwasher unreachable for nodeId $deviceId")
+            removeProgress()
+            showMessageDialog()
+        }
+        return connected
+    }
+
+    private fun startOfflineWatcher() {
+        offlineWatcher?.cancel()
+        offlineWatcher = MatterOfflineWatcher(
+            scope = viewLifecycleOwner.lifecycleScope,
+            context = requireContext(),
+            nodeId = deviceId,
+            isActive = { isAdded && operationsActive },
+            onOffline = {
+                model.isDeviceOnline = false
+                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+                removeProgress()
+                showMessageDialog()
+            },
+        ).also { it.start() }
     }
 
     override fun onCreateView(
@@ -193,6 +198,7 @@ class MatterDishwasherFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        operationsActive = true
         scope = viewLifecycleOwner.lifecycleScope
         updateCompletedCycleTextCounter()
         binding.btnOn.text = requireContext().getString(R.string.matter_dishwasher_on)
@@ -200,7 +206,24 @@ class MatterDishwasherFragment : Fragment() {
         binding.btnPause.text = requireContext().getString(R.string.matter_dishwasher_pause)
         (activity as MatterDemoActivity).hideQRScanner()
 
+        if (deviceId != INIT) {
+            showMatterProgressDialog(getString(R.string.matter_device_status))
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                val connected = checkForDeviceStatus()
+                if (isAdded) {
+                    withContext(Dispatchers.Main) {
+                        removeProgress()
+                        if (connected) {
+                            startBackgroundTask()
+                        }
+                    }
+                }
+            }
+        }
+
         binding.btnOn.setOnClickListener {
+            val startCommand = getString(R.string.matter_dishwasher_on)
+            matterLogListener()?.onMatterDishwasherCommandSent(startCommand)
             DishWasherModel.dishwasherCurrentRunningState = DishWasherEnumConstants.STARTED
             viewModel.saveAppliedCycleStates(DishWasherEnumConstants.STARTED)
             binding.tvCurrentCycleEnergyComp.text = "$currentInCycleEnergy kWh"
@@ -214,6 +237,8 @@ class MatterDishwasherFragment : Fragment() {
             }
         }
         binding.btnOff.setOnClickListener {
+            val stopCommand = getString(R.string.matter_dishwasher_off)
+            matterLogListener()?.onMatterDishwasherCommandSent(stopCommand)
             currentInCycleEnergy = DISHWASHER_ZERO_ENERGY_KWH
             binding.tvCurrentCycleEnergyComp.text = DISHWASHER_ZERO_ENERGY_DISPLAY
             viewModel.saveInCurrentCycleEnergyConsumed(DISHWASHER_ZERO_ENERGY_KWH)
@@ -241,6 +266,8 @@ class MatterDishwasherFragment : Fragment() {
             binding.btnOff.isEnabled = true
             binding.btnPause.isEnabled = true
             if (isPaused) {
+                val resumeCommand = getString(R.string.matter_resume)
+                matterLogListener()?.onMatterDishwasherCommandSent(resumeCommand)
                 //resume dishwasher operations
                 viewModel.resumeDishwasher(requireContext(),endpointId)
                 scope.launch {
@@ -248,6 +275,8 @@ class MatterDishwasherFragment : Fragment() {
                 }
 
             } else {
+                val pauseCommand = getString(R.string.matter_dishwasher_pause)
+                matterLogListener()?.onMatterDishwasherCommandSent(pauseCommand)
                 //pause dishwasher operations
                 viewModel.pauseDishwasher(requireContext(),endpointId)
                 scope.launch {
@@ -567,10 +596,20 @@ class MatterDishwasherFragment : Fragment() {
         //Pause DishwasherSuccess
         viewModel.pauseDishwasherSuccess.observe(viewLifecycleOwner, Observer {
             imageDishwasherPause()
+            logDishwasherCommandResponse(
+                command = getString(R.string.matter_dishwasher_pause),
+                success = true,
+                stateCode = 2,
+            )
         })
         //Pause DishwasherError
         viewModel.pauseDishwasherError.observe(viewLifecycleOwner, Observer {
             Timber.tag(TAG).e("onError : $it")
+            logDishwasherCommandResponse(
+                command = getString(R.string.matter_dishwasher_pause),
+                success = false,
+                stateCode = null,
+            )
         })
 
 
@@ -578,6 +617,11 @@ class MatterDishwasherFragment : Fragment() {
         viewModel.resumeDishwasherSuccess.observe(viewLifecycleOwner, Observer {
             if (isAdded) {
                 imageDishwasherResume()
+                logDishwasherCommandResponse(
+                    command = getString(R.string.matter_resume),
+                    success = true,
+                    stateCode = 1,
+                )
                     var state : DishWasherEnumConstants = DishWasherEnumConstants.EMPTY
                     viewModel.getAppliedCycleStates().observe(viewLifecycleOwner, Observer {
                         if (it != null) {
@@ -630,21 +674,46 @@ class MatterDishwasherFragment : Fragment() {
         //resume Dishwasher Error
         viewModel.resumeDishwasherError.observe(viewLifecycleOwner, Observer {
             Timber.tag(TAG).e("onError : $it")
+            logDishwasherCommandResponse(
+                command = getString(R.string.matter_resume),
+                success = false,
+                stateCode = null,
+            )
         })
 
         viewModel.stopDishwasherSuccess.observe(viewLifecycleOwner, Observer {
             imageDishwasherOff()
+            logDishwasherCommandResponse(
+                command = getString(R.string.matter_dishwasher_off),
+                success = true,
+                stateCode = 0,
+            )
         })
 
         viewModel.stopDishwasherError.observe(viewLifecycleOwner, Observer {
             Timber.tag(TAG).e("onError : $it")
+            logDishwasherCommandResponse(
+                command = getString(R.string.matter_dishwasher_off),
+                success = false,
+                stateCode = null,
+            )
         })
 
         viewModel.startDishwasherSuccess.observe(viewLifecycleOwner, Observer {
             imageDishwasherOn()
+            logDishwasherCommandResponse(
+                command = getString(R.string.matter_dishwasher_on),
+                success = true,
+                stateCode = 1,
+            )
         })
         viewModel.startDishwasherError.observe(viewLifecycleOwner, Observer {
             Timber.tag(TAG).e("onError : $it")
+            logDishwasherCommandResponse(
+                command = getString(R.string.matter_dishwasher_on),
+                success = false,
+                stateCode = null,
+            )
         })
 
     }
@@ -666,8 +735,88 @@ class MatterDishwasherFragment : Fragment() {
         dialog.show()
     }
 
+    private fun logDishwasherCommandResponse(command: String, success: Boolean, stateCode: Int?) {
+        val state = stateCode?.let { MatterLogValueFormatter.operationalStateLabel(requireContext(), it) }
+            ?: getString(R.string.unknown)
+        matterLogListener()?.onMatterDishwasherCommandResponse(
+            command = command,
+            result = if (success) "Success" else "Failed",
+            state = state,
+        )
+    }
+
+    private suspend fun getDishwasherCluster(): ChipClusters.OperationalStateCluster {
+        return ChipClusters.OperationalStateCluster(
+            ChipClient.getConnectedDevicePointer(requireContext(), deviceId),
+            endpointId,
+        )
+    }
+
+    private fun startBackgroundTask() {
+        startOfflineWatcher()
+        operationalStateObservationJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            var operationalStateReadLogged = false
+            var operationalStateObservationStartedLogged = false
+            while (coroutineContext.isActive && operationsActive) {
+                delay(COUNTDOWN_INTERVAL)
+                try {
+                    getDishwasherCluster().readOperationalStateAttribute(object :
+                        ChipClusters.IntegerAttributeCallback {
+                        override fun onSuccess(value: Int) {
+                            offlineWatcher?.recordSuccess()
+                            if (!operationsActive || !isAdded) return
+                            val state = MatterLogValueFormatter.operationalStateLabel(requireContext(), value)
+                            when {
+                                !operationalStateReadLogged -> {
+                                    operationalStateReadLogged = true
+                                    matterLogListener()?.onMatterDishwasherOperationalStateReceived(state, "Read")
+                                    lastOperationalState = value
+                                    if (!operationalStateObservationStartedLogged) {
+                                        operationalStateObservationStartedLogged = true
+                                        matterLogListener()?.onMatterDishwasherOperationalStateObservationStarted()
+                                    }
+                                }
+
+                                lastOperationalState != value -> {
+                                    lastOperationalState = value
+                                    matterLogListener()?.onMatterDishwasherOperationalStateReceived(state, "Subscription")
+                                }
+                            }
+                        }
+
+                        override fun onError(error: Exception?) {
+                            Timber.tag(TAG).w(error, "Operational state read failed")
+                            offlineWatcher?.recordFailure()
+                        }
+                    })
+                } catch (error: Exception) {
+                    if (operationsActive && isAdded) {
+                        Timber.tag(TAG).w(error, "Operational state read failed")
+                    }
+                    offlineWatcher?.recordFailure()
+                }
+            }
+        }
+    }
+
+    private fun stopBackgroundTask() {
+        operationalStateObservationJob?.cancel()
+        operationalStateObservationJob = null
+        offlineWatcher?.cancel()
+        offlineWatcher = null
+    }
+
+    private fun matterLogListener(): MatterActivityLogListener? {
+        return activity as? MatterActivityLogListener
+    }
+
+    private fun stopActiveOperations() {
+        operationsActive = false
+    }
+
     private val onBackPressedCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
+            if (this@MatterDishwasherFragment.consumeMatterActivityLogBack()) return
             if (isAdded) {
                 if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
                     handleDishwasherBackNavigationUI()
@@ -1006,13 +1155,16 @@ class MatterDishwasherFragment : Fragment() {
     }
 
     override fun onDestroyView() {
-        super.onDestroyView()
+        stopActiveOperations()
+        stopBackgroundTask()
+        matterLogListener()?.onMatterDishwasherControlClosed()
         if (timer != null) {
             timer?.cancel()
         }
         if (scope != null) {
             scope.cancel()
         }
+        super.onDestroyView()
     }
 
 

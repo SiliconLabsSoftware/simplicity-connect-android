@@ -447,6 +447,8 @@ class RangeTestPresenter {
             it.lastPacketLoss = totalPacketLoss
             val per = totalPacketLoss * 100f / packetCount.toFloat()
             val ma = updateMa(it, currentPacketLoss)
+            it.per = per
+            it.ma = ma
             onView(it, object : ViewAction {
                 override fun run(view: RangeTestView) {
                     view.showTestRx(packetReceived, packetCount)

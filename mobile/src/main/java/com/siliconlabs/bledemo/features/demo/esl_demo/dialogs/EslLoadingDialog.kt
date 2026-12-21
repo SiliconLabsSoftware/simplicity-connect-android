@@ -47,6 +47,7 @@ class EslLoadingDialog(private val command: EslCommand, private val customText: 
         EslCommand.LOAD_INFO -> R.string.loading_dialog_load_tags_info
         EslCommand.PING -> R.string.loading_dialog_ping_tag
         EslCommand.REMOVE -> R.string.loading_dialog_remove_tag
+        EslCommand.DELETE_TIMED -> R.string.loading_dialog_delete_timed
         else -> R.string.unknown_state
     }.let { getString(it) }
 

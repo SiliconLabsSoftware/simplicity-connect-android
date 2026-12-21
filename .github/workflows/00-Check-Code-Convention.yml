@@ -1,45 +1,66 @@
 name: 00-Check-Code-Convention
+
 on:
-  pull_request:
-    branches:
-      - main
-      - master
-      - "release/**"
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      branch:
-        description: "Branch to test"
+      event_name:
+        description: "Event that started the pipeline"
+        required: true
         type: string
-        default: "main"
+      base_sha:
+        description: "Base commit of the push or pull request"
+        required: false
+        type: string
+        default: ""
+      head_sha:
+        description: "Head commit of the push or pull request"
+        required: false
+        type: string
+        default: ""
 
 jobs:
-  job1:
-    name: Check coding convention
-    runs-on: [self-hosted, jammy] #uncrustify 0.64 can not be compiled on ubuntu-24.04
+  convention:
+    name: Code convention
+    runs-on: ubuntu-latest
     steps:
-      - name: Trigger
-        run: echo "Triggered by ${{github.event_name}} event"
-      - name: Check Branch Input
-        run: |
-          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
-            if [ -z "${{ github.event.inputs.branch }}" ]; then
-              echo "Branch input is required for manual trigger."
-              exit 1
-            fi
-          fi
       - name: Checkout
-        uses: actions/checkout@v4.1.7
+        uses: actions/checkout@v4
         with:
-          ref: "${{ github.event_name == 'workflow_dispatch' && github.event.inputs.branch || github.ref }}"
           submodules: true
           fetch-depth: 0
-      - name: Log Current Branch and Commit
+
+      - name: List files changed in this push or pull request
+        id: changed
         run: |
-          echo "Current branch: $(git rev-parse --abbrev-ref HEAD)"
-          echo "Current commit: $(git rev-parse HEAD)"
-      - name: Check Code Convention
-        uses: SiliconLabsSoftware/devs-coding-convention-tool@master
+          bash .github/scripts/changed-files.sh \
+            "${{ inputs.event_name }}" \
+            "${{ inputs.base_sha }}" \
+            "${{ inputs.head_sha }}" > changed-files.txt
+          python3 - << 'PY'
+          import os, re
+          from pathlib import Path
+          files = [
+              line.strip()
+              for line in Path("changed-files.txt").read_text().splitlines()
+              if line.strip().lower().endswith((".kt", ".java"))
+              and not line.strip().lower().endswith(".kts")
+              and not line.strip().rsplit("/", 1)[-1].lower().startswith("build.gradle")
+          ]
+          Path(os.environ["GITHUB_OUTPUT"]).open("a").write(f"count={len(files)}\n")
+          if not files:
+              raise SystemExit
+          escaped = "|".join(re.escape(path) for path in files)
+          exclude = f"^(?!(?:{escaped})$).*"
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+              output.write("exclude<<REGEX\n")
+              output.write(exclude + "\n")
+              output.write("REGEX\n")
+          PY
+
+      - name: Check code convention
+        if: steps.changed.outputs.count != '0'
+        uses: SiliconLabsSoftware/devs-coding-convention-tool@ab69d7202536d452f0de83b2a342e6c06522d07c
         with:
-          exclude-regex: ""
-          codespell-ignore-words: ""
+          exclude-regex: ${{ steps.changed.outputs.exclude }}
+          codespell-ignore-words: "ktlint,reviewdog,detekt,optin,atleast"
           codespell-skip-paths: ""

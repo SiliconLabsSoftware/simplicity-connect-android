@@ -7,15 +7,11 @@
     android:orientation="vertical"
     tools:context=".features.demo.wifi_provisioning.activities.WiFiProvisioningActivity">
 
-
-    <!-- Fake Status Bar View -->
     <View
         android:id="@+id/fakeStatusBar"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:background="@color/silabs_redtheme_status_bar_color"
-        app:layout_constraintBottom_toTopOf="@+id/appBarLayout"
-        app:layout_constraintTop_toTopOf="parent" />
+        android:background="@color/silabs_redtheme_status_bar_color" />
 
     <View
         android:layout_width="match_parent"
@@ -28,91 +24,103 @@
         android:layout_height="wrap_content"
         android:background="@color/silabs_redtheme_tool_bar_color"
         android:minHeight="?attr/actionBarSize"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:titleTextColor="#ffff"
+        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
+        app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
+        app:titleTextColor="@color/silabs_white"
         tools:layout_editor_absoluteX="0dp"
-        tools:layout_editor_absoluteY="0dp" />
+        tools:layout_editor_absoluteY="0dp">
 
+        <include layout="@layout/include_toolbar_show_logs" />
+    </androidx.appcompat.widget.Toolbar>
 
-    <LinearLayout
-        android:id="@+id/placeholder"
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_gravity="center|center_vertical"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:visibility="visible"
-        android:background="@drawable/modal_bg"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@+id/appBarLayout">
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-        <TextView
+        <FrameLayout
+            android:id="@+id/log_fragment_container"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            style="@style/SilabsMatterDeviceTitle"
-            android:gravity="center"
-            android:padding="@dimen/adapter_item_padding"
-            android:text="@string/matter_scanner_adapter_empty_list_title"
-            android:textColor="@color/adapter_item_title_color"
-            android:textSize="@dimen/text_size_L" />
+            android:layout_height="match_parent"
+            android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/tv_empty_scan_action_hint"
+        <LinearLayout
+            android:id="@+id/demo_content_container"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            style="@style/SilabsMatterDeviceTitle"
-            android:layout_gravity="center"
-            android:gravity="center"
-            android:text="@string/dev_kit_sensor_empty"
-            android:textColor="@color/adapter_item_title_color"
-            android:textSize="@dimen/text_size_SM" />
+            android:layout_height="match_parent"
+            android:orientation="vertical">
 
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/scanner_place_holder"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginTop="@dimen/matter_20dp"
-        android:orientation="vertical"
-        android:background="@drawable/modal_bg"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/appBarLayout">
-
-        <androidx.cardview.widget.CardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="@dimen/matter_10dp">
-
-            <TextView
-                android:id="@+id/scanner_place_desc"
+            <LinearLayout
+                android:id="@+id/placeholder"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:gravity="start"
-                style="@style/Silabs_Rebranding_Title"
-                android:padding="@dimen/matter_25dp"
-                android:text="@string/wifi_provisioning_scanner_holder_description"
-                android:textColor="@color/silabs_rebranding_2373_connected_light_text_color"
-                android:textSize="@dimen/access_pt_name_size"
-                android:textStyle="normal"
-                android:visibility="gone" />
-        </androidx.cardview.widget.CardView>
+                android:layout_height="match_parent"
+                android:layout_gravity="center|center_vertical"
+                android:background="@drawable/modal_bg"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:visibility="visible">
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/scanner_place"
-            style="@style/match"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            tools:ignore="MissingConstraints" />
-    </LinearLayout>
+                <TextView
+                    style="@style/SilabsMatterDeviceTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:padding="@dimen/adapter_item_padding"
+                    android:text="@string/matter_scanner_adapter_empty_list_title"
+                    android:textColor="@color/adapter_item_title_color"
+                    android:textSize="@dimen/text_size_L" />
 
+                <TextView
+                    android:id="@+id/tv_empty_scan_action_hint"
+                    style="@style/SilabsMatterDeviceTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:text="@string/dev_kit_sensor_empty"
+                    android:textColor="@color/adapter_item_title_color"
+                    android:textSize="@dimen/text_size_SM" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/scanner_place_holder"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginTop="@dimen/matter_20dp"
+                android:background="@drawable/modal_bg"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <androidx.cardview.widget.CardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/matter_10dp">
+
+                    <TextView
+                        android:id="@+id/scanner_place_desc"
+                        style="@style/Silabs_Rebranding_Title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:gravity="start"
+                        android:padding="@dimen/matter_25dp"
+                        android:text="@string/wifi_provisioning_scanner_holder_description"
+                        android:textColor="@color/silabs_rebranding_2373_connected_light_text_color"
+                        android:textSize="@dimen/access_pt_name_size"
+                        android:textStyle="normal"
+                        android:visibility="gone" />
+                </androidx.cardview.widget.CardView>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/scanner_place"
+                    style="@style/match"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    tools:ignore="MissingConstraints" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </FrameLayout>
 
 </LinearLayout>

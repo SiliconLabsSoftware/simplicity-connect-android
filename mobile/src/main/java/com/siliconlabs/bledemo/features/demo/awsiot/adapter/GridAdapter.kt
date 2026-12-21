@@ -169,7 +169,7 @@ class GridAdapter(private var items: List<GridItem>,
 
         //Click on Dismiss Button
         noBtn.setOnClickListener {
-            //listener.onCloseButtonClicked(buttonClickedStatus = true)
+            listener.onLedControlClosed()
             devKitSensorDialog.dismiss()
         }
 
@@ -203,6 +203,7 @@ class GridAdapter(private var items: List<GridItem>,
         }
 
         devKitSensorDialog.setCanceledOnTouchOutside(false)
+        listener.onLedControlOpened()
         devKitSensorDialog.show()
     }
 
@@ -425,10 +426,11 @@ class GridAdapter(private var items: List<GridItem>,
             }
             header.text = "Motion" + SPACE + context.getString(R.string.title_sensor)
             currentDialog!!.setOnDismissListener {
-                // Set the flag to false when the dialog is dismissed
                 isMotionDialogShowing.set(false)
                 currentDialog = null
+                listener.onMotionClosed()
             }
+            listener.onMotionOpened()
             currentDialog!!.show()
         }
 

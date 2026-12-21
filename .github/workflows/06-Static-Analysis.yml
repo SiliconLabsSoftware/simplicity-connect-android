@@ -1,0 +1,130 @@
+name: 06-Static-Analysis
+
+on:
+  workflow_call:
+    inputs:
+      event_name:
+        description: "Event that started the pipeline"
+        required: true
+        type: string
+      base_sha:
+        description: "Base commit of the push or pull request"
+        required: false
+        type: string
+        default: ""
+      head_sha:
+        description: "Head commit of the push or pull request"
+        required: false
+        type: string
+        default: ""
+
+jobs:
+  static-analysis:
+    name: Static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: List changed Android source files
+        id: changed
+        run: |
+          bash .github/scripts/changed-files.sh \
+            "${{ inputs.event_name }}" \
+            "${{ inputs.base_sha }}" \
+            "${{ inputs.head_sha }}" \
+            | grep -E '^mobile/.*\.(kt|java)$' > changed-android.txt || true
+          grep -E '\.kt$' changed-android.txt > changed-kotlin.txt || true
+          kotlin_count=$(grep -c . changed-kotlin.txt || true)
+          android_count=$(grep -c . changed-android.txt || true)
+          echo "kotlin_count=$kotlin_count" >> "$GITHUB_OUTPUT"
+          echo "android_count=$android_count" >> "$GITHUB_OUTPUT"
+          if [ "$kotlin_count" != "0" ]; then
+            paste -sd, changed-kotlin.txt >> "$GITHUB_OUTPUT.tmp"
+            echo "kotlin_files=$(cat "$GITHUB_OUTPUT.tmp")" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up JDK 21
+        if: steps.changed.outputs.android_count != '0'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Android SDK
+        if: steps.changed.outputs.android_count != '0'
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK 36
+        if: steps.changed.outputs.android_count != '0'
+        run: sdkmanager --install "platforms;android-36"
+
+      - name: Grant Execute Permission for Gradlew
+        if: steps.changed.outputs.android_count != '0'
+        run: chmod +x gradlew
+
+      - name: Run Android Lint
+        if: steps.changed.outputs.android_count != '0'
+        run: >
+          ./gradlew :mobile:lintSi-ConnectDebug
+          -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+
+      - name: Fail only on Lint findings in changed files
+        if: steps.changed.outputs.android_count != '0'
+        run: |
+          python3 - << 'PY'
+          import glob
+          import sys
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          changed = {line.strip() for line in Path("changed-android.txt").read_text().splitlines() if line.strip()}
+          reports = glob.glob("mobile/build/reports/lint-results-*.xml")
+          findings = []
+          for report in reports:
+              root = ET.parse(report).getroot()
+              for issue in root.findall("issue"):
+                  severity = issue.get("severity", "")
+                  if severity not in {"Fatal", "Error", "Warning"}:
+                      continue
+                  for location in issue.findall("location"):
+                      file_name = location.get("file", "").replace("\\", "/")
+                      if file_name.lower().endswith(".xml"):
+                          continue
+                      if any(file_name.endswith("/" + path) or file_name.endswith(path) for path in changed):
+                          findings.append(
+                              f"{file_name}:{location.get('line', '?')} "
+                              f"{issue.get('id')} {issue.get('message')}"
+                          )
+          if findings:
+              print("Android Lint findings in the latest push or pull request:")
+              print("\n".join(findings))
+              sys.exit(1)
+          print("No Android Lint findings in the changed files.")
+          PY
+
+      - name: Run Detekt on changed Kotlin files
+        if: steps.changed.outputs.kotlin_count != '0'
+        run: |
+          # Baseline is mobile/config/detekt/baseline.xml. Package naming is in
+          # mobile/config/detekt/detekt.yml. Detekt checks the whole changed file
+          # and fails on findings that are not in the baseline.
+          ./gradlew :mobile:detekt \
+            -Panalysis.changedFiles="${{ steps.changed.outputs.kotlin_files }}" \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+
+      - name: Upload analysis reports
+        if: always() && steps.changed.outputs.android_count != '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-analysis-reports
+          if-no-files-found: ignore
+          path: |
+            **/build/reports/lint-results-*.html
+            **/build/reports/lint-results-*.xml
+            **/build/reports/detekt/detekt.html
+            **/build/reports/detekt/detekt.xml

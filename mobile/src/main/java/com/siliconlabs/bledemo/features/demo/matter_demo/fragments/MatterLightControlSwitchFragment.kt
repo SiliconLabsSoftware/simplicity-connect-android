@@ -45,18 +45,26 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScanned
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.DIMMABLE_Light_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.DIMMER_SWITCH
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.ENHANCED_COLOR_LIGHT_TYPE
+import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.GENERIC_SWITCH
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.ON_OFF_LIGHT_SWITCH
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.ON_OFF_LIGHT_TYPE
+import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterActivityLogListener
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResultModel
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterLogValueFormatter
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
 import com.siliconlabs.bledemo.utils.BLEUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.util.Optional
 
@@ -77,6 +85,10 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
     private var nodeIDSwitch: Long = 0
     private var nodeIDLight: Long = 0
     private var matterBindedItemName: String = ""
+    private var operationsActive = false
+    private var lastOnOffState: Boolean? = null
+    private var onOffObservationJob: Job? = null
+    private var offlineWatcher: MatterOfflineWatcher? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -130,6 +142,7 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
     @SuppressLint("SetTextI18n")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        operationsActive = true
         scope = viewLifecycleOwner.lifecycleScope
         deviceController.setCompletionListener(SwitchLightControlChipControllerCallback())
         println("MATTER FabricIndex: ${deviceController.fabricIndex}")
@@ -168,6 +181,7 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
                 }
                 bindSwitchViewModel.selectedLightNameForBinding.observe(viewLifecycleOwner) { name ->
                     matterLightSwitchAdapter?.setSelectedMatterName(name)
+                    refreshBindStripUi()
                 }
                 bindSwitchViewModel.deviceStates.observe(viewLifecycleOwner) { updatedDevices ->
                     matterLightSwitchAdapter?.updateList(updatedDevices)
@@ -182,10 +196,6 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
 
 
         bindSwitchViewModel.bindingStatusText.observe(viewLifecycleOwner) { status ->
-            val params = binding.tvShowBindInfo.layoutParams
-            params.width = 150
-            params.height = 100
-            binding.tvShowBindInfo.layoutParams = params
             binding.tvShowBindInfo.gravity = Gravity.CENTER
             binding.tvShowBindInfo.background = ContextCompat.getDrawable(
                 requireContext(),
@@ -233,6 +243,173 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
         }
 
         refreshBindStripUi()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            val switchNodeId = switchNodeId()
+            if (switchNodeId != 0L) {
+                connectSwitchDevice()
+                startOfflineWatcher(switchNodeId)
+            }
+            val lightNodeId = lightNodeId()
+            if (lightNodeId != 0L) {
+                startOnOffObservation(lightNodeId)
+            }
+        }
+    }
+
+    override fun onDestroyView() {
+        matterLogListener()?.onMatterSwitchControlClosed()
+        stopActiveOperations()
+        matterLightSwitchAdapter = null
+        super.onDestroyView()
+    }
+
+    private fun stopActiveOperations() {
+        operationsActive = false
+        onOffObservationJob?.cancel()
+        onOffObservationJob = null
+        offlineWatcher?.cancel()
+        offlineWatcher = null
+        removeProgress()
+    }
+
+    private fun matterLogListener(): MatterActivityLogListener? {
+        return activity as? MatterActivityLogListener
+    }
+
+    private fun switchNodeId(): Long {
+        if (model.deviceId != 0L && isSwitchDeviceType(model.deviceType)) {
+            return model.deviceId
+        }
+        return nodeIDSwitch
+    }
+
+    private fun lightNodeId(): Long = nodeIDLight
+
+    private fun isSwitchDeviceType(deviceType: Int): Boolean {
+        return deviceType == ON_OFF_LIGHT_SWITCH ||
+            deviceType == DIMMER_SWITCH ||
+            deviceType == COLOR_DIMMER_SWITCH ||
+            deviceType == GENERIC_SWITCH
+    }
+
+    private suspend fun connectSwitchDevice(): Boolean {
+        val switchNodeId = switchNodeId()
+        if (switchNodeId == 0L) {
+            return false
+        }
+        val context = context ?: return false
+        val connected = MatterDeviceReachability.isReachable(context, switchNodeId)
+        if (!canProcessChipCallback()) {
+            return false
+        }
+        if (connected) {
+            matterLogListener()?.onMatterDeviceConnected()
+        } else {
+            Timber.tag(TAG).w("Switch device unreachable for nodeId $switchNodeId")
+        }
+        return connected
+    }
+
+    private fun startOfflineWatcher(switchNodeId: Long) {
+        offlineWatcher?.cancel()
+        offlineWatcher = MatterOfflineWatcher(
+            scope = viewLifecycleOwner.lifecycleScope,
+            context = requireContext(),
+            nodeId = switchNodeId,
+            isActive = { canProcessChipCallback() },
+            onOffline = {
+                SharedPrefsUtils.updateDeviceByDeviceId(prefs, switchNodeId, false)
+                removeProgress()
+                showOfflineDialog()
+            },
+        ).also { it.start() }
+    }
+
+    private fun showOfflineDialog() {
+        if (!isAdded || requireActivity().isFinishing) return
+        if (MessageDialogFragment.isDialogShowing()) return
+        val dialog = MessageDialogFragment()
+        dialog.setMessage(getString(R.string.matter_device_offline_text))
+        dialog.setOnDismissListener {
+            if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
+                requireActivity().supportFragmentManager.popBackStack()
+            } else {
+                FragmentUtils.getHost(
+                    this@MatterLightControlSwitchFragment,
+                    CallBackHandler::class.java,
+                ).onBackHandler()
+            }
+        }
+        dialog.show(
+            requireActivity().supportFragmentManager.beginTransaction(),
+            OFFLINE_DIALOG_TAG,
+        )
+    }
+
+    private fun startOnOffObservation(lightNodeId: Long) {
+        onOffObservationJob?.cancel()
+        lastOnOffState = null
+        onOffObservationJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+            var onOffReadLogged = false
+            var onOffSubscriptionStartedLogged = false
+            while (coroutineContext.isActive && operationsActive) {
+                delay(1000)
+                if (!operationsActive) {
+                    break
+                }
+                try {
+                    val cluster = ChipClusters.OnOffCluster(
+                        ChipClient.getConnectedDevicePointer(requireContext(), lightNodeId),
+                        LIGHT_END_POINT,
+                    )
+                    cluster.readOnOffAttribute(object : ChipClusters.BooleanAttributeCallback {
+                        override fun onSuccess(value: Boolean) {
+                            if (!canProcessChipCallback()) return
+                            val state = MatterLogValueFormatter.onOffStateLabel(requireContext(), value)
+                            when {
+                                !onOffReadLogged -> {
+                                    onOffReadLogged = true
+                                    matterLogListener()?.onMatterOnOffStateReceived(state, "Read")
+                                    lastOnOffState = value
+                                    if (!onOffSubscriptionStartedLogged) {
+                                        onOffSubscriptionStartedLogged = true
+                                        matterLogListener()?.onMatterOnOffSubscriptionStarted()
+                                    }
+                                }
+
+                                lastOnOffState != value -> {
+                                    lastOnOffState = value
+                                    matterLogListener()?.onMatterOnOffStateReceived(state, "Subscription")
+                                }
+                            }
+                        }
+
+                        override fun onError(error: Exception?) {
+                            if (operationsActive) {
+                                Timber.tag(TAG).w("Bound light OnOff read failed: $error")
+                            }
+                        }
+                    })
+                } catch (error: Exception) {
+                    if (operationsActive) {
+                        Timber.tag(TAG).w(error, "Bound light OnOff observation failed")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun canProcessChipCallback(): Boolean {
+        return operationsActive && isAdded
+    }
+
+    private fun runOnUiThreadIfActive(block: () -> Unit) {
+        if (!canProcessChipCallback()) return
+        requireActivity().runOnUiThread {
+            if (!canProcessChipCallback()) return@runOnUiThread
+            block()
+        }
     }
 
     private fun isBindableLightForSwitchUi(device: MatterScannedResultModel): Boolean {
@@ -254,6 +431,17 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
     }
 
     private fun startBindingFlow(selectedDevice: MatterScannedResultModel) {
+        nodeIDLight = selectedDevice.deviceId
+        nodeIDSwitch = switchNodeId()
+        if (nodeIDLight == 0L || nodeIDSwitch == 0L) {
+            Toast.makeText(
+                requireContext(),
+                "Missing switch or light node ID. Please re-open the demo.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
         bindSwitchViewModel.updateDeviceBindingState(
             selectedDevice.matterName,
             inProgress = true
@@ -265,15 +453,17 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
             putString(MATTER_BIND_ITEM_NAME, matterBindedItemName)
             apply()
         }
+        matterLogListener()?.onMatterSwitchLightBindingStarted(nodeIDSwitch, nodeIDLight)
         scope.launch {
             showMatterProgressDialog("Binding...")
-            getACLClusterForDevice()
-            performLightAndLightSwitchBinding(selectedDevice.isLightAndLightSwitchItemSelected)
+            bindSwitchToLight()
         }
     }
 
     /**
      * Header row: show Unbind only when a light row is successfully bound and not mid-unbind.
+     * When Bind is shown and a light is selected (green tick), use a red Bind chip; otherwise
+     * keep the inactive look. Selection styling only — binding click behavior is unchanged.
      */
     private fun refreshBindStripUi() {
         if (!this::binding.isInitialized) return
@@ -283,6 +473,28 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
         binding.tvShowBindInfo.visibility = if (showUnbind) View.GONE else View.VISIBLE
         binding.unBindLightBtn.visibility = if (showUnbind) View.VISIBLE else View.GONE
         binding.unBindLightBtn.isEnabled = showUnbind
+
+        if (showUnbind) return
+
+        val idleBindLabel = getString(R.string.binded_to_nothing)
+        val showingIdleBind = binding.tvShowBindInfo.text?.toString() == idleBindLabel
+        if (!showingIdleBind) return
+
+        val hasSelection = !bindSwitchViewModel.selectedLightNameForBinding.value.isNullOrBlank()
+        if (hasSelection) {
+            binding.tvShowBindInfo.setBackgroundResource(R.drawable.cbap_btn_red_outline_pill)
+            binding.tvShowBindInfo.setTextColor(
+                ContextCompat.getColor(requireContext(), R.color.silabs_red)
+            )
+        } else {
+            binding.tvShowBindInfo.background = ContextCompat.getDrawable(
+                requireContext(),
+                R.drawable.channel_sounding_distance_value_box_bg
+            )
+            binding.tvShowBindInfo.setTextColor(
+                ContextCompat.getColor(requireContext(), R.color.silabs_inactive_light)
+            )
+        }
     }
 
     private fun startUnbindForBoundDevice() {
@@ -300,6 +512,7 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
         }
         showMatterProgressDialog("Unbinding...")
         bindSwitchViewModel.setUnbindingState(deviceName, inProgress = true)
+        matterLogListener()?.onMatterSwitchLightUnbindStarted(nodeIDSwitch, nodeIDLight)
         scope.launch {
             unbindDeviceBinding(
                 requireContext(),
@@ -310,388 +523,312 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
         }
     }
 
-    private fun performLightAndLightSwitchBinding(lightAndLightSwitchItemSelected: Boolean) {
-        val groupList = deviceController.availableGroupIds
-        val keySetList = deviceController.keySetIds
-
-        println("MATTER GroupList: $groupList")
-        //binding.groupListInfo.text = groupList.toString()
-        println("MATTER KeySetList: $keySetList")
-        //binding.keysListInfo.text = keySetList.toString()
-        for (group in groupList) {
-            println("MATTER Group: $group")
-        }
-        for (keys in keySetList) {
-            println("MATTER Keys: $keys")
-
-        }
-
-        val bindStruct1 = ChipStructs.BindingClusterTargetStruct(
-            Optional.of(nodeIDLight),
-            Optional.empty(),
-            Optional.empty(),
-            Optional.empty(),
-            null
-        ).apply {
-            endpoint = Optional.of(1)
-            cluster = Optional.of(6)
-            fabricIndex = 1
-        }
-
-        // Create the ArrayList
-        val bindingList = ArrayList<ChipStructs.BindingClusterTargetStruct>()
-        // Add bindStruct to the ArrayList
-        bindingList.add(bindStruct1)
-        //bindingList.add(bindStruct2)
-        println("MATTER binding: $bindingList")
-
-        scope.launch {
-            getBindingClusterForDevice().writeBindingAttribute(
-                object : ChipClusters.DefaultClusterCallback {
-                    override fun onError(error: Exception?) {
-                        removeProgress()
-                        showBindingMessage("Error : $error")
-                    }
-
-                    override fun onSuccess() {
-                        removeProgress()
-                        //showMatterProgressDialog("Binding in Progress...")
-                        //showBindingMessage("Success Binding")
-                        BLEUtils.MATTER_IS_LIGHT_SWITCH_BIND_SUCCESSFUL = true
-                    }
-                },
-                bindingList
-            )
-        }
-    }
-
-    private suspend fun getACLClusterForDevice() {
-        val devPtr = ChipClient.getConnectedDevicePointer(requireContext(), nodeIDLight)
-        println("MatterPoC DevPTr:$devPtr")
-        val aclControl = ChipClusters.AccessControlCluster(devPtr, 0)
-        println("MatterPoC aclControl:$aclControl")
-
-        aclControl.readAclAttribute(object :
-            ChipClusters.AccessControlCluster.AclAttributeCallback {
-            override fun onError(error: Exception?) {
-                Timber.tag(TAG).d("onError :  $error")
-                showMessage("Error : $error")
-                removeProgress()
-            }
-
-            override fun onSuccess(value: MutableList<AccessControlClusterAccessControlEntryStruct>?) {
-                scope.launch {
-                    removeProgress()
-                    getBindingClusterForDevice()
-                }
-                requireActivity().runOnUiThread { showAddAccessControlDialog(value) }
-            }
-        })
-
-    }
-
-    private fun showAddAccessControlDialog(
-        value: List<AccessControlClusterAccessControlEntryStruct>?
-    ) {
-        if (value == null) {
-            Timber.tag(TAG).d("MATTER Access Control read fail")
-            showMessage("MATTER Access Control read fail")
-            return
-        }
-
-        println("MATTER Value:$value")
-        //showMessage(value.toString())
-        println("----------------------------------")
-        scope.launch {
-            //sendAccessControl(value, GROUPID, 3)
-            sendSafeAccessControl(requireContext(), nodeIDLight, nodeIDSwitch, value, GROUPID, 3)
-        }
-    }
-
-    private suspend fun sendAccessControl(
-        value: List<AccessControlClusterAccessControlEntryStruct>,
-        groupID: Int,
-        accessControl: Int
-    ) {
-        val devPtr = ChipClient.getConnectedDevicePointer(requireContext(), nodeIDLight)
-        println("MATTER sendAccessControl DevPTr:$devPtr")
-        val aclControl = ChipClusters.AccessControlCluster(devPtr, 0)
-        println("MATTER sendAccessControl aclControl:$aclControl")
-        val sendEntry = ArrayList<AccessControlClusterAccessControlEntryStruct>()
-        for (entry in value) {
-            if (
-                entry.authMode == 2 /* Group */ &&
-                entry.subjects != null &&
-                entry.subjects!!.contains(groupID.toULong().toLong())
-            ) {
-                continue
-            }
-            sendEntry.add(entry)
-            println("====================================")
-            println("Matter :SendEntry$sendEntry")
-            println("**************************************")
-        }
-
-        val newTarget = ChipStructs.AccessControlClusterAccessControlTargetStruct(
-            6L, 1, null
+    /**
+     * Bind Switch to Light following the same order as MatterOvenFragment:
+     * Step 1: Write ACL on Light (target) to grant Switch permission
+     * Step 2: Write Binding on Switch (source) in the ACL success callback
+     */
+    private suspend fun bindSwitchToLight() {
+        val switchId = switchNodeId()
+        val lightId = nodeIDLight
+        Timber.tag(TAG).d(
+            "bindSwitchToLight - Switch nodeId=$switchId, Light nodeId=$lightId, " +
+                "controller fabricIndex=${deviceController.fabricIndex}"
         )
-
-        val newEntry = AccessControlClusterAccessControlEntryStruct(
-            accessControl,
-            2,
-            arrayListOf(nodeIDSwitch),
-            null, Optional.of(deviceController.fabricIndex.toInt()),
-            deviceController.fabricIndex.toUInt().toInt(),
-        )
-        println("====================================")
-        println("MATTER :newEntry$newEntry")
-        sendEntry.add(newEntry)
-        println("====================================")
-        println("MATTER :Ready to SendEntry$sendEntry")
-        bindSwitchViewModel.updateAclWriteProgress(matterBindedItemName, true)
-        aclControl.writeAclAttribute(
-            object : ChipClusters.DefaultClusterCallback {
-                override fun onError(e: Exception?) {
-                    removeProgress()
-                    Timber.tag(TAG).d("onError : $e")
-                    showMessage("ACL Write Error")
-                    bindSwitchViewModel.setACLWriteError("ACL Write Error")
-                }
-
-                override fun onSuccess() {
-
-                    Timber.tag(TAG).d("onResponse")
-                    showMessage("Binding Success")
-                    removeProgress()
-                    bindSwitchViewModel.enableUnbindForDevice(matterBindedItemName)
-                    bindSwitchViewModel.updateAclWriteProgress(matterBindedItemName, false)
-                    bindSwitchViewModel.updateDeviceBindingState(
-                        matterBindedItemName,
-                        inProgress = false,
-                        success = true
-                    )
-
-
-                    // Persist final state
-                    val cleanList = bindSwitchViewModel.deviceStates.value?.map {
-                        it.copy(isBindingInProgress = false, isAclWriteInProgress = false)
-                    } ?: emptyList()
-
-                    SharedPrefsUtils.saveDevicesToPref(
-                        prefs,
-                        cleanList as ArrayList<MatterScannedResultModel>
-                    )
-                    bindSwitchViewModel.setBindingStatus("Binded to $matterBindedItemName")
-                }
-            },
-            sendEntry
-        )
-    }
-
-    suspend fun sendSafeAccessControl(
-        context: Context, lightNodeId: Long, switchNodeId: Long,
-        value: List<AccessControlClusterAccessControlEntryStruct>,
-        groupID: Int,
-        accessControl: Int
-    ) {
         try {
-            val devicePtr = ChipClient.getConnectedDevicePointer(context, lightNodeId)
-            val aclCluster =
-                ChipClusters.AccessControlCluster(devicePtr, 0) // Endpoint 0 for ACL Cluster
+            val lightPtr = ChipClient.getConnectedDevicePointer(requireContext(), lightId)
+            val aclCluster = ChipClusters.AccessControlCluster(lightPtr, ACL_CLUSTER_ENDPOINT)
 
-            // Step 1: Read existing ACLs
             aclCluster.readAclAttribute(object :
                 ChipClusters.AccessControlCluster.AclAttributeCallback {
-                override fun onSuccess(list: MutableList<AccessControlClusterAccessControlEntryStruct>?) {
-                    val switchAlreadyAuthorized = list?.any { entry ->
-                        entry.subjects?.any { it.toLong() == switchNodeId } == true
-                    } ?: false
+                override fun onSuccess(value: MutableList<AccessControlClusterAccessControlEntryStruct>?) {
+                    if (!canProcessChipCallback()) return
+
+                    if (value.isNullOrEmpty()) {
+                        Timber.tag(TAG).e("Light ACL is empty or invalid")
+                        matterLogListener()?.onMatterSwitchLightBindingFailed(
+                            "ACL Read",
+                            "Light ACL is empty or invalid",
+                        )
+                        runOnUiThreadIfActive {
+                            removeProgress()
+                            showMessage("Failed to read Light ACL")
+                        }
+                        return
+                    }
+
+                    logAclEntries("Light ACL read", value)
+                    matterLogListener()?.onMatterAclRead(lightId, value.size)
+
+                    val switchAlreadyAuthorized = value.any { entry ->
+                        entry.subjects?.any { it.toLong() == switchId } == true
+                    }
 
                     if (switchAlreadyAuthorized) {
-                        Timber.d("Switch already has ACL permission. Skipping ACL write.")
-                        scope.launch {
-                            withContext(Dispatchers.Main) {
-                                Toast.makeText(
-                                    context,
-                                    "Already authorized. Skipping binding!",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                Timber.tag(TAG).d("onResponse")
-                                showMessage("Binding Success")
-                                removeProgress()
-                                bindSwitchViewModel.enableUnbindForDevice(matterBindedItemName)
-                                bindSwitchViewModel.updateAclWriteProgress(
-                                    matterBindedItemName,
-                                    false
-                                )
-                                bindSwitchViewModel.updateDeviceBindingState(
-                                    matterBindedItemName,
-                                    inProgress = false,
-                                    success = true
-                                )
+                        Timber.tag(TAG)
+                            .d("Switch already authorized on Light. Writing binding directly.")
+                        matterLogListener()?.onMatterAclVerify(true, switchId, lightId)
+                        scope.launch { writeBindingOnSwitch() }
+                        return
+                    }
 
+                    val lightFabricIndex = value.firstOrNull()?.fabricIndex
+                        ?: deviceController.fabricIndex
 
-                                // Persist final state
-                                val cleanList = bindSwitchViewModel.deviceStates.value?.map {
-                                    it.copy(
-                                        isBindingInProgress = false,
-                                        isAclWriteInProgress = false
-                                    )
-                                } ?: emptyList()
+                    val aclWriteList = ArrayList<AccessControlClusterAccessControlEntryStruct>()
+                    for (entry in value) {
+                        aclWriteList.add(entry)
+                    }
 
-                                SharedPrefsUtils.saveDevicesToPref(
-                                    prefs,
-                                    cleanList as ArrayList<MatterScannedResultModel>
-                                )
-                                bindSwitchViewModel.setBindingStatus("Binded to $matterBindedItemName")
+                    // auxiliaryType must be empty for CASE auth mode entries.
+                    val switchEntry = AccessControlClusterAccessControlEntryStruct(
+                        ACL_OPERATE_PRIVILEGE,
+                        ACL_CASE_AUTH_MODE,
+                        arrayListOf(switchId),
+                        null,
+                        Optional.empty(),
+                        lightFabricIndex,
+                    )
+                    aclWriteList.add(switchEntry)
+
+                    logAclEntries("Light ACL write", aclWriteList)
+                    matterLogListener()?.onMatterAclWriteSent(lightId, switchId, aclWriteList.size)
+                    bindSwitchViewModel.updateAclWriteProgress(matterBindedItemName, true)
+                    aclCluster.writeAclAttribute(
+                        object : ChipClusters.DefaultClusterCallback {
+                            override fun onSuccess() {
+                                if (!canProcessChipCallback()) return
+                                Timber.tag(TAG).d("ACL write success on Light")
+                                matterLogListener()?.onMatterAclWriteResponse(true, null)
+                                verifyAclAndWriteBinding(aclCluster, switchId)
                             }
-                        }
-                    } else {
-                        Timber.d("Switch not authorized. Proceeding with ACL write.")
-                        //AccessControlClusterAccessControlEntryStruct
-                        // Step 2: Send AccessControl write only if needed
 
-                        val sendEntry = ArrayList<AccessControlClusterAccessControlEntryStruct>()
-                        for (entry in value) {
-                            if (
-                                entry.authMode == 2 /* Group */ &&
-                                entry.subjects != null &&
-                                entry.subjects!!.contains(groupID.toULong().toLong())
-                            ) {
-                                continue
-                            }
-                            sendEntry.add(entry)
-                            println("====================================")
-                            println("Matter :SendEntry$sendEntry")
-                            println("**************************************")
-                        }
-
-
-                        val newEntry = AccessControlClusterAccessControlEntryStruct(
-                            accessControl,
-                            2,
-                            arrayListOf(nodeIDSwitch),
-                            null,
-                            Optional.of(deviceController.fabricIndex.toUInt().toInt()),
-                            deviceController.fabricIndex.toUInt().toInt()
-                        )
-                        println("====================================")
-                        println("MATTER :newEntry$newEntry")
-                        sendEntry.add(newEntry)
-                        println("====================================")
-                        println("MATTER :Ready to SendEntry$sendEntry")
-                        bindSwitchViewModel.updateAclWriteProgress(matterBindedItemName, true)
-                        aclCluster.writeAclAttribute(
-                            object : ChipClusters.DefaultClusterCallback {
-                                override fun onError(e: Exception?) {
+                            override fun onError(e: Exception?) {
+                                if (!canProcessChipCallback()) return
+                                Timber.tag(TAG).e("ACL write failed on Light: ${e?.message}")
+                                matterLogListener()?.onMatterAclWriteResponse(false, e?.message)
+                                matterLogListener()?.onMatterSwitchLightBindingFailed(
+                                    "ACL Write",
+                                    e?.message ?: "ACL Write Error",
+                                )
+                                runOnUiThreadIfActive {
                                     removeProgress()
-                                    Timber.tag(TAG).d("onError : $e")
                                     showMessage("ACL Write Error")
                                     bindSwitchViewModel.setACLWriteError("ACL Write Error")
                                 }
-
-                                override fun onSuccess() {
-
-                                    Timber.tag(TAG).d("onResponse")
-                                    showMessage("Binding Success")
-                                    removeProgress()
-                                    bindSwitchViewModel.enableUnbindForDevice(matterBindedItemName)
-                                    bindSwitchViewModel.updateAclWriteProgress(
-                                        matterBindedItemName,
-                                        false
-                                    )
-                                    bindSwitchViewModel.updateDeviceBindingState(
-                                        matterBindedItemName,
-                                        inProgress = false,
-                                        success = true
-                                    )
-
-
-                                    // Persist final state
-                                    val cleanList = bindSwitchViewModel.deviceStates.value?.map {
-                                        it.copy(
-                                            isBindingInProgress = false,
-                                            isAclWriteInProgress = false
-                                        )
-                                    } ?: emptyList()
-
-                                    SharedPrefsUtils.saveDevicesToPref(
-                                        prefs,
-                                        cleanList as ArrayList<MatterScannedResultModel>
-                                    )
-                                    bindSwitchViewModel.setBindingStatus("Binded to $matterBindedItemName")
-                                }
-                            },
-                            sendEntry
-                        )
-                        aclCluster.writeAclAttribute(object : ChipClusters.DefaultClusterCallback {
-                            override fun onSuccess() {
-                                Timber.tag(TAG).d("onResponse")
-                                showMessage("Binding Success")
-                                removeProgress()
-                                bindSwitchViewModel.enableUnbindForDevice(matterBindedItemName)
-                                bindSwitchViewModel.updateAclWriteProgress(
-                                    matterBindedItemName,
-                                    false
-                                )
-                                bindSwitchViewModel.updateDeviceBindingState(
-                                    matterBindedItemName,
-                                    inProgress = false,
-                                    success = true
-                                )
-
-
-                                // Persist final state
-                                val cleanList = bindSwitchViewModel.deviceStates.value?.map {
-                                    it.copy(
-                                        isBindingInProgress = false,
-                                        isAclWriteInProgress = false
-                                    )
-                                } ?: emptyList()
-
-                                SharedPrefsUtils.saveDevicesToPref(
-                                    prefs,
-                                    cleanList as ArrayList<MatterScannedResultModel>
-                                )
-                                bindSwitchViewModel.setBindingStatus("Binded to $matterBindedItemName")
                             }
-
-                            override fun onError(error: Exception?) {
-                                removeProgress()
-                                Timber.tag(TAG).d("onError : $error")
-                                showMessage("ACL Write Error")
-                                bindSwitchViewModel.setACLWriteError("ACL Write Error")
-                            }
-                        }, sendEntry)
-                    }
+                        },
+                        aclWriteList,
+                    )
                 }
 
                 override fun onError(error: Exception?) {
-                    removeProgress()
-                    Timber.e("Failed to read ACL list: ${error?.message}")
-                    showMessage("Failed to read ACL: ${error?.message}")
+                    if (!canProcessChipCallback()) return
+                    Timber.tag(TAG).e("Failed to read ACL from Light: ${error?.message}")
+                    matterLogListener()?.onMatterSwitchLightBindingFailed(
+                        "ACL Read",
+                        error?.message ?: "Failed to read ACL",
+                    )
+                    runOnUiThreadIfActive {
+                        removeProgress()
+                        showMessage("Failed to read ACL: ${error?.message}")
+                    }
                 }
             })
-
         } catch (e: Exception) {
-            removeProgress()
-            Timber.e("Exception in sendAccessControl: ${e.message}")
-            showMessage("Error during ACL operation: ${e.message}")
+            if (!canProcessChipCallback()) return
+            Timber.tag(TAG).e(e, "bindSwitchToLight failed")
+            matterLogListener()?.onMatterSwitchLightBindingFailed(
+                "ACL Operation",
+                e.message ?: "Error during ACL operation",
+            )
+            runOnUiThreadIfActive {
+                removeProgress()
+                showMessage("Error during ACL operation: ${e.message}")
+            }
         }
     }
 
+    private fun logAclEntries(label: String, entries: List<AccessControlClusterAccessControlEntryStruct>) {
+        Timber.tag(TAG).d("====== $label (${entries.size} entries) ======")
+        entries.forEachIndexed { index, entry ->
+            Timber.tag(TAG).d(
+                "  ACL[$index] privilege=${entry.privilege}, authMode=${entry.authMode}, " +
+                    "subjects=${entry.subjects}, targets=${entry.targets}, " +
+                    "auxiliaryType=${entry.auxiliaryType}, fabricIndex=${entry.fabricIndex}"
+            )
+        }
+        Timber.tag(TAG).d("============================================")
+    }
 
-    private suspend fun getBindingClusterForDevice(): ChipClusters.BindingCluster {
-        return ChipClusters.BindingCluster(
-            ChipClient.getConnectedDevicePointer(requireContext(), nodeIDSwitch), SWITCH_END_POINT
+    private fun verifyAclAndWriteBinding(
+        aclCluster: ChipClusters.AccessControlCluster,
+        switchId: Long,
+    ) {
+        aclCluster.readAclAttribute(object :
+            ChipClusters.AccessControlCluster.AclAttributeCallback {
+            override fun onSuccess(value: MutableList<AccessControlClusterAccessControlEntryStruct>?) {
+                if (!canProcessChipCallback()) return
+                val switchHasAccess = value?.any { entry ->
+                    entry.subjects?.any { it.toLong() == switchId } == true
+                } ?: false
+                Timber.tag(TAG).d("ACL verify: switch authorized on Light = $switchHasAccess")
+                matterLogListener()?.onMatterAclVerify(switchHasAccess, switchId, nodeIDLight)
+                if (switchHasAccess) {
+                    scope.launch { writeBindingOnSwitch() }
+                } else {
+                    Timber.tag(TAG).e("ACL verify failed: switch not present on Light after write")
+                    matterLogListener()?.onMatterSwitchLightBindingFailed(
+                        "ACL Verify",
+                        "Switch not present on Light after ACL write",
+                    )
+                    runOnUiThreadIfActive {
+                        removeProgress()
+                        showMessage("ACL verification failed")
+                    }
+                }
+            }
+
+            override fun onError(error: Exception?) {
+                if (!canProcessChipCallback()) return
+                Timber.tag(TAG).w(
+                    "ACL verify read failed: ${error?.message}. Proceeding with binding anyway."
+                )
+                matterLogListener()?.onMatterAclVerify(false, switchId, nodeIDLight)
+                scope.launch { writeBindingOnSwitch() }
+            }
+        })
+    }
+
+    private suspend fun writeBindingOnSwitch() {
+        val switchId = switchNodeId()
+        val lightId = nodeIDLight
+        Timber.tag(TAG).d("Writing Binding on Switch (nodeId=$switchId) -> Light (nodeId=$lightId)")
+        try {
+            val switchPtr = ChipClient.getConnectedDevicePointer(requireContext(), switchId)
+            val aclCluster = ChipClusters.AccessControlCluster(switchPtr, ACL_CLUSTER_ENDPOINT)
+            aclCluster.readAclAttribute(object :
+                ChipClusters.AccessControlCluster.AclAttributeCallback {
+                override fun onSuccess(value: MutableList<AccessControlClusterAccessControlEntryStruct>?) {
+                    val switchFabricIndex = value?.firstOrNull()?.fabricIndex
+                        ?: deviceController.fabricIndex
+                    Timber.tag(TAG).d(
+                        "Switch device-side fabricIndex=$switchFabricIndex " +
+                            "(controller fabricIndex=${deviceController.fabricIndex})"
+                    )
+                    writeBindingOnSwitch(switchPtr, switchFabricIndex)
+                }
+
+                override fun onError(error: Exception?) {
+                    Timber.tag(TAG).w(
+                        "Failed to read Switch ACL for fabric index: ${error?.message}. " +
+                            "Falling back to controller fabricIndex ${deviceController.fabricIndex}"
+                    )
+                    writeBindingOnSwitch(switchPtr, deviceController.fabricIndex)
+                }
+            })
+        } catch (e: Exception) {
+            if (!canProcessChipCallback()) return
+            Timber.tag(TAG).e(e, "writeBindingOnSwitch failed")
+            matterLogListener()?.onMatterSwitchLightBindingFailed(
+                "Binding Write",
+                e.message ?: "Binding failed",
+            )
+            runOnUiThreadIfActive {
+                removeProgress()
+                showBindingMessage("Binding failed: ${e.message}")
+            }
+        }
+    }
+
+    private fun writeBindingOnSwitch(switchPtr: Long, fabricIndex: Int) {
+        val switchId = switchNodeId()
+        val lightId = nodeIDLight
+        val bindStruct = ChipStructs.BindingClusterTargetStruct(
+            Optional.of(lightId),
+            Optional.empty(),
+            Optional.empty(),
+            Optional.empty(),
+            null,
+        ).apply {
+            endpoint = Optional.of(LIGHT_END_POINT)
+            cluster = Optional.of(ON_OFF_CLUSTER_ID)
+            this.fabricIndex = fabricIndex
+        }
+
+        val bindingList = arrayListOf(bindStruct)
+        Timber.tag(TAG).d(
+            "Binding target: node=$lightId, endpoint=$LIGHT_END_POINT, " +
+                "cluster=$ON_OFF_CLUSTER_ID, fabricIndex=$fabricIndex"
         )
+
+        matterLogListener()?.onMatterBindingWriteSent(switchId, lightId, SWITCH_END_POINT)
+        val bindingCluster = ChipClusters.BindingCluster(switchPtr, SWITCH_END_POINT)
+        bindingCluster.writeBindingAttribute(
+            object : ChipClusters.DefaultClusterCallback {
+                override fun onError(error: Exception?) {
+                    if (!canProcessChipCallback()) return
+                    Timber.tag(TAG).e("Binding write failed: $error")
+                    matterLogListener()?.onMatterBindingWriteResponse(
+                        false,
+                        SWITCH_END_POINT,
+                        error?.message,
+                    )
+                    matterLogListener()?.onMatterSwitchLightBindingFailed(
+                        "Binding Write",
+                        error?.message ?: "Binding write failed",
+                    )
+                    runOnUiThreadIfActive {
+                        removeProgress()
+                        showBindingMessage("Error : $error")
+                    }
+                }
+
+                override fun onSuccess() {
+                    if (!canProcessChipCallback()) return
+                    Timber.tag(TAG).d("Binding write success on Switch")
+                    matterLogListener()?.onMatterBindingWriteResponse(true, SWITCH_END_POINT, null)
+                    matterLogListener()?.onMatterSwitchLightBindingComplete(
+                        switchId,
+                        lightId,
+                        SWITCH_END_POINT,
+                    )
+                    runOnUiThreadIfActive {
+                        BLEUtils.MATTER_IS_LIGHT_SWITCH_BIND_SUCCESSFUL = true
+                        handleBindingSuccess()
+                    }
+                }
+            },
+            bindingList,
+        )
+    }
+
+    private fun handleBindingSuccess() {
+        showMessage("Binding Success")
+        removeProgress()
+        bindSwitchViewModel.enableUnbindForDevice(matterBindedItemName)
+        bindSwitchViewModel.updateAclWriteProgress(matterBindedItemName, false)
+        bindSwitchViewModel.updateDeviceBindingState(
+            matterBindedItemName,
+            inProgress = false,
+            success = true,
+        )
+
+        val cleanList = bindSwitchViewModel.deviceStates.value?.map {
+            it.copy(isBindingInProgress = false, isAclWriteInProgress = false)
+        } ?: emptyList()
+
+        SharedPrefsUtils.saveDevicesToPref(
+            prefs,
+            cleanList as ArrayList<MatterScannedResultModel>,
+        )
+        bindSwitchViewModel.setBindingStatus("Binded to $matterBindedItemName")
     }
 
 
     private fun showMessage(message: String) {
         println("MATTER $message")
-        //requireActivity().runOnUiThread { binding.statusACLInfo.text = message }
-        requireActivity().runOnUiThread {
+        runOnUiThreadIfActive {
             Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
             if (message.equals("Binding Success", true)) {
                 prefs.edit().apply {
@@ -705,7 +842,9 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
     }
 
     private fun showErrorAndExit(message: String) {
+        if (!canProcessChipCallback()) return
         scope.launch(Dispatchers.Main) {
+            if (!canProcessChipCallback()) return@launch
             AlertDialog.Builder(requireContext())
                 .setTitle("Alert")
                 .setMessage(message)
@@ -728,8 +867,7 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
 
     private fun showBindingMessage(message: String) {
         println("MATTER $message")
-        //requireActivity().runOnUiThread { binding.statusBindingInfo.text = message }
-        requireActivity().runOnUiThread {
+        runOnUiThreadIfActive {
             Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
         }
     }
@@ -740,7 +878,9 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
 
         override fun onCommissioningComplete(nodeId: Long, errorCode: Long) {
             Timber.tag(TAG).d("onCommissioningComplete for nodeId $nodeId: $errorCode")
-            showMessage("Address update complete for nodeId $nodeId with code $errorCode")
+            if (canProcessChipCallback()) {
+                showMessage("Address update complete for nodeId $nodeId with code $errorCode")
+            }
         }
 
         override fun onNotifyChipConnectionClosed() {
@@ -761,9 +901,14 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
 
     companion object {
         const val SWITCH_END_POINT = 1
-        const val GROUPID = 0
+        const val LIGHT_END_POINT = 1
+        const val ON_OFF_CLUSTER_ID = 6L
+        const val ACL_CLUSTER_ENDPOINT = 0
+        const val ACL_OPERATE_PRIVILEGE = 3
+        const val ACL_CASE_AUTH_MODE = 2
         const val MATTER_BIND_ITEM_NAME = "matter_binded_name"
-        private val TAG = Companion::class.java.simpleName.toString()
+        private const val TAG = "MatterLightControlSwitchFragment"
+        private const val OFFLINE_DIALOG_TAG = "MessageDialog"
         fun newInstance(): MatterLightControlSwitchFragment =
             MatterLightControlSwitchFragment()
     }
@@ -789,10 +934,14 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
         bindingCluster.readBindingAttribute(object :
             ChipClusters.BindingCluster.BindingAttributeCallback {
             override fun onSuccess(bindings: MutableList<ChipStructs.BindingClusterTargetStruct>?) {
+                if (!canProcessChipCallback()) return
                 if (bindings.isNullOrEmpty()) {
-                    removeProgress()
-                    Timber.d("No bindings to remove")
-                    bindSwitchViewModel.cancelUnbindingInProgress(deviceName)
+                    runOnUiThreadIfActive {
+                        removeProgress()
+                        Timber.d("No bindings to remove")
+                        matterLogListener()?.onMatterSwitchLightUnbindFailed("No bindings to remove")
+                        bindSwitchViewModel.cancelUnbindingInProgress(deviceName)
+                    }
                     return
                 }
 
@@ -806,20 +955,33 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
 
                 Log.e("unBinding ACL List:", "${ArrayList(updatedBindings).toString()}")
 
-                // Write back the filtered list
+                matterLogListener()?.onMatterBindingWriteSent(
+                    sourceNodeId,
+                    targetNodeId,
+                    SWITCH_END_POINT,
+                )
                 bindingCluster.writeBindingAttribute(
                     object : ChipClusters.DefaultClusterCallback {
                         override fun onSuccess() {
-                            removeProgress()
-                            Timber.d("Unbinding success")
-                            requireActivity().runOnUiThread {
+                            if (!canProcessChipCallback()) return
+                            matterLogListener()?.onMatterBindingWriteResponse(
+                                true,
+                                SWITCH_END_POINT,
+                                null,
+                            )
+                            matterLogListener()?.onMatterSwitchLightUnbindComplete(
+                                sourceNodeId,
+                                SWITCH_END_POINT,
+                            )
+                            runOnUiThreadIfActive {
+                                removeProgress()
+                                Timber.d("Unbinding success")
                                 Toast.makeText(
                                     requireContext(),
                                     "Unbinding Success",
                                     Toast.LENGTH_LONG
                                 ).show()
 
-                                // After unbind succeeds
                                 val editor = prefs.edit()
                                 editor.remove(MATTER_BIND_ITEM_NAME)
                                 editor.remove("is_bind_successful")
@@ -831,20 +993,27 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
                                     inProgress = false
                                 )
 
-                                // Reset binding status text and UI
                                 bindSwitchViewModel.setBindingStatus(
                                     getString(R.string.binded_to_nothing)
                                 )
                                 bindSwitchViewModel.enableUnbindForDevice("")
                             }
-
                         }
 
                         override fun onError(e: Exception?) {
-                            removeProgress()
-                            Timber.e("Unbinding write failed: $e")
-                            bindSwitchViewModel.cancelUnbindingInProgress(deviceName)
-                            requireActivity().runOnUiThread {
+                            if (!canProcessChipCallback()) return
+                            matterLogListener()?.onMatterBindingWriteResponse(
+                                false,
+                                SWITCH_END_POINT,
+                                e?.message,
+                            )
+                            matterLogListener()?.onMatterSwitchLightUnbindFailed(
+                                e?.message ?: "Unbinding write failed",
+                            )
+                            runOnUiThreadIfActive {
+                                removeProgress()
+                                Timber.e("Unbinding write failed: $e")
+                                bindSwitchViewModel.cancelUnbindingInProgress(deviceName)
                                 Toast.makeText(
                                     requireContext(),
                                     "Unbinding write failed",
@@ -858,10 +1027,14 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
             }
 
             override fun onError(error: Exception?) {
-                Timber.e("Error reading binding attribute: $error")
-                removeProgress()
-                bindSwitchViewModel.cancelUnbindingInProgress(deviceName)
-                requireActivity().runOnUiThread {
+                if (!canProcessChipCallback()) return
+                matterLogListener()?.onMatterSwitchLightUnbindFailed(
+                    error?.message ?: "Error reading binding attribute",
+                )
+                runOnUiThreadIfActive {
+                    Timber.e("Error reading binding attribute: $error")
+                    removeProgress()
+                    bindSwitchViewModel.cancelUnbindingInProgress(deviceName)
                     Toast.makeText(requireContext(), "Unbinding write failed", Toast.LENGTH_LONG)
                         .show()
                 }
@@ -870,7 +1043,9 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
     }
 
     private fun removeProgress() {
+        if (!isAdded) return
         scope.launch(Dispatchers.Main) {
+            if (!isAdded) return@launch
             if (customProgressDialog?.isShowing == true) {
                 customProgressDialog?.dismiss()
             }
@@ -878,15 +1053,15 @@ class MatterLightControlSwitchFragment : Fragment(), (MatterScannedResultModel) 
     }
 
     private fun showMatterProgressDialog(message: String) {
+        if (!canProcessChipCallback()) return
         scope.launch(Dispatchers.Main) {
+            if (!canProcessChipCallback()) return@launch
             customProgressDialog = CustomProgressDialog(requireContext())
             customProgressDialog!!.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             customProgressDialog!!.setMessage(message)
             customProgressDialog!!.setCanceledOnTouchOutside(false)
             customProgressDialog!!.show()
         }
-
-
     }
 
 }

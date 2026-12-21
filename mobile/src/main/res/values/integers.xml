@@ -12,4 +12,5 @@
     <integer name="rssi_value_max_negative_range">-130</integer>
     <integer name="rssi_step_size">5</integer>
     <integer name="rssi_min_value">0</integer>
+	<integer name="device_selection_columns">3</integer>
 </resources>

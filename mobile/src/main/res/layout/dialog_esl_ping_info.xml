@@ -2,6 +2,7 @@
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     style="@style/dialog_card"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content" >
@@ -40,6 +41,33 @@
             app:layout_constraintTop_toBottomOf="@+id/esl_ping_message_title" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_delete_timed"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginStart="@dimen/dialog_loading_margin"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="@dimen/dialog_loading_margin"
+            android:insetBottom="0dp"
+            android:insetTop="0dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
+            android:text="@string/esl_delete_timed"
+            android:textAllCaps="false"
+            android:textColor="@color/silabs_redtheme_primary_color"
+            android:textSize="@dimen/dialog_button_text_size"
+            android:visibility="gone"
+            app:backgroundTint="@color/silabs_white"
+            app:cornerRadius="8dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/ping_message"
+            app:minHeight="0dp"
+            app:strokeColor="@color/silabs_redtheme_primary_color"
+            app:strokeWidth="1dp"
+            tools:visibility="visible" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/okButton"
             style="@style/Widget.MaterialComponents.Button"
             android:layout_width="wrap_content"
@@ -61,7 +89,7 @@
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@+id/ping_message"
+            app:layout_constraintTop_toBottomOf="@+id/btn_delete_timed"
             app:minHeight="0dp" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>

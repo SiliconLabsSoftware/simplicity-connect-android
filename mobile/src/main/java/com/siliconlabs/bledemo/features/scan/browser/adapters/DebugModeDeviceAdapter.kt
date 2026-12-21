@@ -23,6 +23,9 @@ import com.siliconlabs.bledemo.bluetooth.beacon_utils.eddystone.Constants
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.eddystone.TlmValidator
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.eddystone.UidValidator
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.eddystone.UrlValidator
+import com.siliconlabs.bledemo.bluetooth.beacon_utils.TrackerAdvertisementFormatter
+import com.siliconlabs.bledemo.bluetooth.beacon_utils.findhub.FindHubInfo
+import com.siliconlabs.bledemo.bluetooth.beacon_utils.findmy.FindMyInfo
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.ibeacon.IBeaconInfo
 import com.siliconlabs.bledemo.bluetooth.ble.BluetoothDeviceInfo
 import com.siliconlabs.bledemo.bluetooth.ble.ScanResultCompat
@@ -187,9 +190,7 @@ class DebugModeDeviceAdapter(
 
             viewBinding.apply {
                 manufacturerIcon.setImageDrawable(getManufacturerIcon(info.manufacturer))
-                deviceName.text =
-                    if (info.name.isEmpty()) itemView.context.getString(R.string.not_advertising_shortcut)
-                    else info.name
+                deviceName.text = info.getDisplayName(itemView.context)
                 tvDeviceAddress.text = context.getString(R.string.string_placeholder, info.address)
 
                 rssi.text = itemView.context.getString(R.string.unit_value_dbm, info.rssi)
@@ -216,8 +217,10 @@ class DebugModeDeviceAdapter(
             viewBinding.apply {
                 if (newState.isInfoExpanded != oldState.isInfoExpanded)
                     toggleDetails(shouldShowDetails = newState.isInfoExpanded)
-                if (newInfo.name != oldInfo.name) {
-                    deviceName.text = newInfo.name
+                val newDisplayName = newInfo.getDisplayName(context)
+                val oldDisplayName = oldInfo.getDisplayName(context)
+                if (newDisplayName != oldDisplayName) {
+                    deviceName.text = newDisplayName
                     tvIsConnectable.text = context.getString(
                         if (isEhSensor(newInfo) || !newInfo.isConnectable) R.string.non_connectible else R.string.connectible
                     )
@@ -314,6 +317,8 @@ class DebugModeDeviceAdapter(
                 BleFormat.I_BEACON -> iBeaconAdv(deviceInfo, rows)
                 BleFormat.EDDYSTONE -> eddystoneAdv(deviceInfo, rows)
                 BleFormat.ALT_BEACON -> altBeaconAdv(deviceInfo, rows)
+                BleFormat.FIND_MY -> findMyAdv(deviceInfo, rows)
+                BleFormat.FIND_HUB -> findHubAdv(deviceInfo, rows)
                 else -> {}
             }
 
@@ -452,6 +457,34 @@ class DebugModeDeviceAdapter(
                     }.toString()
                     rows.add(Pair("iBeacon data", info))
                 }
+        }
+
+        private fun findMyAdv(
+            deviceInfo: BluetoothDeviceInfo,
+            rows: MutableList<Pair<String, String>>
+        ) {
+            FindMyInfo.from(deviceInfo)?.let { findMyInfo ->
+                rows.add(
+                    Pair(
+                        context.getString(R.string.find_my_data),
+                        TrackerAdvertisementFormatter.formatFindMyDetails(context, findMyInfo)
+                    )
+                )
+            }
+        }
+
+        private fun findHubAdv(
+            deviceInfo: BluetoothDeviceInfo,
+            rows: MutableList<Pair<String, String>>
+        ) {
+            FindHubInfo.from(deviceInfo)?.let { findHubInfo ->
+                rows.add(
+                    Pair(
+                        context.getString(R.string.find_hub_data),
+                        TrackerAdvertisementFormatter.formatFindHubDetails(context, findHubInfo)
+                    )
+                )
+            }
         }
 
         private fun eddystoneAdv(

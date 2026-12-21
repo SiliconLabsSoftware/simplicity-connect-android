@@ -42,9 +42,11 @@ abstract class ScannerViewModel : ViewModel() {
         return currentInfo.apply {
             device = result.device!!
             scanInfo = result
+            rememberAdvertisedNameFrom(result)
+            // Connectable must be set before getBleFormat — Find Hub FEAA gating reads it.
+            isConnectable = result.isConnectable
             bleFormat = getBleFormat(shouldCheckAgain = true)
             rawData = ScanRecordParser.getRawAdvertisingDate(result.scanRecord?.bytes)
-            isConnectable = result.isConnectable
             count++
             if (timestampLast != 0L) {
                 setIntervalIfLower(result.timestampNanos - timestampLast)

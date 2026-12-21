@@ -22,8 +22,8 @@ class ProgressDialogWithSpinner(
     private var handler: Handler = Handler(Looper.getMainLooper())
 
     private val autoDismiss = Runnable {
-        if (isVisible) {
-            dismiss()
+        if (isAdded) {
+            dismissAllowingStateLoss()
         }
     }
 
@@ -31,8 +31,10 @@ class ProgressDialogWithSpinner(
         isCancelable = cancelable
     }
 
-    fun setCaption(@StringRes caption: Int) =
-        getString(caption).also { binding.dialogText.text = it }
+    fun setCaption(@StringRes caption: Int) {
+        if (!isAdded) return
+        binding.dialogText.text = getString(caption)
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -41,8 +43,10 @@ class ProgressDialogWithSpinner(
     }
 
     override fun dismiss() {
-        super.dismiss()
         handler.removeCallbacks(autoDismiss)
+        if (isAdded) {
+            dismissAllowingStateLoss()
+        }
     }
 
     override fun onCancel(dialog: DialogInterface) {

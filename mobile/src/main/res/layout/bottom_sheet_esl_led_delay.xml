@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_floating_sheet"
+    android:orientation="vertical">
+
+    <View
+        android:layout_width="36dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_bottom_sheet_handle" />
+
+    <TextView
+        android:id="@+id/tv_led_delay_title"
+        style="@style/Silabs_Rebranding_Title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:paddingStart="@dimen/matter_16dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="@dimen/matter_16dp"
+        android:paddingBottom="8dp"
+        android:text="@string/esl_schedule_led_delay_title"
+        android:textColor="@color/silabs_redtheme_subheader_text_color"
+        android:textSize="@dimen/text_size_L"
+        android:textStyle="bold" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/silabs_divider" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/btn_led_delay_5s"
+        style="@style/ButtonBorderlessRed"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/esl_led_delay_5s" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/silabs_divider" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/btn_led_delay_10s"
+        style="@style/ButtonBorderlessRed"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/esl_led_delay_10s" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/silabs_divider" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/btn_led_delay_30s"
+        style="@style/ButtonBorderlessRed"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/esl_led_delay_30s" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/silabs_divider" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/btn_led_delay_1m"
+        style="@style/ButtonBorderlessRed"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/esl_led_delay_1m" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/silabs_divider" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/btn_led_delay_5m"
+        style="@style/ButtonBorderlessRed"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/esl_led_delay_5m" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/silabs_divider" />
+
+    <androidx.appcompat.widget.AppCompatButton
+        android:id="@+id/btn_led_delay_cancel"
+        style="@style/ButtonBorderlessBlueActionSheet"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/button_cancel" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="16dp" />
+</LinearLayout>

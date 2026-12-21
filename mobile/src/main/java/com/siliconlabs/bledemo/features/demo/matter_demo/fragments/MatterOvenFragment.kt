@@ -18,16 +18,19 @@ import chip.devicecontroller.ChipClusters
 import chip.devicecontroller.ChipDeviceController
 import chip.devicecontroller.ChipStructs
 import chip.devicecontroller.ChipStructs.AccessControlClusterAccessControlEntryStruct
-import chip.devicecontroller.GetConnectedDeviceCallbackJni
 import com.siliconlabs.bledemo.R
-import com.siliconlabs.bledemo.bluetooth.beacon_utils.eddystone.Constants.SCAN_TIMER
 import com.siliconlabs.bledemo.databinding.FragmentMatterOvenBinding
 import com.siliconlabs.bledemo.features.demo.matter_demo.activities.MatterDemoActivity
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.RANGE_HOOD
+import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterActivityLogListener
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResultModel
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterLogValueFormatter
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterTitleMessageOkDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
@@ -63,6 +66,10 @@ class MatterOvenFragment : Fragment() {
     private var currentModeId: Int? = null
     private var statusPollingJob: Job? = null
     private var lastKnownOvenOn: Boolean? = null
+    private var lastLoggedOnOffState: Boolean? = null
+    private var onOffReadLogged = false
+    private var onOffSubscriptionStartedLogged = false
+    private var offlineWatcher: MatterOfflineWatcher? = null
 
 
     enum class OvenMode(val displayName: String) {
@@ -104,28 +111,37 @@ class MatterOvenFragment : Fragment() {
     }
 
     private suspend fun checkForDeviceStatus(): Boolean {
-        return withContext(Dispatchers.Default) {
-            deviceController.getConnectedDevicePointer(
-                ovenDeviceId,
-                object : GetConnectedDeviceCallbackJni.GetConnectedDeviceCallback {
-                    override fun onDeviceConnected(devicePointer: Long) {
-                        println("----DevicePointer:$devicePointer")
-                        model.isDeviceOnline = true
-                        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, ovenDeviceId, true)
-                    }
-
-                    override fun onConnectionFailure(nodeId: Long, error: java.lang.Exception?) {
-                        model.isDeviceOnline = false
-                        removeProgress()
-                        println("----nodeId:$nodeId")
-                        println("----error:${error!!.message}")
-                        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, ovenDeviceId, false)
-                        showMessageDialog()
-                    }
-                })
-            delay(SCAN_TIMER * COUNTDOWN_INTERVAL)
-            true
+        val context = context ?: return false
+        val connected = MatterDeviceReachability.isReachable(context, ovenDeviceId)
+        if (!isAdded) {
+            return false
         }
+        model.isDeviceOnline = connected
+        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, ovenDeviceId, connected)
+        if (connected) {
+            matterLogListener()?.onMatterDeviceConnected()
+        } else {
+            Timber.tag(TAG).w("Oven unreachable for nodeId $ovenDeviceId")
+            removeProgress()
+            showMessageDialog()
+        }
+        return connected
+    }
+
+    private fun startOfflineWatcher() {
+        offlineWatcher?.cancel()
+        offlineWatcher = MatterOfflineWatcher(
+            scope = viewLifecycleOwner.lifecycleScope,
+            context = requireContext(),
+            nodeId = ovenDeviceId,
+            isActive = { isAdded },
+            onOffline = {
+                model.isDeviceOnline = false
+                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, ovenDeviceId, false)
+                removeProgress()
+                showMessageDialog()
+            },
+        ).also { it.start() }
     }
 
     override fun onCreateView(
@@ -188,6 +204,7 @@ class MatterOvenFragment : Fragment() {
         }
 
         // Start background polling task for On/Off status
+        startOfflineWatcher()
         startStatusPolling()
 
         // Back handling
@@ -207,10 +224,14 @@ class MatterOvenFragment : Fragment() {
         }
     }
 
+    private fun matterLogListener(): MatterActivityLogListener? {
+        return activity as? MatterActivityLogListener
+    }
+
     override fun onDestroyView() {
-        super.onDestroyView()
-        // Stop background polling when view is destroyed
+        matterLogListener()?.onMatterOvenControlClosed()
         stopStatusPolling()
+        super.onDestroyView()
     }
 
     /**
@@ -227,6 +248,7 @@ class MatterOvenFragment : Fragment() {
                     delay(STATUS_POLL_INTERVAL_MS)
                 } catch (e: Exception) {
                     Timber.tag(TAG).e("MatBT Error in status polling: ${e.message}")
+                    offlineWatcher?.recordFailure()
                     delay(STATUS_POLL_INTERVAL_MS)
                 }
             }
@@ -239,6 +261,8 @@ class MatterOvenFragment : Fragment() {
     private fun stopStatusPolling() {
         statusPollingJob?.cancel()
         statusPollingJob = null
+        offlineWatcher?.cancel()
+        offlineWatcher = null
     }
 
     private fun setupPowerControls() {
@@ -281,6 +305,7 @@ class MatterOvenFragment : Fragment() {
                         SharedPrefsUtils.getOvenRangeHoodBinding(mPrefs, ovenDeviceId)
                     Timber.tag(TAG)
                         .d("MatBT Unbinding Oven (DeviceID: $ovenDeviceId) from RangeHood (DeviceID: $boundRangeHoodNodeId)")
+                    matterLogListener()?.onMatterOvenRangeHoodUnbindStarted(ovenDeviceId, boundRangeHoodNodeId)
                     SharedPrefsUtils.removeOvenRangeHoodBinding(mPrefs, ovenDeviceId)
                     rangeHoodDeviceId = null
                     scope.launch { unbindOvenFromRangeHood(boundRangeHoodNodeId) }
@@ -338,6 +363,7 @@ class MatterOvenFragment : Fragment() {
     private fun performBindingToRangeHood(selected: MatterScannedResultModel) {
         rangeHoodDeviceId = selected.deviceId
         SharedPrefsUtils.saveOvenRangeHoodBinding(mPrefs, ovenDeviceId, selected.deviceId)
+        matterLogListener()?.onMatterOvenRangeHoodBindingStarted(ovenDeviceId, selected.deviceId)
         Timber.tag(TAG)
             .d("Binding Oven (DeviceID: $ovenDeviceId) to RangeHood (DeviceID: ${selected.deviceId})")
         scope.launch { bindOvenToRangeHood(selected.deviceId) }
@@ -357,6 +383,7 @@ class MatterOvenFragment : Fragment() {
             unbindFromEndpoints(ovenPtr, BINDING_TRY_ENDPOINTS)
         } catch (e: Exception) {
             Timber.tag(TAG).e("MatBT unbindOvenFromRangeHood failed: ${e.message}")
+            matterLogListener()?.onMatterOvenRangeHoodUnbindFailed(e.message ?: "Unknown error")
         }
     }
 
@@ -367,6 +394,7 @@ class MatterOvenFragment : Fragment() {
     private fun unbindFromEndpoints(ovenPtr: Long, endpoints: List<Int>) {
         if (endpoints.isEmpty()) {
             Timber.tag(TAG).e("MatBT Binding cluster not found on any Oven endpoint for unbind")
+            matterLogListener()?.onMatterOvenRangeHoodUnbindFailed("Binding cluster not found on any Oven endpoint")
             requireActivity().runOnUiThread {
                 CustomToastManager.showError(requireContext(), "Unbind failed on all endpoints")
             }
@@ -377,12 +405,14 @@ class MatterOvenFragment : Fragment() {
         val remaining = endpoints.drop(1)
 
         Timber.tag(TAG).d("MatBT Unbinding: writing empty binding on Oven endpoint $endpoint")
+        matterLogListener()?.onMatterBindingWriteSent(ovenDeviceId, 0L, endpoint)
         try {
             val bindingCluster = ChipClusters.BindingCluster(ovenPtr, endpoint)
             bindingCluster.writeBindingAttribute(
                 object : ChipClusters.DefaultClusterCallback {
                     override fun onSuccess() {
                         Timber.tag(TAG).d("MatBT Unbinding successful on Oven endpoint $endpoint!")
+                        matterLogListener()?.onMatterOvenRangeHoodUnbindComplete(ovenDeviceId, endpoint)
                         requireActivity().runOnUiThread {
                             CustomToastManager.show(
                                 requireContext(),
@@ -401,10 +431,18 @@ class MatterOvenFragment : Fragment() {
 
                     override fun onError(e: Exception?) {
                         Timber.tag(TAG).w("Unbind on endpoint $endpoint failed: ${e?.message}")
+                        matterLogListener()?.onMatterBindingWriteResponse(
+                            false,
+                            endpoint,
+                            e?.message,
+                        )
                         if (remaining.isNotEmpty()) {
                             Timber.tag(TAG).d("Trying next endpoint: ${remaining[0]}")
                             unbindFromEndpoints(ovenPtr, remaining)
                         } else {
+                            matterLogListener()?.onMatterOvenRangeHoodUnbindFailed(
+                                e?.message ?: "Unbind failed on all endpoints",
+                            )
                             requireActivity().runOnUiThread {
                                 CustomToastManager.showError(
                                     requireContext(),
@@ -422,6 +460,10 @@ class MatterOvenFragment : Fragment() {
             Timber.tag(TAG).e("MatBT Exception unbinding endpoint $endpoint: ${e.message}")
             if (remaining.isNotEmpty()) {
                 unbindFromEndpoints(ovenPtr, remaining)
+            } else {
+                matterLogListener()?.onMatterOvenRangeHoodUnbindFailed(
+                    e.message ?: "Exception during unbind on endpoint $endpoint",
+                )
             }
         }
     }
@@ -495,16 +537,22 @@ class MatterOvenFragment : Fragment() {
                 override fun onSuccess(value: MutableList<AccessControlClusterAccessControlEntryStruct>?) {
                     Timber.tag(TAG).d("MatBT ====== ACL READ from RangeHood ======")
                     Timber.tag(TAG).d("MatBT Entries count: ${value?.size ?: 0}")
+                    matterLogListener()?.onMatterAclRead(rangeHoodNodeId, value?.size ?: 0)
                     value?.forEachIndexed { index, entry ->
                         Timber.tag(TAG).d(
                             "MatBT  ACL[$index] privilege=${entry.privilege}, authMode=${entry.authMode}, " +
-                                    "subjects=${entry.subjects}, targets=${entry.targets}, fabricIndex=${entry.fabricIndex}"
+                                    "subjects=${entry.subjects}, targets=${entry.targets}, " +
+                                    "auxiliaryType=${entry.auxiliaryType}, fabricIndex=${entry.fabricIndex}"
                         )
                     }
                     Timber.tag(TAG).d("MatBT ====================================")
 
                     if (value.isNullOrEmpty()) {
                         Timber.tag(TAG).e("MatBT RangeHood ACL is empty or invalid")
+                        matterLogListener()?.onMatterOvenRangeHoodBindingFailed(
+                            BINDING_PHASE_ACL_READ,
+                            "RangeHood ACL is empty or invalid",
+                        )
                         requireActivity().runOnUiThread {
                             CustomToastManager.showError(
                                 requireContext(),
@@ -523,9 +571,13 @@ class MatterOvenFragment : Fragment() {
                     if (ovenAlreadyAuthorized) {
                         Timber.tag(TAG)
                             .d("MatBT Oven already authorized on RangeHood. Writing binding directly.")
+                        matterLogListener()?.onMatterAclVerify(true, ovenDeviceId, rangeHoodNodeId)
                         scope.launch { writeBindingOnOven(rangeHoodNodeId) }
                         return
                     }
+
+                    val rangeHoodFabricIndex = value.firstOrNull()?.fabricIndex
+                        ?: deviceController.fabricIndex
 
                     // Preserve existing ACL entries as-is (matching Switch-Light pattern).
                     // Reconstructing entries can lose data and — critically — setting
@@ -536,15 +588,15 @@ class MatterOvenFragment : Fragment() {
                         aclWriteList.add(entry)
                     }
 
-                    // Add Oven entry: targets=null grants unrestricted access
-                    // (matching MatterLightControlSwitchFragment pattern)
+                    // Add Oven entry: targets=null grants unrestricted access.
+                    // auxiliaryType must be empty for CASE auth mode entries.
                     val ovenEntry = AccessControlClusterAccessControlEntryStruct(
                         ACL_OPERATE_PRIVILEGE,
                         ACL_CASE_AUTH_MODE,
                         arrayListOf(ovenDeviceId),
                         null,
-                        Optional.of(deviceController.fabricIndex),
-                        deviceController.fabricIndex
+                        Optional.empty(),
+                        rangeHoodFabricIndex,
                     )
                     aclWriteList.add(ovenEntry)
 
@@ -552,21 +604,33 @@ class MatterOvenFragment : Fragment() {
                     aclWriteList.forEachIndexed { index, entry ->
                         Timber.tag(TAG).d(
                             "MatBT  ACL[$index] privilege=${entry.privilege}, authMode=${entry.authMode}, " +
-                                    "subjects=${entry.subjects}, targets=${entry.targets}, fabricIndex=${entry.fabricIndex}"
+                                    "subjects=${entry.subjects}, targets=${entry.targets}, " +
+                                    "auxiliaryType=${entry.auxiliaryType}, fabricIndex=${entry.fabricIndex}"
                         )
                     }
                     Timber.tag(TAG).d("====================================")
+                    matterLogListener()?.onMatterAclWriteSent(
+                        rangeHoodNodeId,
+                        ovenDeviceId,
+                        aclWriteList.size,
+                    )
                     aclCluster.writeAclAttribute(
                         object : ChipClusters.DefaultClusterCallback {
                             override fun onSuccess() {
                                 Timber.tag(TAG)
                                     .d("MatBT Step 1 done: ACL write success on RangeHood")
+                                matterLogListener()?.onMatterAclWriteResponse(true, null)
                                 verifyAclAndWriteBinding(aclCluster, rangeHoodNodeId)
                             }
 
                             override fun onError(e: Exception?) {
                                 Timber.tag(TAG)
                                     .e("MatBT ACL write failed on RangeHood: ${e?.message}")
+                                matterLogListener()?.onMatterAclWriteResponse(false, e?.message)
+                                matterLogListener()?.onMatterOvenRangeHoodBindingFailed(
+                                    BINDING_PHASE_ACL_WRITE,
+                                    e?.message ?: "ACL write failed",
+                                )
                                 requireActivity().runOnUiThread {
                                     CustomToastManager.showError(
                                         requireContext(),
@@ -582,6 +646,10 @@ class MatterOvenFragment : Fragment() {
 
                 override fun onError(error: Exception?) {
                     Timber.tag(TAG).e("Failed to read ACL from RangeHood: ${error?.message}")
+                    matterLogListener()?.onMatterOvenRangeHoodBindingFailed(
+                        BINDING_PHASE_ACL_READ,
+                        error?.message ?: "Failed to read RangeHood ACL",
+                    )
                     requireActivity().runOnUiThread {
 //                        Toast.makeText(
 //                            requireContext(),
@@ -598,6 +666,10 @@ class MatterOvenFragment : Fragment() {
             })
         } catch (e: Exception) {
             Timber.tag(TAG).e("bindOvenToRangeHood failed: ${e.message}")
+            matterLogListener()?.onMatterOvenRangeHoodBindingFailed(
+                BINDING_PHASE_ACL_READ,
+                e.message ?: "bindOvenToRangeHood failed",
+            )
         }
     }
 
@@ -630,12 +702,17 @@ class MatterOvenFragment : Fragment() {
                 Timber.tag(TAG)
                     .d("MatBT Oven (DeviceID: $ovenDeviceId) authorized on RangeHood: $ovenHasAccess")
                 Timber.tag(TAG).d("====================================================")
+                matterLogListener()?.onMatterAclVerify(ovenHasAccess, ovenDeviceId, rangeHoodNodeId)
 
                 if (ovenHasAccess) {
                     scope.launch { writeBindingOnOven(rangeHoodNodeId) }
                 } else {
                     Timber.tag(TAG)
                         .e("MatBT ACL verify failed: Oven not found in RangeHood ACL after write!")
+                    matterLogListener()?.onMatterOvenRangeHoodBindingFailed(
+                        BINDING_PHASE_ACL_VERIFY,
+                        "Oven not found in RangeHood ACL after write",
+                    )
                     requireActivity().runOnUiThread {
 //                        Toast.makeText(
 //                            requireContext(),
@@ -697,6 +774,10 @@ class MatterOvenFragment : Fragment() {
             })
         } catch (e: Exception) {
             Timber.tag(TAG).e("MatBT writeBindingOnOven failed: ${e.message}")
+            matterLogListener()?.onMatterOvenRangeHoodBindingFailed(
+                BINDING_PHASE_BINDING_WRITE,
+                e.message ?: "writeBindingOnOven failed",
+            )
         }
     }
 
@@ -752,6 +833,10 @@ class MatterOvenFragment : Fragment() {
     ) {
         if (endpoints.isEmpty()) {
             Timber.tag(TAG).e("MatBT Binding cluster not found on any Oven endpoint")
+            matterLogListener()?.onMatterOvenRangeHoodBindingFailed(
+                BINDING_PHASE_BINDING_WRITE,
+                "Binding cluster not found on any Oven endpoint",
+            )
             requireActivity().runOnUiThread {
 
                 CustomToastManager.showError(
@@ -768,12 +853,19 @@ class MatterOvenFragment : Fragment() {
 
         Timber.tag(TAG)
             .d("Writing Binding on Oven endpoint $endpoint: target RangeHood $rangeHoodNodeId endpoint $RANGEHOOD_ON_OFF_ENDPOINT")
+        matterLogListener()?.onMatterBindingWriteSent(ovenDeviceId, rangeHoodNodeId, endpoint)
         try {
             val bindingCluster = ChipClusters.BindingCluster(ovenPtr, endpoint)
             bindingCluster.writeBindingAttribute(
                 object : ChipClusters.DefaultClusterCallback {
                     override fun onSuccess() {
                         Timber.tag(TAG).d("Binding successful on Oven endpoint $endpoint!")
+                        matterLogListener()?.onMatterBindingWriteResponse(true, endpoint, null)
+                        matterLogListener()?.onMatterOvenRangeHoodBindingComplete(
+                            ovenDeviceId,
+                            rangeHoodNodeId,
+                            endpoint,
+                        )
                         requireActivity().runOnUiThread {
                             updateRangeHoodButtonState()
                             MatterTitleMessageOkDialogFragment.newInstance(
@@ -796,6 +888,7 @@ class MatterOvenFragment : Fragment() {
                     override fun onError(e: Exception?) {
                         Timber.tag(TAG)
                             .w("MatBT Binding failed on endpoint $endpoint: ${e?.message}")
+                        matterLogListener()?.onMatterBindingWriteResponse(false, endpoint, e?.message)
                         if (remaining.isNotEmpty()) {
                             Timber.tag(TAG).d("MatBT Trying next endpoint: ${remaining[0]}")
                             writeBindingOnEndpoints(
@@ -805,6 +898,10 @@ class MatterOvenFragment : Fragment() {
                                 rangeHoodNodeId
                             )
                         } else {
+                            matterLogListener()?.onMatterOvenRangeHoodBindingFailed(
+                                BINDING_PHASE_BINDING_WRITE,
+                                e?.message ?: "Binding failed on all endpoints",
+                            )
                             requireActivity().runOnUiThread {
                                 CustomToastManager.showError(
                                     requireContext(),
@@ -821,6 +918,11 @@ class MatterOvenFragment : Fragment() {
             Timber.tag(TAG).w("MatBT Exception on endpoint $endpoint: ${e.message}")
             if (remaining.isNotEmpty()) {
                 writeBindingOnEndpoints(ovenPtr, bindingList, remaining, rangeHoodNodeId)
+            } else {
+                matterLogListener()?.onMatterOvenRangeHoodBindingFailed(
+                    BINDING_PHASE_BINDING_WRITE,
+                    e.message ?: "Exception during binding on endpoint $endpoint",
+                )
             }
         }
     }
@@ -1049,6 +1151,7 @@ class MatterOvenFragment : Fragment() {
 
     private val onBackPressedCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
+            if (this@MatterOvenFragment.consumeMatterActivityLogBack()) return
             if (isAdded) {
                 if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
                     requireActivity().supportFragmentManager.popBackStack()
@@ -1081,10 +1184,17 @@ class MatterOvenFragment : Fragment() {
     }
 
     private suspend fun sendOnCommandClick() {
+        val onCommand = MatterLogValueFormatter.onOffStateOn(requireContext())
+        matterLogListener()?.onMatterOnOffCommandSent(onCommand)
         getOnOffClusterForDevice().on(object : ChipClusters.DefaultClusterCallback {
             override fun onSuccess() {
                 viewModel.setOvenOnStatus(true)
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, ovenDeviceId, true)
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = onCommand,
+                    result = "Success",
+                    state = onCommand,
+                )
                 Timber.tag(TAG)
                     .d("MatBT Oven ON success — sending RangeHood Fan ON + reading RangeHood status")
                 viewModel.setRangeHoodLightStatus(true)
@@ -1098,16 +1208,28 @@ class MatterOvenFragment : Fragment() {
             override fun onError(ex: Exception) {
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, ovenDeviceId, false)
                 Timber.tag(TAG).e("ON command failure: $ex")
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = onCommand,
+                    result = "Failed",
+                    state = getString(R.string.unknown),
+                )
                 showMessageDialog()
             }
         })
     }
 
     private suspend fun sendOffCommandClick() {
+        val offCommand = MatterLogValueFormatter.onOffStateOff(requireContext())
+        matterLogListener()?.onMatterOnOffCommandSent(offCommand)
         getOnOffClusterForDevice().off(object : ChipClusters.DefaultClusterCallback {
             override fun onSuccess() {
                 viewModel.setOvenOnStatus(false)
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, ovenDeviceId, true)
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = offCommand,
+                    result = "Success",
+                    state = offCommand,
+                )
                 Timber.tag(TAG)
                     .d("MatBT Oven OFF success — sending RangeHood Fan OFF + reading RangeHood status")
                 viewModel.setRangeHoodLightStatus(false)
@@ -1121,6 +1243,11 @@ class MatterOvenFragment : Fragment() {
             override fun onError(ex: Exception) {
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, ovenDeviceId, false)
                 Timber.tag(TAG).e("OFF command failure: $ex")
+                matterLogListener()?.onMatterOnOffCommandResponse(
+                    command = offCommand,
+                    result = "Failed",
+                    state = getString(R.string.unknown),
+                )
                 showMessageDialog()
             }
         })
@@ -1177,12 +1304,18 @@ class MatterOvenFragment : Fragment() {
 
     private suspend fun sendModeCommand(mode: OvenMode) {
         val modeValue = getModeValue(mode)
+        matterLogListener()?.onMatterOvenModeCommandSent(modeValue, mode.displayName)
         getOvenModeCluster().changeToMode(
             object : ChipClusters.OvenModeCluster.ChangeToModeResponseCallback {
                 override fun onSuccess(status: Int, statusText: java.util.Optional<String?>) {
                     if (status == 0) {
                         selectedMode = mode
                         currentModeId = modeValue
+                        matterLogListener()?.onMatterOvenModeCommandResponse(
+                            modeValue,
+                            "Success",
+                            mode.displayName,
+                        )
                         requireActivity().runOnUiThread {
                             val modeButtons = mapOf(
                                 OvenMode.BAKE to binding.btnModeBake,
@@ -1199,11 +1332,21 @@ class MatterOvenFragment : Fragment() {
                         }
                         SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, ovenDeviceId, true)
                     } else {
+                        matterLogListener()?.onMatterOvenModeCommandResponse(
+                            modeValue,
+                            "Failure: status $status",
+                            mode.displayName,
+                        )
                         Timber.tag(TAG).w("ChangeToMode returned non-zero status: $status")
                     }
                 }
 
                 override fun onError(ex: Exception) {
+                    matterLogListener()?.onMatterOvenModeCommandResponse(
+                        modeValue,
+                        "Failure",
+                        mode.displayName,
+                    )
                     SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, ovenDeviceId, false)
                     Timber.tag(TAG).e("ChangeToMode command failure: $ex")
                     showMessageDialog()
@@ -1247,7 +1390,7 @@ class MatterOvenFragment : Fragment() {
             ChipClusters.BooleanAttributeCallback {
 
             override fun onError(exc: Exception) {
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, ovenDeviceId, false)
+                offlineWatcher?.recordFailure()
                 Timber.tag(TAG).e("Read OnOff attribute failure: $exc")
                 requireActivity().runOnUiThread {
                     CustomToastManager.showError(
@@ -1259,9 +1402,27 @@ class MatterOvenFragment : Fragment() {
             }
 
             override fun onSuccess(value: Boolean) {
+                offlineWatcher?.recordSuccess()
                 val ovenOn = value ?: false
                 viewModel.setOvenOnStatus(ovenOn)
                 SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, ovenDeviceId, true)
+                val state = MatterLogValueFormatter.onOffStateLabel(requireContext(), ovenOn)
+                when {
+                    !onOffReadLogged -> {
+                        onOffReadLogged = true
+                        matterLogListener()?.onMatterOnOffStateReceived(state, "Read")
+                        lastLoggedOnOffState = ovenOn
+                        if (!onOffSubscriptionStartedLogged) {
+                            onOffSubscriptionStartedLogged = true
+                            matterLogListener()?.onMatterOnOffSubscriptionStarted()
+                        }
+                    }
+
+                    lastLoggedOnOffState != ovenOn -> {
+                        lastLoggedOnOffState = ovenOn
+                        matterLogListener()?.onMatterOnOffStateReceived(state, "Subscription")
+                    }
+                }
 
                 if (lastKnownOvenOn != ovenOn) {
                     Timber.tag(TAG).d(
@@ -1514,6 +1675,11 @@ class MatterOvenFragment : Fragment() {
         const val ACL_OPERATE_PRIVILEGE = 3
         const val ACL_CASE_AUTH_MODE = 2
         //const val FABRIC_INDEX = 1
+
+        private const val BINDING_PHASE_ACL_READ = "ACL Read"
+        private const val BINDING_PHASE_ACL_WRITE = "ACL Write"
+        private const val BINDING_PHASE_ACL_VERIFY = "ACL Verify"
+        private const val BINDING_PHASE_BINDING_WRITE = "Binding Write"
 
         const val ARG_DEVICE_MODEL = "ARG_DEVICE_MODEL"
         private const val STATUS_POLL_INTERVAL_MS = 5000L

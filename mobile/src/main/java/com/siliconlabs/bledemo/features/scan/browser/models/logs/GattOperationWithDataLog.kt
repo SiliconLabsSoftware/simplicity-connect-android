@@ -13,6 +13,10 @@ class GattOperationWithDataLog(
         private val value: ByteArray?
 ) : GattOperationLog(gatt, type) {
 
+    val characteristicUuid: UUID get() = uuid
+    val dataValue: ByteArray? get() = value
+    val operationStatus: Int? get() = status
+
     override fun generateLogInfo(): String {
         return StringBuilder().apply {
             append(parseType())

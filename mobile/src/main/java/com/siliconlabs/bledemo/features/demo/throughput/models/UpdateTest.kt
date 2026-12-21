@@ -9,24 +9,32 @@ import com.siliconlabs.bledemo.features.demo.throughput.viewmodels.ThroughputVie
 import java.util.concurrent.Executors
 
 @SuppressLint("MissingPermission")
-class UpdateTest(private val service: BluetoothService?,
-                 private val viewModel: ThroughputViewModel,
-                 withNotifications: Boolean) {
+class UpdateTest(
+    private val service: BluetoothService?,
+    private val viewModel: ThroughputViewModel,
+    withNotifications: Boolean,
+) {
 
     private var sentPacketsCounter = 0
     private var payload = byteArrayOf()
     private var uploadCharacteristic: BluetoothGattCharacteristic? = null
     private var uploadMode = Mode.Indications
+    private val usesNotifications = withNotifications
     private var notificationTimestamps = mutableListOf<Long>()
     private var neededNotificationDelay: Long = 0
     private val executor = Executors.newSingleThreadExecutor()
 
     init {
         setStates(withNotifications)
-        preparePayload()
-        viewModel.toggleTestState(toggleOn = true, isUpload = true)
-        transmitTestStateChange(true)
+        val packetSize = calculatePacketSize()
+        if (packetSize != null) {
+            preparePayload(packetSize)
+            viewModel.toggleTestState(toggleOn = true, isUpload = true)
+            transmitTestStateChange(true)
+        }
     }
+
+    fun usesNotifications(): Boolean = usesNotifications
 
 
     fun stopTransmitting() {
@@ -52,14 +60,15 @@ class UpdateTest(private val service: BluetoothService?,
 
     private fun setStates(isNotificationsChecked: Boolean) {
         uploadMode = if (isNotificationsChecked) Mode.Notifications else Mode.Indications
+        viewModel.setUploadUsesNotifications(isNotificationsChecked)
         uploadCharacteristic = getLocalThroughputCharacteristic(
                 if (isNotificationsChecked) GattCharacteristic.ThroughputNotifications
                 else GattCharacteristic.ThroughputIndications
         )
     }
 
-    private fun preparePayload() : ByteArray {
-        payload = ByteArray(calculatePacketSize())
+    private fun preparePayload(packetSize: Int): ByteArray {
+        payload = ByteArray(packetSize)
         payload[0] = 0
         for (i in 1 until payload.size) {
             /* Payload format suggested by embedded side. */
@@ -68,9 +77,9 @@ class UpdateTest(private val service: BluetoothService?,
         return payload
     }
 
-    private fun calculatePacketSize() : Int {
-        val mtu = viewModel.mtuSize.value!!
-        val pdu = viewModel.pduSize.value!!
+    private fun calculatePacketSize(): Int? {
+        val mtu = viewModel.mtuSize.value ?: return null
+        val pdu = viewModel.pduSize.value ?: return null
         return when (uploadMode) {
             Mode.Indications -> mtu - GATT_HEADER_SIZE
             Mode.Notifications -> {

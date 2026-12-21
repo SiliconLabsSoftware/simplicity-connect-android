@@ -26,12 +26,23 @@
         android:background="@color/silabs_redtheme_tool_bar_color"
         android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
         app:navigationIconTint="@color/silabs_white"
+        app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
         app:titleCentered="false"
         app:titleTextAppearance="@style/TextAppearance.ToolbarTitle"
-        app:titleTextColor="@color/silabs_white" />
+        app:titleTextColor="@color/silabs_white">
 
-    <!-- Figma: empty space below card — card anchored top + horizontal center -->
+        <include layout="@layout/include_toolbar_show_logs" />
+    </com.google.android.material.appbar.MaterialToolbar>
+
     <FrameLayout
+        android:id="@+id/log_fragment_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/demo_content_container"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
@@ -108,17 +119,16 @@
 
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/calibrate"
-
-                    android:layout_gravity="center_horizontal|center_vertical|center"
+                    style="@style/tb_robo_medium_18dp_white"
                     android:layout_width="122dp"
                     android:layout_height="@dimen/matter_30dp"
+                    android:layout_gravity="center_horizontal|center_vertical|center"
                     android:layout_marginTop="@dimen/space_M"
                     android:layout_marginBottom="@dimen/matter_20dp"
                     android:background="@drawable/motion_calibrate_button_bg"
                     android:minHeight="@dimen/motion_calibrate_min_height"
                     android:text="@string/motion_calibrate"
-                    android:textAllCaps="false"
-                    style="@style/tb_robo_medium_18dp_white" />
+                    android:textAllCaps="false" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </FrameLayout>

@@ -40,6 +40,7 @@ class MatterScannedResultAdapter(
             holder.itemView.isEnabled = true
             holder.itemView.isClickable = true
 
+            holder.binding.imageView.clearColorFilter()
             holder.binding.root.alpha = 1.0f // Set alpha to 1 for enabled rows
         } else {
             holder.binding.root.alpha = 0.5f

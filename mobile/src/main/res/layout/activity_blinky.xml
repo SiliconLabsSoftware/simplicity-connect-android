@@ -1,54 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Fake Status Bar View -->
-    <View
-        android:id="@+id/fakeStatusBar"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_alignParentTop="true"
-        android:background="@color/silabs_redtheme_status_bar_color" />
-
-    <View
-        android:id="@+id/statusBarToolbarSeparator"
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/matter_1dp"
-        android:layout_below="@id/fakeStatusBar"
-        android:background="@color/grey" />
-
-    <!-- Toolbar just below fake status bar -->
-    <androidx.appcompat.widget.Toolbar
-        android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:layout_below="@id/statusBarToolbarSeparator"
-        android:background="@color/silabs_redtheme_tool_bar_color"
-        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar" />
-
-    <!-- Main fragment container below Toolbar -->
-    <androidx.fragment.app.FragmentContainerView
-        android:id="@+id/fragment_container"
-        android:name="com.siliconlabs.bledemo.features.demo.blinky.fragments.BlinkyFragment"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_below="@id/toolbar" />
-
-    <!-- Bottom container (status fragment) -->
-    <LinearLayout
-        android:layout_marginBottom="@dimen/matter_50dp"
-        android:id="@+id/thunderboard_fragment_container"
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/toolbar_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_alignParentBottom="true"
-        android:visibility="gone">
+        android:layout_alignParentTop="true"
+        android:elevation="@dimen/matter_8dp">
 
-        <fragment
-            android:id="@+id/status_fragment"
-            android:name="com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.fragments.StatusFragment"
+        <View
+            android:id="@+id/fakeStatusBar"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:background="@color/silabs_redtheme_status_bar_color"
+            app:layout_constraintBottom_toTopOf="@+id/statusBarToolbarSeparator"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <View
+            android:id="@+id/statusBarToolbarSeparator"
+            android:layout_width="0dp"
+            android:layout_height="@dimen/matter_1dp"
+            android:background="@color/grey"
+            app:layout_constraintBottom_toTopOf="@id/toolbar"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/fakeStatusBar" />
+
+        <androidx.appcompat.widget.Toolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="@color/silabs_redtheme_tool_bar_color"
+            android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/statusBarToolbarSeparator"
+            app:popupTheme="@style/ThemeOverlay.AppCompat.Light" />
+
+        <ImageView
+            android:id="@+id/showLogs"
+            android:layout_width="@dimen/matter_36dp"
+            android:layout_height="@dimen/matter_36dp"
+            android:layout_marginEnd="@dimen/matter_15dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="@string/activity_log"
+            android:focusable="true"
+            android:padding="@dimen/matter_5dp"
+            android:scaleType="fitCenter"
+            app:layout_constraintBottom_toBottomOf="@id/toolbar"
+            app:layout_constraintEnd_toEndOf="@id/toolbar"
+            app:layout_constraintTop_toTopOf="@id/toolbar"
+            app:srcCompat="@drawable/redesign_ic_menu_device_services_logs"
+            app:tint="@color/silabs_white" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <FrameLayout
+        android:id="@+id/log_fragment_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_below="@id/toolbar_container"
+        android:visibility="gone" />
+
+    <RelativeLayout
+        android:id="@+id/demo_content_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_below="@id/toolbar_container">
+
+        <androidx.fragment.app.FragmentContainerView
+            android:id="@+id/fragment_container"
+            android:name="com.siliconlabs.bledemo.features.demo.blinky.fragments.BlinkyFragment"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
-    </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/thunderboard_fragment_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentBottom="true"
+            android:layout_marginBottom="@dimen/matter_50dp"
+            android:visibility="gone">
+
+            <fragment
+                android:id="@+id/status_fragment"
+                android:name="com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.fragments.StatusFragment"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </LinearLayout>
+    </RelativeLayout>
 </RelativeLayout>

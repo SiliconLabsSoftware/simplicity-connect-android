@@ -36,6 +36,10 @@ import com.siliconlabs.bledemo.features.demo.channel_sounding.activities.Reflect
 import com.siliconlabs.bledemo.features.demo.channel_sounding.gatt.DigitalKeyGattClient
 import com.siliconlabs.bledemo.features.demo.channel_sounding.gatt.DigitalKeyGattResolver
 import com.siliconlabs.bledemo.features.demo.channel_sounding.gatt.DigitalKeyGattSubscription
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogGattRequestLogger
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import timber.log.Timber
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -57,7 +61,11 @@ import java.util.concurrent.CopyOnWriteArrayList
  * [onDestroy].
  */
 @SuppressLint("MissingPermission")
+@AndroidEntryPoint
 class ReflectorProximityForegroundService : Service() {
+
+    @Inject lateinit var activityLogRepository: ActivityLogRepository
+    @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
 
     private val binder = LocalBinder()
     private val listeners = CopyOnWriteArrayList<ReflectorMonitoringListener>()
@@ -98,54 +106,54 @@ class ReflectorProximityForegroundService : Service() {
     private var sessionLostNotified: Boolean = false
     private var sessionRestoreTimeoutRunnable: Runnable? = null
 
-    private val digitalKeySubscription = DigitalKeyGattSubscription(
-        logTag = TAG,
-        mainHandler = mainHandler,
-        listener = object : DigitalKeyGattSubscription.Listener {
-            override fun onSubscribed(gatt: BluetoothGatt) {
-                val restoringFromRangeLoss = rangeLossOutageActive
-                setPhase(DigitalKeyConnectionPhase.STARTING_RANGING, null)
-                listeners.forEach { it.onDigitalKeyNotifySubscribed(true) }
-                startCsReflectorIfPossible(gatt.device)
-                val csActive = csRangingController.isRunning()
-                listeners.forEach { it.onCsReflectorActive(csActive) }
-                sessionReachedLive = true
-                setPhase(
-                    DigitalKeyConnectionPhase.LIVE,
-                    if (csActive) null else getString(R.string.reflector_dashboard_cs_reflector_inactive)
-                )
-                if (restoringFromRangeLoss) {
-                    notifySessionRestored()
-                }
-            }
+    private lateinit var digitalKeySubscription: DigitalKeyGattSubscription
 
-            override fun onSubscribeFailed(reason: String, recoverable: Boolean) {
-                Timber.tag(TAG).w("DigitalKey subscribe failed: %s recoverable=%s", reason, recoverable)
-                val needsRePair = reason.contains("re-pair", ignoreCase = true)
-                if (sessionReachedLive && (!recoverable || needsRePair)) {
-                    notifySessionLost("subscribeFailed:$reason")
-                    return
-                }
-                if (recoverable && discoverRetryCount < MAX_DISCOVER_RETRIES) {
-                    setPhase(DigitalKeyConnectionPhase.DISCOVERING, reason)
-                    val g = bluetoothGatt
-                    if (g != null && isGattConnected()) {
-                        scheduleDiscoverRetry(g, "subscribeFail")
-                        return
-                    }
-                }
-                setPhase(DigitalKeyConnectionPhase.SETUP_FAILED, reason)
-                listeners.forEach {
-                    it.onDigitalKeyNotifySubscribed(false)
-                    it.onDigitalKeyGattUnavailable(recoverable, reason)
-                }
-            }
-
-            override fun onLockState(state: ReflectorDigitalKeyLockState, source: String) {
-                applyLockState(state, source)
+    private val digitalKeySubscriptionListener = object : DigitalKeyGattSubscription.Listener {
+        override fun onSubscribed(gatt: BluetoothGatt) {
+            val restoringFromRangeLoss = rangeLossOutageActive
+            setPhase(DigitalKeyConnectionPhase.STARTING_RANGING, null)
+            listeners.forEach { it.onDigitalKeyNotifySubscribed(true) }
+            startCsReflectorIfPossible(gatt.device)
+            val csActive = csRangingController.isRunning()
+            listeners.forEach { it.onCsReflectorActive(csActive) }
+            sessionReachedLive = true
+            setPhase(
+                DigitalKeyConnectionPhase.LIVE,
+                if (csActive) null else getString(R.string.reflector_dashboard_cs_reflector_inactive)
+            )
+            if (restoringFromRangeLoss) {
+                notifySessionRestored()
             }
         }
-    )
+
+        override fun onSubscribeFailed(reason: String, recoverable: Boolean) {
+            Timber.tag(TAG).w("DigitalKey subscribe failed: %s recoverable=%s", reason, recoverable)
+            val needsRePair = reason.contains("re-pair", ignoreCase = true)
+            if (sessionReachedLive && (!recoverable || needsRePair)) {
+                notifySessionLost("subscribeFailed:$reason")
+                return
+            }
+            if (recoverable && discoverRetryCount < MAX_DISCOVER_RETRIES) {
+                setPhase(DigitalKeyConnectionPhase.DISCOVERING, reason)
+                val g = bluetoothGatt
+                if (g != null && isGattConnected()) {
+                    scheduleDiscoverRetry(g, "subscribeFail")
+                    return
+                }
+            }
+            setPhase(DigitalKeyConnectionPhase.SETUP_FAILED, reason)
+            listeners.forEach {
+                it.onDigitalKeyNotifySubscribed(false)
+                it.onDigitalKeyGattUnavailable(recoverable, reason)
+            }
+        }
+
+        override fun onLockState(state: ReflectorDigitalKeyLockState, source: String) {
+            applyLockState(state, source)
+        }
+    }
+
+    private lateinit var gattActivityLogNotifier: ReflectorGattActivityLogNotifier
 
     private val csRangingController = ReflectorCsRangingController(this, mainHandler) { active ->
         listeners.forEach { it.onCsReflectorActive(active) }
@@ -310,7 +318,9 @@ class ReflectorProximityForegroundService : Service() {
         }
         return try {
             val queued = gatt.discoverServices()
-            if (!queued) {
+            if (queued) {
+                deviceAddress?.let { gattActivityLogNotifier.onDiscoverServicesRequested(it) }
+            } else {
                 Timber.tag(TAG).w("discoverServices(%s) returned false; recovering GATT", reason)
                 handleDeadGatt("discoverServices:returnedFalse:$reason")
             }
@@ -676,6 +686,34 @@ class ReflectorProximityForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        gattActivityLogNotifier = object : ReflectorGattActivityLogNotifier {
+            override fun onDiscoverServicesRequested(deviceAddress: String) {
+                activityLogRepository.addGattDiscoverServicesRequestEntry(
+                    deviceAddress,
+                    System.currentTimeMillis(),
+                )
+            }
+
+            override fun onReadRequested(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                activityLogGattRequestLogger.logReadRequest(deviceAddress, gatt, characteristic)
+            }
+
+            override fun onEnableNotificationsRequested(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                activityLogGattRequestLogger.logEnableNotificationsRequest(deviceAddress, gatt, characteristic)
+            }
+        }
+        digitalKeySubscription = DigitalKeyGattSubscription(
+            logTag = TAG,
+            mainHandler = mainHandler,
+            listener = digitalKeySubscriptionListener,
+            activityLogNotifier = gattActivityLogNotifier,
+        )
         createNotificationChannel()
         registerBondStateReceiver()
         registerAclStateReceiver()

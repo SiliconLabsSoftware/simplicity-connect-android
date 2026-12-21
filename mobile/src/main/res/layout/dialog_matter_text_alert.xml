@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     app:cardBackgroundColor="@color/white"
-    app:cardCornerRadius="@dimen/matter_4dp"
+    app:cardCornerRadius="@dimen/matter_16dp"
     app:cardElevation="6dp"
     app:strokeWidth="0dp">
 
@@ -13,13 +13,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
+        android:layout_gravity="center"
+        android:gravity="center"
         android:padding="@dimen/matter_20dp">
 
         <TextView
             android:id="@+id/tv_alert_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_gravity="center"
             android:fontFamily="@font/stolzl_bold"
+            android:gravity="center"
             android:textColor="@color/silabs_rebranding_matter_alert_title_blue"
             android:textSize="@dimen/text_size_L"
             android:textStyle="bold"
@@ -31,6 +35,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/matter_12dp"
             android:fontFamily="@font/stolzl_regular"
+            android:gravity="center"
             android:textColor="@color/silabs_rebranding_2373_connected_light_text_color"
             android:textSize="@dimen/text_size_ML"
             tools:text="Do you want to delete Device?" />
@@ -39,16 +44,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/matter_20dp"
-            android:gravity="center"
             android:background="@color/silabs_white"
+            android:gravity="center"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_alert_cancel"
                 style="@style/button_add_data_outlined"
-                android:layout_width="wrap_content"
+                android:layout_width="@dimen/matter_100dp"
                 android:layout_height="wrap_content"
-                android:fontFamily="@font/stolzl_medium"
+                android:fontFamily="@font/stolzl_regular"
                 android:minHeight="30dp"
                 android:paddingHorizontal="12dp"
                 android:paddingVertical="6dp"
@@ -64,8 +69,8 @@
                 android:layout_width="@dimen/matter_100dp"
                 android:layout_height="wrap_content"
                 android:layout_marginVertical="@dimen/space_S"
-                android:fontFamily="@font/stolzl_medium"
-                android:layout_marginStart="@dimen/matter_5dp"
+                android:layout_marginStart="@dimen/matter_25dp"
+                android:fontFamily="@font/stolzl_regular"
                 android:text="@string/button_ok"
                 android:textAllCaps="false"
                 android:textColor="@color/silabs_white"

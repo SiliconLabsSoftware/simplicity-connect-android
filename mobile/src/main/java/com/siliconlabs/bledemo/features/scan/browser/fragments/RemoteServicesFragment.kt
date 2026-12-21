@@ -11,26 +11,39 @@ import androidx.core.content.ContextCompat
 import androidx.core.widget.ImageViewCompat
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.databinding.PropertyContainerBinding
+import com.siliconlabs.bledemo.features.scan.browser.activities.DeviceServicesActivity
 import com.siliconlabs.bledemo.utils.BLEUtils
 import com.siliconlabs.bledemo.utils.Notifications
 
 
 @SuppressLint("MissingPermission")
-class RemoteServicesFragment(private val onScrollChangeListener: View.OnScrollChangeListener) : ServicesFragment(isRemote = true) {
+class RemoteServicesFragment : ServicesFragment() {
+
+    override val isRemote: Boolean = true
+
+    private var onScrollChangeListener: View.OnScrollChangeListener? = null
+
+    fun setOnScrollChangeListener(listener: View.OnScrollChangeListener) {
+        onScrollChangeListener = listener
+        if (view != null) {
+            binding.swipeRefreshContainer.setOnScrollChangeListener(listener)
+        }
+    }
 
     override var services: List<BluetoothGattService> = bluetoothGatt?.services.orEmpty()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-      //  binding.swipeRefreshContainer.scrollview.setOnScrollChangeListener(onScrollChangeListener)
-        binding.swipeRefreshContainer.setOnScrollChangeListener(onScrollChangeListener)
+        onScrollChangeListener?.let { binding.swipeRefreshContainer.setOnScrollChangeListener(it) }
     }
 
     override fun readCharacteristic(bluetoothGattCharacteristic: BluetoothGattCharacteristic) {
+        (activity as? DeviceServicesActivity)?.logActivityLogReadRequest(bluetoothGattCharacteristic)
         bluetoothGatt?.readCharacteristic(bluetoothGattCharacteristic)
     }
 
     override fun readDescriptor(descriptor: BluetoothGattDescriptor) {
+        (activity as? DeviceServicesActivity)?.logActivityLogReadDescriptorRequest(descriptor)
         bluetoothGatt?.readDescriptor(descriptor)
     }
 
@@ -45,10 +58,19 @@ class RemoteServicesFragment(private val onScrollChangeListener: View.OnScrollCh
     ) {
 
         var notificationsEnabled = currentWriteReadFragment?.notificationsEnabled ?: return
+        val requestedSubscription = if (notificationsEnabled) {
+            Notifications.DISABLED
+        } else {
+            Notifications.NOTIFY
+        }
+        (activity as? DeviceServicesActivity)?.logActivityLogDescriptorSubscriptionRequest(
+            bluetoothGattCharacteristic,
+            requestedSubscription,
+        )
         val isNewStateSubmittedCorrectly = BLEUtils.setNotificationForCharacteristic(
             bluetoothGatt ?: return,
             bluetoothGattCharacteristic,
-            if (notificationsEnabled) Notifications.DISABLED else Notifications.NOTIFY
+            requestedSubscription,
         )
 
         if (isNewStateSubmittedCorrectly) {
@@ -70,10 +92,19 @@ class RemoteServicesFragment(private val onScrollChangeListener: View.OnScrollCh
             notifyPropertyContainer: PropertyContainerBinding?
     ) {
         var indicationsEnabled = currentWriteReadFragment?.indicationsEnabled!!
+        val requestedSubscription = if (indicationsEnabled) {
+            Notifications.DISABLED
+        } else {
+            Notifications.INDICATE
+        }
+        (activity as? DeviceServicesActivity)?.logActivityLogDescriptorSubscriptionRequest(
+            bluetoothGattCharacteristic,
+            requestedSubscription,
+        )
         val isNewStateSubmittedCorrectly = BLEUtils.setNotificationForCharacteristic(
                 bluetoothGatt ?: return,
                 bluetoothGattCharacteristic,
-                if (indicationsEnabled) Notifications.DISABLED else Notifications.INDICATE
+                requestedSubscription,
         )
 
         if (isNewStateSubmittedCorrectly) {

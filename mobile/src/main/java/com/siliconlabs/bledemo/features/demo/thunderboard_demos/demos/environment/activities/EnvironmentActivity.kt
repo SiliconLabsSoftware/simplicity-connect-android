@@ -5,28 +5,36 @@ import android.app.AlertDialog
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
-import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
-import android.util.DisplayMetrics
-import android.util.Log
-import android.view.Menu
 import android.view.MenuItem
-import android.view.WindowManager
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.OnBackPressedCallback
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
-import androidx.core.content.getSystemService
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.bluetooth.ble.GattCharacteristic
 import com.siliconlabs.bledemo.bluetooth.ble.GattService
 import com.siliconlabs.bledemo.bluetooth.ble.TimeoutGattCallback
 import com.siliconlabs.bledemo.databinding.ActivityEnvironmentBinding
+import com.siliconlabs.bledemo.databinding.DialogInfoOkCancelBinding
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogDemoTypes
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogGattRequestLogger
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogCoordinator
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogHost
+import com.siliconlabs.bledemo.features.activity_log.ui.LogFragment
 import com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.activities.ThunderboardActivity
 import com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.models.ThunderBoardDevice
 import com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.utils.SensorChecker
@@ -37,18 +45,58 @@ import com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.environmen
 import com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.environment.model.HallState
 import com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.environment.model.TemperatureScale
 import com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.environment.viewmodels.EnvironmentViewModel
+import com.siliconlabs.bledemo.home_screen.activities.MainActivity
+import com.siliconlabs.bledemo.home_screen.dialogs.SelectDeviceDialog
 import com.siliconlabs.bledemo.utils.AppUtil
 import com.siliconlabs.bledemo.utils.BLEUtils
 import com.siliconlabs.bledemo.utils.Converters
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import timber.log.Timber
+import java.util.UUID
 
-class EnvironmentActivity : ThunderboardActivity() {
+@AndroidEntryPoint
+class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
+
+    @Inject lateinit var activityLogRepository: ActivityLogRepository
+    @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+    @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
 
     private val controls = mutableMapOf<ThunderboardSensor, EnvironmentControl>()
     private var hallStateControl: HallStateControl? = null
 
     private lateinit var viewModel: EnvironmentViewModel
     private lateinit var binding: ActivityEnvironmentBinding
+
+    private var currentSessionId: String? = null
+    private var sessionStartTime: Long = 0L
+    private var sessionArchived = false
+    private var isLogVisible = false
+    private var pendingArchiveEndReason: String? = null
+    private var exitingToDemos = false
+    private var serviceHasBeenSet = false
+
+    private val gattExitHelper by lazy {
+        demoGattExitHelper(
+            scope = lifecycleScope,
+            isExitingOrFinishing = { exitingToDemos || isFinishing },
+            onExitToDemos = { onDisconnectedExitToDemos() },
+            onPrepareForDisconnect = {
+                gattQueue.clear()
+                getHallEffectCharacteristic(GattCharacteristic.HallState)?.let {
+                    gattQueue.queueCancelNotifications(it)
+                }
+                getDeviceCharacteristicForLog(
+                    GattService.BatteryService,
+                    GattCharacteristic.BatteryLevel,
+                )?.let {
+                    gattQueue.queueCancelNotifications(it)
+                }
+            },
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,6 +110,10 @@ class EnvironmentActivity : ThunderboardActivity() {
         ).get(EnvironmentViewModel::class.java)
         setupDataListeners()
         prepareToolBar()
+        setupBackNavigation()
+        binding.showLogs.setOnClickListener { showActivityLog() }
+        binding.actionSettings.setOnClickListener { showSettings() }
+        refreshToolbarActionsVisibility()
     }
 
     private fun prepareToolBar() {
@@ -73,6 +125,256 @@ class EnvironmentActivity : ThunderboardActivity() {
             actionBar.setDisplayHomeAsUpEnabled(true)
             actionBar.title = this.getString(R.string.environment_demo_title)
         }
+        binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+    }
+
+    private fun refreshToolbarActionsVisibility() {
+        binding.toolbarActions.visibility = if (isLogVisible) View.GONE else View.VISIBLE
+    }
+
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (isLogVisible) {
+                    activityLogCoordinator.hideLogFragment(
+                        this@EnvironmentActivity,
+                        binding.logFragmentContainer,
+                        this@EnvironmentActivity,
+                    )
+                } else {
+                    exitDemo()
+                }
+            }
+        })
+    }
+
+    private fun exitDemo() {
+        gattExitHelper.beginUserExit(sessionArchived) {
+            finish()
+        }
+    }
+
+    private fun showActivityLog() {
+        activityLogCoordinator.showLogFragment(
+            activity = this,
+            containerId = R.id.log_fragment_container,
+            containerView = binding.logFragmentContainer,
+            deviceAddress = connectionAddress,
+            host = this,
+        )
+    }
+
+    override fun onLogFragmentShown() {
+        isLogVisible = true
+        binding.demoContentContainer.visibility = View.GONE
+        binding.logFragmentContainer.visibility = View.VISIBLE
+        supportActionBar?.title = getString(R.string.environment_demo_title)
+        refreshToolbarActionsVisibility()
+    }
+
+    override fun onLogFragmentHidden() {
+        isLogVisible = false
+        binding.logFragmentContainer.visibility = View.GONE
+        binding.demoContentContainer.visibility = View.VISIBLE
+        supportActionBar?.title = getString(R.string.environment_demo_title)
+        refreshToolbarActionsVisibility()
+        (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+            ?.refreshConnectionState()
+    }
+
+    override fun getLiveLogDeviceAddress(): String? = connectionAddress
+
+    override fun isLogHostDeviceConnected(): Boolean {
+        return service?.isGattConnected(connectionAddress) == true
+    }
+
+    override fun onDisconnectedExitToDemos() {
+        exitToDemosAfterDisconnect()
+    }
+
+    override fun onLiveActivityLogCleared() {
+        if (!isLogVisible) return
+        val address = connectionAddress ?: return
+        if (isLogHostDeviceConnected()) {
+            val now = System.currentTimeMillis()
+            activityLogRepository.addDemoStartedEntry(address, now)
+            activityLogRepository.addConnectedEntry(
+                address,
+                now + CONNECTED_LOG_OFFSET_MS,
+                gatt?.device?.name ?: getString(R.string.unknown),
+            )
+            activityLogRepository.addDiscoverServicesEntry(
+                address,
+                now + DISCOVER_SERVICES_LOG_OFFSET_MS,
+            )
+        } else {
+            activityLogRepository.addEnvironmentDisconnectedEntry(address)
+        }
+        (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+            ?.refreshConnectionState()
+    }
+
+    private fun exitToDemosAfterDisconnect() {
+        if (exitingToDemos || isFinishing) return
+        exitingToDemos = true
+        lifecycleScope.launch {
+            archiveSessionIfNeeded(String.format(END_REASON_DISCONNECT, 0))
+            gattExitHelper.releaseGatt()
+            navigateToMainActivityDemos()
+        }
+    }
+
+    private fun navigateToMainActivityDemos() {
+        if (isFinishing) return
+        val intent = Intent(this, MainActivity::class.java)
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        startActivity(intent)
+        finish()
+    }
+
+    override fun onDestroy() {
+        gattExitHelper.releaseGatt()
+        if (!sessionArchived) {
+            runBlocking {
+                archiveSessionIfNeeded(END_REASON_DESTROY)
+            }
+        }
+        super.onDestroy()
+    }
+
+    private suspend fun archiveSessionIfNeeded(endReason: String) {
+        if (sessionArchived) return
+        val sessionId = currentSessionId ?: return
+        val address = connectionAddress ?: return
+        activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
+        val session = activityLogRepository.buildArchiveSession(
+            id = sessionId,
+            demoType = ActivityLogDemoTypes.ENVIRONMENT,
+            demoName = getString(R.string.environment_demo_title),
+            deviceName = gatt?.device?.name ?: getString(R.string.unknown),
+            deviceAddress = address,
+            startedAt = sessionStartTime,
+            endedAt = System.currentTimeMillis(),
+            endReason = endReason,
+            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+        )
+        activityLogCoordinator.finalizeDemoSession(session)
+        sessionArchived = true
+    }
+
+    private fun demoStoppedDescription(): String {
+        val deviceLabel = gatt?.device?.name ?: getString(R.string.environment_demo_title)
+        return getString(R.string.activity_log_demo_stopped_description, deviceLabel)
+    }
+
+    private fun onDemoDisconnected(status: Int) {
+        if (sessionArchived || isFinishing || exitingToDemos) return
+
+        if (gattExitHelper.onConnectionDisconnected()) return
+
+        connectionAddress?.let { address ->
+            activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
+        }
+
+        val endReason = pendingArchiveEndReason
+        if (endReason != null) {
+            pendingArchiveEndReason = null
+            lifecycleScope.launch {
+                archiveSessionIfNeeded(endReason)
+                gattExitHelper.releaseGatt()
+                finish()
+            }
+            return
+        }
+
+        handleUnexpectedDisconnect(status)
+    }
+
+    private fun handleUnexpectedDisconnect(status: Int) {
+        if (sessionArchived || isFinishing || exitingToDemos) return
+        if (isLogVisible) {
+            (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+                ?.refreshConnectionState()
+        } else {
+            showConnectionLostDialog(status)
+        }
+    }
+
+    private fun showConnectionLostDialog(status: Int) {
+        runOnUiThread {
+            if (isFinishing) return@runOnUiThread
+
+            val deviceLabel = intent.getStringExtra(SelectDeviceDialog.DEVICE_NAME_EXTRA) ?: getString(R.string.unknown)
+            val dialogBinding = DialogInfoOkCancelBinding.inflate(layoutInflater)
+            dialogBinding.tvDialogTitle.setText(R.string.status_connection_lost)
+            dialogBinding.tvDialogContent.text =
+                getString(R.string.status_connection_lost_long, deviceLabel)
+            dialogBinding.cbDontShowAgain.visibility = View.GONE
+            dialogBinding.btnOk.visibility = View.GONE
+            dialogBinding.btnCancel.setText(R.string.return_to_demos)
+            dialogBinding.btnOk.setText(R.string.view_activity_log)
+
+            val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
+                .setView(dialogBinding.root)
+                .setCancelable(false)
+                .create()
+
+            dialogBinding.btnOk.setOnClickListener {
+                dialog.dismiss()
+                showActivityLog()
+                (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+                    ?.refreshConnectionState()
+            }
+            dialogBinding.btnCancel.setOnClickListener {
+                dialog.dismiss()
+                exitingToDemos = true
+                lifecycleScope.launch {
+                    archiveSessionIfNeeded(String.format(END_REASON_DISCONNECT, status))
+                    gattExitHelper.releaseGatt()
+                    navigateToMainActivityDemos()
+                }
+            }
+
+            dialog.show()
+            dialog.window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setLayout(
+                    (resources.displayMetrics.widthPixels * 0.85f).toInt(),
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                setDimAmount(0.55f)
+            }
+        }
+    }
+
+    override fun onBluetoothServiceBound() {
+        serviceHasBeenSet = true
+        currentSessionId = UUID.randomUUID().toString()
+        sessionStartTime = System.currentTimeMillis()
+        sessionArchived = false
+        pendingArchiveEndReason = null
+        gattExitHelper.reset()
+        activityLogCoordinator.attachBluetoothService(service)
+        connectionAddress?.let { address ->
+            activityLogRepository.clearLiveLogs(address)
+            activityLogRepository.addDemoStartedEntry(address, sessionStartTime)
+            activityLogRepository.addConnectedEntry(
+                address,
+                sessionStartTime + CONNECTED_LOG_OFFSET_MS,
+                gatt?.device?.name ?: getString(R.string.unknown),
+            )
+        }
+        super.onBluetoothServiceBound()
+        intent.getStringExtra(SelectDeviceDialog.DEVICE_NAME_EXTRA)?.let { scanName ->
+            statusFragment.viewModel.thunderboardDevice.value?.apply {
+                name = scanName
+                statusFragment.viewModel.thunderboardDevice.postValue(this)
+            }
+        }
+    }
+
+    private fun isSettingsDialogVisible(): Boolean {
+        return supportFragmentManager.findFragmentByTag(SETTINGS_DIALOG_FRAGMENT) != null
     }
 
 
@@ -80,15 +382,31 @@ class EnvironmentActivity : ThunderboardActivity() {
         super.onResume()
         viewModel.checkTemperatureScale()
         if (!setup) {
-            gattQueue.queueNotify(getHallEffectCharacteristic(GattCharacteristic.HallState))
+            getHallEffectCharacteristic(GattCharacteristic.HallState)?.let { characteristic ->
+                logEnableNotifications(characteristic)
+                gattQueue.queueNotify(characteristic)
+            }
             queueReadingEnvironmentalData()
+        }
+        if (sessionArchived || isFinishing || exitingToDemos || isSettingsDialogVisible() ||
+            gattExitHelper.isPendingExitAfterDisconnect
+        ) {
+            return
+        }
+        if (serviceHasBeenSet && service == null ||
+            service != null && service?.isGattConnected(connectionAddress) != true
+        ) {
+            onDemoDisconnected(0)
         }
     }
 
     override fun onPause() {
         super.onPause()
+        if (isLogVisible || isSettingsDialogVisible() || isFinishing) return
         gattQueue.clear()
-        gattQueue.queueCancelNotifications(getHallEffectCharacteristic(GattCharacteristic.HallState))
+        getHallEffectCharacteristic(GattCharacteristic.HallState)?.let {
+            gattQueue.queueCancelNotifications(it)
+        }
     }
 
     private fun setupDataListeners() {
@@ -160,7 +478,8 @@ class EnvironmentActivity : ThunderboardActivity() {
     private fun onHallStateClick() {
         if (viewModel.hallState.value == HallState.TAMPERED) {
             getHallEffectCharacteristic(GattCharacteristic.HallControlPoint)?.let {
-                gattQueue.clear() // show click effect immediately
+                activityLogGattRequestLogger.logWriteRequest(connectionAddress, gatt, it)
+                gattQueue.clear()
                 it.value = byteArrayOf(HallState.OPENED.value.toByte(), 0)
                 gattQueue.queueWrite(it)
             }
@@ -169,25 +488,13 @@ class EnvironmentActivity : ThunderboardActivity() {
         }
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_environment, menu)
-        return super.onCreateOptionsMenu(menu)
-    }
-
     @SuppressLint("MissingPermission")
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             android.R.id.home -> {
-                gatt?.disconnect()
-                onBackPressed()
+                onBackPressedDispatcher.onBackPressed()
                 true
             }
-
-            R.id.action_settings -> {
-                showSettings()
-                true
-            }
-
             else -> super.onOptionsItemSelected(item)
         }
     }
@@ -298,13 +605,66 @@ class EnvironmentActivity : ThunderboardActivity() {
                 entry.value == SensorChecker.SensorState.WORKING
             }.forEach { entry ->
                 if (setup && entry.key == ThunderboardSensor.DoorState) {
-                    // DoorState setup depends on MagneticField sensor anyway
                     return@forEach
                 }
-
-                it.queueRead(entry.key.characteristic)
+                entry.key.characteristic?.let { characteristic ->
+                    logRead(characteristic)
+                    it.queueRead(characteristic)
+                }
             }
         }
+    }
+
+    override fun queueReadingDeviceCharacteristics() {
+        gattQueue.let {
+            if (statusFragment.viewModel.thunderboardDevice.value?.name == null) {
+                getDeviceCharacteristicForLog(GattService.GenericAccess, GattCharacteristic.DeviceName)
+                    ?.let { characteristic ->
+                        logRead(characteristic)
+                        it.queueRead(characteristic)
+                    }
+            }
+            getDeviceCharacteristicForLog(GattService.DeviceInformation, GattCharacteristic.ModelNumberString)
+                ?.let { characteristic ->
+                    logRead(characteristic)
+                    it.queueRead(characteristic)
+                }
+            getDeviceCharacteristicForLog(GattService.BatteryService, GattCharacteristic.BatteryLevel)
+                ?.let { characteristic ->
+                    logRead(characteristic)
+                    it.queueRead(characteristic)
+                }
+            getDeviceCharacteristicForLog(GattService.PowerSource, GattCharacteristic.PowerSource)
+                ?.let { characteristic ->
+                    logRead(characteristic)
+                    it.queueRead(characteristic)
+                }
+            getDeviceCharacteristicForLog(GattService.DeviceInformation, GattCharacteristic.FirmwareRevision)
+                ?.let { characteristic ->
+                    logRead(characteristic)
+                    it.queueRead(characteristic)
+                }
+            getDeviceCharacteristicForLog(GattService.BatteryService, GattCharacteristic.BatteryLevel)
+                ?.let { characteristic ->
+                    logEnableNotifications(characteristic)
+                    it.queueNotify(characteristic)
+                }
+        }
+    }
+
+    private fun getDeviceCharacteristicForLog(
+        gattService: GattService,
+        characteristic: GattCharacteristic,
+    ): BluetoothGattCharacteristic? {
+        return gatt?.getService(gattService.number)?.getCharacteristic(characteristic.uuid)
+    }
+
+    private fun logRead(characteristic: BluetoothGattCharacteristic) {
+        activityLogGattRequestLogger.logReadRequest(connectionAddress, gatt, characteristic)
+    }
+
+    private fun logEnableNotifications(characteristic: BluetoothGattCharacteristic) {
+        activityLogGattRequestLogger.logEnableNotificationsRequest(connectionAddress, gatt, characteristic)
     }
 
     private fun getEnvironmentalSensingCharacteristic(characteristic: GattCharacteristic): BluetoothGattCharacteristic? {
@@ -376,7 +736,7 @@ class EnvironmentActivity : ThunderboardActivity() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             super.onConnectionStateChange(gatt, status, newState)
             if (newState == BluetoothGatt.STATE_DISCONNECTED) {
-                onDeviceDisconnected()
+                onDemoDisconnected(status)
             }
         }
 
@@ -386,7 +746,10 @@ class EnvironmentActivity : ThunderboardActivity() {
 
             queueReadingDeviceCharacteristics()
             setupSensorCharacteristics()
-            gattQueue.queueNotify(getHallEffectCharacteristic(GattCharacteristic.HallState))
+            getHallEffectCharacteristic(GattCharacteristic.HallState)?.let { characteristic ->
+                logEnableNotifications(characteristic)
+                gattQueue.queueNotify(characteristic)
+            }
             queueReadingEnvironmentalData()
         }
 
@@ -589,5 +952,9 @@ class EnvironmentActivity : ThunderboardActivity() {
     companion object {
         private const val MAX_AMBIENT_LIGHT = 99999
         private const val SETTINGS_DIALOG_FRAGMENT = "settings_dialog_fragment"
+        private const val END_REASON_DESTROY = "activity_destroyed"
+        private const val END_REASON_DISCONNECT = "disconnect_status_%d"
+        private const val CONNECTED_LOG_OFFSET_MS = 10L
+        private const val DISCOVER_SERVICES_LOG_OFFSET_MS = 20L
     }
 }
