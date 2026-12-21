@@ -1,7 +1,9 @@
 package com.siliconlabs.bledemo.features.demo.esl_demo.model
 
-enum class EslCommand(val code: Int, val message: String) {
-
+enum class EslCommand(
+    val code: Int,
+    val message: String,
+) {
     /**
      * Connect ESL Tag to ESL Access Point
      */
@@ -51,12 +53,10 @@ enum class EslCommand(val code: Int, val message: String) {
      * Cancel pending timed LED / display commands on a tag or group (`delete_timed`).
      * Response opcode may vary by AP firmware; ViewModel also tracks last sent command.
      */
-    DELETE_TIMED(10, "delete_timed");
-
+    DELETE_TIMED(10, "delete_timed"),
+    ;
 
     companion object {
-        fun fromCode(commandCode: Int) : EslCommand? {
-            return values().firstOrNull { it.code == commandCode }
-        }
+        fun fromCode(commandCode: Int): EslCommand? = values().firstOrNull { it.code == commandCode }
     }
 }

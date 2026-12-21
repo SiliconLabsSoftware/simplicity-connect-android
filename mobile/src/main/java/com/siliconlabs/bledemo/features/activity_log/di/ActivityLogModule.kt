@@ -15,24 +15,22 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 @Module
 object ActivityLogModule {
-
     @Provides
     @Singleton
-    fun provideActivityLogDatabase(@ApplicationContext context: Context): ActivityLogDatabase {
-        return Room.databaseBuilder(
-            context,
-            ActivityLogDatabase::class.java,
-            "activity_log.db",
-        ).addMigrations(
-            ActivityLogDatabaseMigrations.MIGRATION_1_2,
-            ActivityLogDatabaseMigrations.MIGRATION_2_3,
-            ActivityLogDatabaseMigrations.MIGRATION_3_4,
-        )
-            .build()
-    }
+    fun provideActivityLogDatabase(
+        @ApplicationContext context: Context,
+    ): ActivityLogDatabase =
+        Room
+            .databaseBuilder(
+                context,
+                ActivityLogDatabase::class.java,
+                "activity_log.db",
+            ).addMigrations(
+                ActivityLogDatabaseMigrations.MIGRATION_1_2,
+                ActivityLogDatabaseMigrations.MIGRATION_2_3,
+                ActivityLogDatabaseMigrations.MIGRATION_3_4,
+            ).build()
 
     @Provides
-    fun provideActivityLogArchiveDao(database: ActivityLogDatabase): ActivityLogArchiveDao {
-        return database.activityLogArchiveDao()
-    }
+    fun provideActivityLogArchiveDao(database: ActivityLogDatabase): ActivityLogArchiveDao = database.activityLogArchiveDao()
 }

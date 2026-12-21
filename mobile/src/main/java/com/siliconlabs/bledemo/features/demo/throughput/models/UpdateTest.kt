@@ -14,7 +14,6 @@ class UpdateTest(
     private val viewModel: ThroughputViewModel,
     withNotifications: Boolean,
 ) {
-
     private var sentPacketsCounter = 0
     private var payload = byteArrayOf()
     private var uploadCharacteristic: BluetoothGattCharacteristic? = null
@@ -35,7 +34,6 @@ class UpdateTest(
     }
 
     fun usesNotifications(): Boolean = usesNotifications
-
 
     fun stopTransmitting() {
         viewModel.toggleTestState(toggleOn = false, isUpload = true)
@@ -61,18 +59,22 @@ class UpdateTest(
     private fun setStates(isNotificationsChecked: Boolean) {
         uploadMode = if (isNotificationsChecked) Mode.Notifications else Mode.Indications
         viewModel.setUploadUsesNotifications(isNotificationsChecked)
-        uploadCharacteristic = getLocalThroughputCharacteristic(
-                if (isNotificationsChecked) GattCharacteristic.ThroughputNotifications
-                else GattCharacteristic.ThroughputIndications
-        )
+        uploadCharacteristic =
+            getLocalThroughputCharacteristic(
+                if (isNotificationsChecked) {
+                    GattCharacteristic.ThroughputNotifications
+                } else {
+                    GattCharacteristic.ThroughputIndications
+                },
+            )
     }
 
     private fun preparePayload(packetSize: Int): ByteArray {
         payload = ByteArray(packetSize)
         payload[0] = 0
         for (i in 1 until payload.size) {
-            /* Payload format suggested by embedded side. */
-            payload[i] = ('a' + (i-1).rem(26)).toByte()
+            // Payload format suggested by embedded side.
+            payload[i] = ('a' + (i - 1).rem(26)).toByte()
         }
         return payload
     }
@@ -81,18 +83,19 @@ class UpdateTest(
         val mtu = viewModel.mtuSize.value ?: return null
         val pdu = viewModel.pduSize.value ?: return null
         return when (uploadMode) {
-            Mode.Indications -> mtu - GATT_HEADER_SIZE
+            Mode.Indications -> {
+                mtu - GATT_HEADER_SIZE
+            }
+
             Mode.Notifications -> {
-                /* Formula provided by embedded team. */
+                // Formula provided by embedded team.
                 if (pdu <= mtu) {
                     pdu - L2CAP_HEADER_SIZE - GATT_HEADER_SIZE +
-                            (mtu - pdu + L2CAP_HEADER_SIZE) / pdu * pdu
-                }
-                else {
+                        (mtu - pdu + L2CAP_HEADER_SIZE) / pdu * pdu
+                } else {
                     if (pdu - mtu <= L2CAP_HEADER_SIZE) {
                         pdu - GATT_HEADER_SIZE - L2CAP_HEADER_SIZE
-                    }
-                    else {
+                    } else {
                         mtu - GATT_HEADER_SIZE
                     }
                 }
@@ -104,15 +107,12 @@ class UpdateTest(
         executor.execute {
             getLocalThroughputCharacteristic(GattCharacteristic.ThroughputTransmissionOn)?.let {
                 it.value = convertToggleToMessage(toggleOn)
-                service?.bluetoothGattServer?.notifyCharacteristicChanged(
-                        service.connectedGatt?.device ?: return@execute, it, false)
+                service?.bluetoothGattServer?.notifyCharacteristicChanged(service.connectedGatt?.device ?: return@execute, it, false)
             }
         }
     }
 
-    private fun convertToggleToMessage(toggleOn: Boolean) : ByteArray {
-        return if (toggleOn) byteArrayOf(1) else byteArrayOf(0)
-    }
+    private fun convertToggleToMessage(toggleOn: Boolean): ByteArray = if (toggleOn) byteArrayOf(1) else byteArrayOf(0)
 
     //endregion
 
@@ -121,7 +121,7 @@ class UpdateTest(
     private fun checkForCongestion() {
         if (notificationTimestamps.isNotEmpty()) {
             if (System.currentTimeMillis() - notificationTimestamps.last() > CONGESTION_INTERVAL) {
-                /*  Congestion occurred. Too many notifications requested. */
+                // Congestion occurred. Too many notifications requested.
                 calculateNeededDelay(System.currentTimeMillis())
                 notificationTimestamps.clear()
             }
@@ -131,7 +131,7 @@ class UpdateTest(
 
     private fun calculateNeededDelay(currentTimestamp: Long) {
         neededNotificationDelay =
-                (currentTimestamp - notificationTimestamps.first()) / notificationTimestamps.size
+            (currentTimestamp - notificationTimestamps.first()) / notificationTimestamps.size
     }
 
     private fun transmitData() {
@@ -140,7 +140,10 @@ class UpdateTest(
         uploadCharacteristic?.let {
             updatePayload(it)
             service?.bluetoothGattServer?.notifyCharacteristicChanged(
-                    service.connectedGatt?.device ?: return, it, uploadMode == Mode.Indications)
+                service.connectedGatt?.device ?: return,
+                it,
+                uploadMode == Mode.Indications,
+            )
             viewModel.addBitsToCount(it.value.size)
         }
     }

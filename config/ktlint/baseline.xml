@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <baseline version="1.0">
     <file name="mobile/src/androidTest/java/com/siliconlabs/bledemo/import_export/ExportTest.kt">
         <error line="3" column="1" source="standard:import-ordering" />
@@ -4077,7 +4077,7 @@
         <error line="708" column="29" source="standard:multiline-expression-wrapping" />
         <error line="719" column="24" source="standard:function-expression-body" />
         <error line="721" column="29" source="standard:multiline-expression-wrapping" />
-    </file>
+    <error line="48" column="17" source="standard:backing-property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/activity_log/ui/RecentActivityLogsFragment.kt">
         <error line="43" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="52" column="19" source="standard:multiline-expression-wrapping" />
@@ -7862,7 +7862,7 @@
         <error line="1237" column="56" source="standard:class-signature" />
         <error line="1245" column="1" source="standard:no-blank-line-before-rbrace" />
         <error line="1246" column="1" source="standard:no-consecutive-blank-lines" />
-    </file>
+    <error line="1054" column="9" source="standard:if-else-wrapping" /><error line="1076" column="9" source="standard:if-else-wrapping" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/awsiot/AwsIotLogValueFormatter.kt">
         <error line="9" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="10" column="27" source="standard:function-signature" />
@@ -8129,7 +8129,7 @@
         <error line="437" column="1" source="standard:no-consecutive-blank-lines" />
         <error line="440" column="1" source="standard:indent" />
         <error line="490" column="1" source="standard:final-newline" />
-    </file>
+    <error line="123" column="29" source="standard:no-consecutive-comments" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/awsiot/model/GridItem.kt">
         <error line="3" column="21" source="standard:class-signature" />
         <error line="3" column="30" source="standard:parameter-list-spacing" />
@@ -8363,7 +8363,7 @@
         <error line="587" column="62" source="standard:function-signature" />
         <error line="587" column="100" source="standard:function-signature" />
         <error line="587" column="111" source="standard:function-signature" />
-    </file>
+    <error line="43" column="1" source="standard:no-wildcard-imports" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/blinky/fragments/BlinkyFragment.kt">
         <error line="14" column="1" source="standard:comment-spacing" />
         <error line="20" column="1" source="standard:no-consecutive-blank-lines" />
@@ -9236,7 +9236,7 @@
         <error line="327" column="1" source="standard:indent" />
         <error line="328" column="1" source="standard:indent" />
         <error line="330" column="1" source="standard:no-consecutive-blank-lines" />
-    </file>
+    <error line="62" column="38" source="standard:comment-wrapping" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/cbap/ble/common/BluetoothService.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="41" column="1" source="standard:no-empty-first-line-in-class-body" />
@@ -9602,7 +9602,7 @@
         <error line="66" column="5" source="standard:comment-spacing" />
         <error line="70" column="1" source="standard:spacing-between-declarations-with-annotations" />
         <error line="109" column="9" source="standard:blank-line-before-declaration" />
-    </file>
+    <error line="67" column="5" source="standard:enum-entry-name-case" /><error line="74" column="5" source="standard:enum-entry-name-case" /><error line="81" column="5" source="standard:enum-entry-name-case" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/cbap/ble/common/CBAPGattService.kt">
         <error line="10" column="19" source="standard:wrapping" />
         <error line="10" column="19" source="standard:argument-list-wrapping" />
@@ -9690,7 +9690,7 @@
         <error line="218" column="1" source="standard:no-blank-line-before-rbrace" />
         <error line="218" column="1" source="standard:no-empty-first-line-in-method-block" />
         <error line="222" column="1" source="standard:no-consecutive-blank-lines" />
-    </file>
+    <error line="31" column="17" source="standard:property-naming" /><error line="32" column="17" source="standard:property-naming" /><error line="33" column="17" source="standard:property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/cbap/ble/common/ManufacturerDataFilter.kt">
         <error line="4" column="1" source="standard:indent" />
         <error line="5" column="1" source="standard:indent" />
@@ -10016,7 +10016,7 @@
         <error line="1240" column="69" source="standard:if-else-wrapping" />
         <error line="1240" column="69" source="standard:multiline-if-else" />
         <error line="1248" column="1" source="standard:no-consecutive-blank-lines" />
-    </file>
+    <error line="872" column="17" source="standard:function-naming" /><error line="1004" column="17" source="standard:function-naming" /><error line="1181" column="13" source="standard:no-consecutive-comments" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/cbap/ble/common/values/ByteArrayValue.kt">
         <error line="11" column="76" source="standard:function-expression-body" />
         <error line="17" column="1" source="standard:no-consecutive-blank-lines" />
@@ -10784,7 +10784,7 @@
         <error line="195" column="23" source="standard:multiline-expression-wrapping" />
         <error line="212" column="39" source="standard:multiline-expression-wrapping" />
         <error line="218" column="18" source="standard:trailing-comma-on-call-site" />
-    </file>
+    <error line="37" column="17" source="standard:backing-property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/cbap/ui/fragments/HomeFragment.kt">
         <error line="34" column="17" source="standard:backing-property-naming" />
         <error line="50" column="35" source="standard:parameter-list-wrapping" />
@@ -10803,7 +10803,7 @@
         <error line="141" column="29" source="standard:multiline-if-else" />
         <error line="195" column="1" source="standard:blank-line-between-when-conditions" />
         <error line="199" column="1" source="standard:blank-line-between-when-conditions" />
-    </file>
+    <error line="37" column="17" source="standard:backing-property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/cbap/ui/viewmodel/CertificateStore.kt">
         <error line="8" column="1" source="standard:spacing-between-declarations-with-annotations" />
         <error line="9" column="1" source="standard:spacing-between-declarations-with-annotations" />
@@ -10960,7 +10960,7 @@
         <error line="20" column="71" source="standard:function-signature" />
         <error line="24" column="1" source="standard:no-blank-line-before-rbrace" />
         <error line="27" column="1" source="standard:no-consecutive-blank-lines" />
-    </file>
+    <error line="11" column="17" source="standard:backing-property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/cbap/ui/views/ProgressDialogWithSpinner.kt">
         <error line="28" column="43" source="standard:trailing-comma-on-declaration-site" />
         <error line="30" column="1" source="standard:no-empty-first-line-in-class-body" />
@@ -10998,7 +10998,7 @@
         <error line="313" column="78" source="standard:chain-method-continuation" />
         <error line="346" column="47" source="standard:trailing-comma-on-declaration-site" />
         <error line="349" column="130" source="standard:trailing-comma-on-call-site" />
-    </file>
+    <error line="35" column="17" source="standard:backing-property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/cbap/utils/CbapActivityLogFormatter.kt">
         <error line="14" column="32" source="standard:class-signature" />
         <error line="14" column="60" source="standard:class-signature" />
@@ -12954,7 +12954,7 @@
         <error line="671" column="37" source="standard:chain-method-continuation" />
         <error line="782" column="48" source="standard:function-expression-body" />
         <error line="797" column="32" source="standard:multiline-expression-wrapping" />
-    </file>
+    <error line="541" column="13" source="standard:mixed-condition-operators" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/connected_lighting/fragments/ConnectedLightingFragment.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="18" column="35" source="standard:class-signature" />
@@ -14021,7 +14021,7 @@
         <error line="108" column="29" source="standard:multiline-expression-wrapping" />
         <error line="115" column="59" source="standard:function-expression-body" />
         <error line="117" column="29" source="standard:multiline-expression-wrapping" />
-    </file>
+    <error line="21" column="17" source="standard:backing-property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/esl_demo/dialogs/EslLoadedImagesDialog.kt">
         <error line="23" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="31" column="36" source="standard:trailing-comma-on-declaration-site" />
@@ -14103,7 +14103,7 @@
         <error line="117" column="71" source="standard:function-signature" />
         <error line="117" column="96" source="standard:function-expression-body" />
         <error line="119" column="29" source="standard:multiline-expression-wrapping" />
-    </file>
+    <error line="22" column="17" source="standard:backing-property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/esl_demo/dialogs/EslPingInfoDialog.kt">
         <error line="18" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="21" column="32" source="standard:function-signature" />
@@ -14182,7 +14182,7 @@
         <error line="112" column="29" source="standard:multiline-expression-wrapping" />
         <error line="119" column="62" source="standard:function-expression-body" />
         <error line="121" column="29" source="standard:multiline-expression-wrapping" />
-    </file>
+    <error line="21" column="17" source="standard:backing-property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/esl_demo/dialogs/EslUploadImageDialog.kt">
         <error line="28" column="32" source="standard:function-signature" />
         <error line="28" column="44" source="standard:function-signature" />
@@ -14723,7 +14723,7 @@
         <error line="1633" column="9" source="standard:spacing-between-declarations-with-comments" />
         <error line="1641" column="16" source="standard:chain-method-continuation" />
         <error line="1665" column="1" source="standard:final-newline" />
-    </file>
+    <error line="55" column="17" source="standard:backing-property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/health_thermometer/activities/HealthThermometerActivity.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="48" column="35" source="standard:class-signature" />
@@ -15954,7 +15954,7 @@
         <error line="1169" column="1" source="standard:no-blank-line-before-rbrace" />
         <error line="1170" column="1" source="standard:no-consecutive-blank-lines" />
         <error line="1171" column="1" source="standard:final-newline" />
-    </file>
+    <error line="1065" column="13" source="standard:property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/matter_demo/dishwasher_demo/viewmodel/DishwasherViewModel.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="21" column="26" source="standard:annotation" />
@@ -16539,7 +16539,7 @@
         <error line="351" column="50" source="standard:trailing-comma-on-call-site" />
         <error line="357" column="52" source="standard:trailing-comma-on-call-site" />
         <error line="362" column="29" source="standard:multiline-expression-wrapping" />
-    </file>
+    <error line="9" column="1" source="standard:no-wildcard-imports" /><error line="17" column="1" source="standard:no-wildcard-imports" /><error line="18" column="1" source="standard:no-wildcard-imports" /><error line="252" column="13" source="standard:function-naming" /><error line="324" column="13" source="standard:function-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/matter_demo/fragments/MatterAirQualitySensorFragment.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="49" column="1" source="standard:no-consecutive-blank-lines" />
@@ -16795,7 +16795,7 @@
         <error line="1013" column="26" source="standard:chain-method-continuation" />
         <error line="1041" column="1" source="standard:no-blank-line-before-rbrace" />
         <error line="1042" column="1" source="standard:final-newline" />
-    </file>
+    <error line="249" column="141" source="standard:max-line-length" /><error line="250" column="141" source="standard:max-line-length" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/matter_demo/fragments/MatterLightFragment.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="42" column="1" source="standard:no-consecutive-blank-lines" />
@@ -17437,7 +17437,7 @@
         <error line="529" column="9" source="standard:comment-spacing" />
         <error line="533" column="56" source="standard:function-expression-body" />
         <error line="537" column="1" source="standard:final-newline" />
-    </file>
+    <error line="488" column="19" source="standard:property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/matter_demo/fragments/MatterScannerFragment.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="111" column="31" source="standard:class-signature" />
@@ -17702,7 +17702,7 @@
         <error line="1486" column="1" source="standard:no-blank-line-before-rbrace" />
         <error line="1487" column="1" source="standard:no-consecutive-blank-lines" />
         <error line="1488" column="1" source="standard:final-newline" />
-    </file>
+    <error line="994" column="46" source="standard:comment-wrapping" /><error line="1012" column="48" source="standard:comment-wrapping" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/matter_demo/fragments/MatterTemperatureSensorFragment.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="48" column="1" source="standard:no-consecutive-blank-lines" />
@@ -19054,7 +19054,7 @@
         <error line="2080" column="43" source="standard:multiline-expression-wrapping" />
         <error line="2086" column="1" source="standard:blank-line-between-when-conditions" />
         <error line="2103" column="1" source="standard:no-blank-line-before-rbrace" />
-    </file>
+    <error line="59" column="1" source="standard:no-wildcard-imports" /><error line="1113" column="140" source="standard:max-line-length" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/range_test/dialogs/RangeTestModeDialog.kt">
         <error line="19" column="1" source="standard:no-wildcard-imports" />
         <error line="24" column="28" source="standard:wrapping" />
@@ -19775,7 +19775,7 @@
         <error line="1619" column="9" source="standard:blank-line-before-declaration" />
         <error line="1620" column="9" source="standard:blank-line-before-declaration" />
         <error line="1624" column="1" source="standard:no-empty-first-line-in-class-body" />
-    </file>
+    <error line="1225" column="13" source="standard:mixed-condition-operators" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/smartlock/dialogs/SmartLockConfigurationDialog.kt">
         <error line="18" column="48" source="standard:trailing-comma-on-declaration-site" />
         <error line="20" column="5" source="standard:class-signature" />
@@ -20232,7 +20232,7 @@
         <error line="684" column="41" source="standard:function-signature" />
         <error line="684" column="66" source="standard:function-signature" />
         <error line="684" column="77" source="standard:function-signature" />
-    </file>
+    <error line="41" column="1" source="standard:no-wildcard-imports" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/throughput/fragments/ThroughputFragment.kt">
         <error line="3" column="1" source="standard:no-consecutive-blank-lines" />
         <error line="18" column="1" source="standard:no-consecutive-blank-lines" />
@@ -21209,7 +21209,7 @@
         <error line="930" column="35" source="standard:trailing-comma-on-call-site" />
         <error line="945" column="24" source="standard:trailing-comma-on-declaration-site" />
         <error line="960" column="1" source="standard:final-newline" />
-    </file>
+    <error line="402" column="13" source="standard:mixed-condition-operators" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/thunderboard_demos/demos/environment/control/EnvironmentControl.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="20" column="1" source="standard:comment-spacing" />
@@ -21491,7 +21491,7 @@
         <error line="749" column="42" source="standard:multiline-expression-wrapping" />
         <error line="749" column="42" source="standard:when-entry-bracing" />
         <error line="753" column="1" source="standard:blank-line-between-when-conditions" />
-    </file>
+    <error line="379" column="13" source="standard:mixed-condition-operators" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/thunderboard_demos/demos/motion/activities/MotionGdxFragment.kt">
         <error line="16" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="23" column="39" source="standard:statement-wrapping" />
@@ -21821,7 +21821,7 @@
         <error line="1431" column="10" source="standard:trailing-comma-on-call-site" />
         <error line="1448" column="1" source="standard:no-blank-line-before-rbrace" />
         <error line="1449" column="1" source="standard:final-newline" />
-    </file>
+    <error line="120" column="26" source="standard:backing-property-naming" /><error line="907" column="21" source="standard:no-consecutive-comments" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/wifi_commissioning/adapters/AccessPointsAdapter.kt">
         <error line="14" column="1" source="standard:no-wildcard-imports" />
         <error line="21" column="46" source="standard:trailing-comma-on-declaration-site" />
@@ -22598,7 +22598,7 @@
         <error line="838" column="66" source="standard:chain-method-continuation" />
         <error line="838" column="80" source="standard:chain-method-continuation" />
         <error line="838" column="88" source="standard:trailing-comma-on-call-site" />
-    </file>
+    <error line="440" column="9" source="standard:function-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/wifi_throughput/adapter/WifiThroughputAdapter.kt">
         <error line="12" column="29" source="standard:class-signature" />
         <error line="12" column="66" source="standard:class-signature" />
@@ -22758,7 +22758,7 @@
         <error line="453" column="40" source="standard:curly-spacing" />
         <error line="453" column="40" source="standard:then-spacing" />
         <error line="463" column="1" source="standard:final-newline" />
-    </file>
+    <error line="194" column="17" source="standard:no-consecutive-comments" /><error line="213" column="17" source="standard:no-consecutive-comments" /><error line="464" column="9" source="standard:no-consecutive-comments" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/wifi_throughput/model/WifiThroughputActivityLogListener.kt">
         <error line="14" column="41" source="standard:function-signature" />
         <error line="14" column="64" source="standard:function-signature" />
@@ -23904,7 +23904,7 @@
         <error line="5239" column="9" source="standard:spacing-between-declarations-with-comments" />
         <error line="5241" column="9" source="standard:spacing-between-declarations-with-comments" />
         <error line="5243" column="9" source="standard:spacing-between-declarations-with-comments" />
-    </file>
+    <error line="22" column="1" source="standard:no-wildcard-imports" /><error line="34" column="1" source="standard:no-wildcard-imports" /><error line="139" column="17" source="standard:property-naming" /><error line="229" column="17" source="standard:property-naming" /><error line="280" column="17" source="standard:property-naming" /><error line="776" column="141" source="standard:max-line-length" /><error line="863" column="19" source="standard:comment-wrapping" /><error line="863" column="141" source="standard:max-line-length" /><error line="869" column="21" source="standard:comment-wrapping" /><error line="869" column="21" source="standard:no-consecutive-comments" /><error line="2405" column="22" source="standard:comment-wrapping" /><error line="3325" column="27" source="standard:comment-wrapping" /><error line="3325" column="27" source="standard:if-else-wrapping" /><error line="3385" column="13" source="standard:property-naming" /><error line="4281" column="17" source="standard:property-naming" /><error line="4367" column="17" source="standard:property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/iop_test/adapters/IOPExpertLogAdapter.kt">
         <error line="14" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="41" column="37" source="standard:function-signature" />
@@ -25790,7 +25790,7 @@
         <error line="2315" column="24" source="standard:multiline-expression-wrapping" />
         <error line="2327" column="24" source="standard:multiline-expression-wrapping" />
         <error line="2366" column="36" source="standard:multiline-expression-wrapping" />
-    </file>
+    <error line="211" column="5" source="standard:function-naming" /><error line="448" column="13" source="standard:function-naming" /><error line="475" column="13" source="standard:function-naming" /><error line="542" column="13" source="standard:function-naming" /><error line="593" column="13" source="standard:function-naming" /><error line="641" column="13" source="standard:function-naming" /><error line="718" column="13" source="standard:function-naming" /><error line="983" column="13" source="standard:function-naming" /><error line="1659" column="13" source="standard:function-naming" /><error line="1945" column="13" source="standard:function-naming" /><error line="2045" column="13" source="standard:function-naming" /><error line="2100" column="13" source="standard:function-naming" /><error line="2146" column="13" source="standard:function-naming" /><error line="2174" column="13" source="standard:function-naming" /><error line="2208" column="13" source="standard:function-naming" /><error line="2275" column="13" source="standard:function-naming" /><error line="2295" column="13" source="standard:function-naming" /><error line="2329" column="13" source="standard:function-naming" /><error line="2397" column="13" source="standard:function-naming" /><error line="2465" column="13" source="standard:function-naming" /><error line="2501" column="13" source="standard:function-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/reliability_test/ui/StressTestViewModel.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="62" column="26" source="standard:annotation" />
@@ -26333,7 +26333,7 @@
         <error line="2086" column="68" source="standard:function-signature" />
         <error line="2087" column="64" source="standard:chain-method-continuation" />
         <error line="2089" column="33" source="standard:comma-spacing" />
-    </file>
+    <error line="60" column="1" source="standard:no-wildcard-imports" /><error line="68" column="1" source="standard:no-wildcard-imports" /><error line="71" column="1" source="standard:no-wildcard-imports" /><error line="116" column="17" source="standard:property-naming" /><error line="1720" column="13" source="standard:property-naming" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/scan/browser/activities/UuidDictionaryActivity.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="18" column="1" source="standard:no-consecutive-blank-lines" />
@@ -27440,7 +27440,7 @@
         <error line="541" column="25" source="standard:no-single-line-block-comment" />
         <error line="542" column="21" source="standard:trailing-comma-on-declaration-site" />
         <error line="542" column="22" source="standard:no-single-line-block-comment" />
-    </file>
+    <error line="20" column="1" source="standard:no-wildcard-imports" /><error line="27" column="1" source="standard:no-wildcard-imports" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/scan/browser/fragments/LocalServicesFragment.kt">
         <error line="11" column="1" source="standard:no-empty-first-line-in-class-body" />
         <error line="52" column="62" source="standard:function-expression-body" />
@@ -27591,7 +27591,7 @@
         <error line="405" column="25" source="standard:chain-wrapping" />
         <error line="405" column="104" source="standard:wrapping" />
         <error line="405" column="105" source="standard:wrapping" />
-    </file>
+    <error line="37" column="140" source="standard:max-line-length" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/scan/browser/models/GraphInfo.kt">
         <error line="6" column="1" source="standard:indent" />
         <error line="7" column="1" source="standard:indent" />
@@ -28757,7 +28757,7 @@
         <error line="267" column="1" source="standard:no-consecutive-comments" />
         <error line="274" column="1" source="standard:no-blank-line-before-rbrace" />
         <error line="275" column="1" source="standard:final-newline" />
-    </file>
+    <error line="39" column="26" source="standard:backing-property-naming" /><error line="284" column="1" source="standard:no-consecutive-comments" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/home_screen/activities/SplashActivity.kt">
         <error line="27" column="5" source="standard:blank-line-before-declaration" />
         <error line="30" column="31" source="standard:chain-method-continuation" />
@@ -29252,7 +29252,7 @@
         <error line="756" column="57" source="standard:class-signature" />
         <error line="766" column="41" source="standard:trailing-comma-on-declaration-site" />
         <error line="770" column="1" source="standard:no-consecutive-blank-lines" />
-    </file>
+    <error line="32" column="1" source="standard:no-wildcard-imports" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/home_screen/dialogs/WarningBarInfoDialog.kt">
         <error line="3" column="1" source="standard:import-ordering" />
         <error line="12" column="1" source="standard:no-consecutive-blank-lines" />
@@ -29935,7 +29935,7 @@
         <error line="438" column="70" source="standard:function-expression-body" />
         <error line="442" column="1" source="standard:no-blank-line-before-rbrace" />
         <error line="443" column="1" source="standard:final-newline" />
-    </file>
+    <error line="71" column="140" source="standard:max-line-length" /></file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/home_screen/viewmodels/SelectDeviceViewModel.kt">
         <error line="14" column="1" source="standard:no-consecutive-blank-lines" />
         <error line="16" column="1" source="standard:no-empty-first-line-in-class-body" />
@@ -30449,4 +30449,4 @@
         <error line="135" column="54" source="standard:chain-method-continuation" />
         <error line="135" column="84" source="standard:chain-method-continuation" />
     </file>
-</baseline>
+<file name="mobile/src/main/java/com/siliconlabs/bledemo/Application/SiliconLabsDemoApplication.kt"><error line="19" column="22" source="standard:property-naming" /></file><file name="mobile/src/main/java/com/siliconlabs/bledemo/Base/viewmodels/ScannerViewModel.kt"><error line="13" column="19" source="standard:backing-property-naming" /></file><file name="mobile/src/main/java/com/siliconlabs/bledemo/Bluetooth/BLE/GattService.kt"><error line="5" column="1" source="standard:no-wildcard-imports" /></file><file name="mobile/src/main/java/com/siliconlabs/bledemo/Bluetooth/BLE/ScanRecordCompat.kt"><error line="7" column="1" source="standard:no-wildcard-imports" /></file><file name="mobile/src/main/java/com/siliconlabs/bledemo/Bluetooth/Services/BluetoothService.kt"><error line="3" column="1" source="standard:import-ordering" /></file></baseline>

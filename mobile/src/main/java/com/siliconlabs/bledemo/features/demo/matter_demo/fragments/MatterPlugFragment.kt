@@ -27,12 +27,12 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResu
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
-import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterLogValueFormatter
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.utils.CustomToastManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +41,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
-
 
 class MatterPlugFragment : Fragment() {
     private lateinit var dialog: MessageDialogFragment
@@ -62,10 +61,11 @@ class MatterPlugFragment : Fragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mPrefs = requireContext().getSharedPreferences(
-            MatterDemoActivity.MATTER_PREF,
-            AppCompatActivity.MODE_PRIVATE
-        )
+        mPrefs =
+            requireContext().getSharedPreferences(
+                MatterDemoActivity.MATTER_PREF,
+                AppCompatActivity.MODE_PRIVATE,
+            )
         if (requireArguments() != null) {
             model = requireArguments().getParcelable(ARG_DEVICE_MODEL)!!
             deviceId = model.deviceId
@@ -74,8 +74,9 @@ class MatterPlugFragment : Fragment() {
     }
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
     ): View {
         binding = FragmentMatterPlugBinding.inflate(inflater, container, false)
         return binding.root
@@ -101,19 +102,20 @@ class MatterPlugFragment : Fragment() {
 
     private fun startOfflineWatcher() {
         offlineWatcher?.cancel()
-        offlineWatcher = MatterOfflineWatcher(
-            scope = viewLifecycleOwner.lifecycleScope,
-            context = requireContext(),
-            nodeId = deviceId,
-            isActive = { isAdded && operationsActive },
-            onOffline = {
-                model.isDeviceOnline = false
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                removeProgress()
-                showOfflinePlugUi()
-                showMessageDialog()
-            },
-        ).also { it.start() }
+        offlineWatcher =
+            MatterOfflineWatcher(
+                scope = viewLifecycleOwner.lifecycleScope,
+                context = requireContext(),
+                nodeId = deviceId,
+                isActive = { isAdded && operationsActive },
+                onOffline = {
+                    model.isDeviceOnline = false
+                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+                    removeProgress()
+                    showOfflinePlugUi()
+                    showMessageDialog()
+                },
+            ).also { it.start() }
     }
 
     private fun showOfflinePlugUi() {
@@ -123,7 +125,7 @@ class MatterPlugFragment : Fragment() {
             binding.btnMatterDeviceState.setImageResource(R.drawable.matter_plug_off)
             binding.btnMatterDeviceState.setColorFilter(
                 ContextCompat.getColor(requireContext(), R.color.silabs_grey),
-                android.graphics.PorterDuff.Mode.SRC_IN
+                android.graphics.PorterDuff.Mode.SRC_IN,
             )
         }
     }
@@ -137,24 +139,25 @@ class MatterPlugFragment : Fragment() {
             requireActivity().runOnUiThread {
                 if (!operationsActive || !isAdded) return@runOnUiThread
                 if (!MessageDialogFragment.isDialogShowing()) {
-                        dialog = MessageDialogFragment()
-                        dialog.setMessage(getString(R.string.matter_device_offline_text))
-                        dialog.setOnDismissListener {
-                            removeProgress()
-                            if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
-                                requireActivity().supportFragmentManager.popBackStack()
-                            } else {
-                                FragmentUtils.getHost(
+                    dialog = MessageDialogFragment()
+                    dialog.setMessage(getString(R.string.matter_device_offline_text))
+                    dialog.setOnDismissListener {
+                        removeProgress()
+                        if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
+                            requireActivity().supportFragmentManager.popBackStack()
+                        } else {
+                            FragmentUtils
+                                .getHost(
                                     this@MatterPlugFragment,
-                                    CallBackHandler::class.java
+                                    CallBackHandler::class.java,
                                 ).onBackHandler()
-                            }
                         }
-                        val transaction: FragmentTransaction =
-                            requireActivity().supportFragmentManager.beginTransaction()
-
-                        dialog.show(transaction, dialogTag)
                     }
+                    val transaction: FragmentTransaction =
+                        requireActivity().supportFragmentManager.beginTransaction()
+
+                    dialog.show(transaction, dialogTag)
+                }
             }
         } catch (e: Exception) {
             Timber.e("Exception Occurred: $e")
@@ -175,7 +178,10 @@ class MatterPlugFragment : Fragment() {
         customProgressDialog!!.show()
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         operationsActive = true
         scope = viewLifecycleOwner.lifecycleScope
@@ -209,10 +215,10 @@ class MatterPlugFragment : Fragment() {
         }
         (activity as MatterDemoActivity).hideQRScanner()
 
-        //back handling
+        // back handling
         requireActivity().onBackPressedDispatcher.addCallback(
             viewLifecycleOwner,
-            onBackPressedCallback
+            onBackPressedCallback,
         )
     }
 
@@ -220,92 +226,95 @@ class MatterPlugFragment : Fragment() {
         operationsActive = false
     }
 
-
-    private val onBackPressedCallback = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {
-            if (this@MatterPlugFragment.consumeMatterActivityLogBack()) return
-            if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
-                requireActivity().supportFragmentManager.popBackStack()
-            } else {
-                FragmentUtils.getHost(this@MatterPlugFragment, CallBackHandler::class.java)
-                    .onBackHandler()
+    private val onBackPressedCallback =
+        object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (this@MatterPlugFragment.consumeMatterActivityLogBack()) return
+                if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
+                    requireActivity().supportFragmentManager.popBackStack()
+                } else {
+                    FragmentUtils
+                        .getHost(this@MatterPlugFragment, CallBackHandler::class.java)
+                        .onBackHandler()
+                }
             }
-
         }
-    }
 
-    private suspend fun getPlugCluster(): ChipClusters.OnOffCluster {
-        return ChipClusters.OnOffCluster(
+    private suspend fun getPlugCluster(): ChipClusters.OnOffCluster =
+        ChipClusters.OnOffCluster(
             ChipClient.getConnectedDevicePointer(requireContext(), deviceId),
-            endpointId
+            endpointId,
         )
-    }
 
     private suspend fun sendOnCommandClick() {
         val onCommand = MatterLogValueFormatter.onOffStateOn(requireContext())
         matterLogListener()?.onMatterOnOffCommandSent(onCommand)
-        getPlugCluster().on(object : ChipClusters.DefaultClusterCallback {
-            override fun onSuccess() {
-                if (!operationsActive || !isAdded) return
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-                imageForPlugOn()
-                matterLogListener()?.onMatterOnOffCommandResponse(
-                    command = onCommand,
-                    result = "Success",
-                    state = onCommand,
-                )
-            }
-
-            @SuppressLint("TimberArgCount")
-            override fun onError(ex: Exception) {
-                if (!operationsActive || !isAdded) return
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                Timber.tag(TAG).e("ON command failure: $ex")
-                matterLogListener()?.onMatterOnOffCommandResponse(
-                    command = onCommand,
-                    result = "Failed",
-                    state = getString(R.string.unknown),
-                )
-                requireActivity().runOnUiThread {
-                    if (!operationsActive || !isAdded) return@runOnUiThread
-                    removeProgress()
-                    showMessageDialog()
+        getPlugCluster().on(
+            object : ChipClusters.DefaultClusterCallback {
+                override fun onSuccess() {
+                    if (!operationsActive || !isAdded) return
+                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                    imageForPlugOn()
+                    matterLogListener()?.onMatterOnOffCommandResponse(
+                        command = onCommand,
+                        result = "Success",
+                        state = onCommand,
+                    )
                 }
-            }
-        })
+
+                @SuppressLint("TimberArgCount")
+                override fun onError(ex: Exception) {
+                    if (!operationsActive || !isAdded) return
+                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+                    Timber.tag(TAG).e("ON command failure: $ex")
+                    matterLogListener()?.onMatterOnOffCommandResponse(
+                        command = onCommand,
+                        result = "Failed",
+                        state = getString(R.string.unknown),
+                    )
+                    requireActivity().runOnUiThread {
+                        if (!operationsActive || !isAdded) return@runOnUiThread
+                        removeProgress()
+                        showMessageDialog()
+                    }
+                }
+            },
+        )
     }
 
     private suspend fun sendOffCommandClick() {
         val offCommand = MatterLogValueFormatter.onOffStateOff(requireContext())
         matterLogListener()?.onMatterOnOffCommandSent(offCommand)
-        getPlugCluster().off(object : ChipClusters.DefaultClusterCallback {
-            override fun onSuccess() {
-                if (!operationsActive || !isAdded) return
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-                imageForPlugOff()
-                matterLogListener()?.onMatterOnOffCommandResponse(
-                    command = offCommand,
-                    result = "Success",
-                    state = offCommand,
-                )
-            }
-
-            override fun onError(ex: Exception) {
-                if (!operationsActive || !isAdded) return
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                Timber.tag(TAG).e("OFF command failure :$ex")
-                matterLogListener()?.onMatterOnOffCommandResponse(
-                    command = offCommand,
-                    result = "Failed",
-                    state = getString(R.string.unknown),
-                )
-                requireActivity().runOnUiThread {
-                    if (!operationsActive || !isAdded) return@runOnUiThread
-                    removeProgress()
-                    showMessageDialog()
+        getPlugCluster().off(
+            object : ChipClusters.DefaultClusterCallback {
+                override fun onSuccess() {
+                    if (!operationsActive || !isAdded) return
+                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                    imageForPlugOff()
+                    matterLogListener()?.onMatterOnOffCommandResponse(
+                        command = offCommand,
+                        result = "Success",
+                        state = offCommand,
+                    )
                 }
-            }
-        })
+
+                override fun onError(ex: Exception) {
+                    if (!operationsActive || !isAdded) return
+                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+                    Timber.tag(TAG).e("OFF command failure :$ex")
+                    matterLogListener()?.onMatterOnOffCommandResponse(
+                        command = offCommand,
+                        result = "Failed",
+                        state = getString(R.string.unknown),
+                    )
+                    requireActivity().runOnUiThread {
+                        if (!operationsActive || !isAdded) return@runOnUiThread
+                        removeProgress()
+                        showMessageDialog()
+                    }
+                }
+            },
+        )
     }
 
     private fun imageForPlugOn() {
@@ -327,53 +336,56 @@ class MatterPlugFragment : Fragment() {
     }
 
     private fun startBackgroundTask() {
-        onOffObservationJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            var onOffReadLogged = false
-            var onOffSubscriptionStartedLogged = false
-            while (coroutineContext.isActive) {
-                delay(1000)
-                try {
-                    getPlugCluster().readOnOffAttribute(object : ChipClusters.BooleanAttributeCallback {
-                        override fun onSuccess(value: Boolean) {
-                            offlineWatcher?.recordSuccess()
-                            if (!operationsActive || !isAdded) return
-                            val state = MatterLogValueFormatter.onOffStateLabel(requireContext(), value)
-                            when {
-                                !onOffReadLogged -> {
-                                    onOffReadLogged = true
-                                    matterLogListener()?.onMatterOnOffStateReceived(state, "Read")
-                                    lastOnOffState = value
-                                    if (!onOffSubscriptionStartedLogged) {
-                                        onOffSubscriptionStartedLogged = true
-                                        matterLogListener()?.onMatterOnOffSubscriptionStarted()
+        onOffObservationJob =
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                var onOffReadLogged = false
+                var onOffSubscriptionStartedLogged = false
+                while (coroutineContext.isActive) {
+                    delay(1000)
+                    try {
+                        getPlugCluster().readOnOffAttribute(
+                            object : ChipClusters.BooleanAttributeCallback {
+                                override fun onSuccess(value: Boolean) {
+                                    offlineWatcher?.recordSuccess()
+                                    if (!operationsActive || !isAdded) return
+                                    val state = MatterLogValueFormatter.onOffStateLabel(requireContext(), value)
+                                    when {
+                                        !onOffReadLogged -> {
+                                            onOffReadLogged = true
+                                            matterLogListener()?.onMatterOnOffStateReceived(state, "Read")
+                                            lastOnOffState = value
+                                            if (!onOffSubscriptionStartedLogged) {
+                                                onOffSubscriptionStartedLogged = true
+                                                matterLogListener()?.onMatterOnOffSubscriptionStarted()
+                                            }
+                                        }
+
+                                        lastOnOffState != value -> {
+                                            lastOnOffState = value
+                                            matterLogListener()?.onMatterOnOffStateReceived(state, "Subscription")
+                                        }
+                                    }
+                                    if (value) {
+                                        imageForPlugOn()
+                                    } else {
+                                        imageForPlugOff()
                                     }
                                 }
 
-                                lastOnOffState != value -> {
-                                    lastOnOffState = value
-                                    matterLogListener()?.onMatterOnOffStateReceived(state, "Subscription")
+                                override fun onError(error: Exception?) {
+                                    Timber.tag(TAG).w(error, "OnOff read failed")
+                                    offlineWatcher?.recordFailure()
                                 }
-                            }
-                            if (value) {
-                                imageForPlugOn()
-                            } else {
-                                imageForPlugOff()
-                            }
-                        }
-
-                        override fun onError(error: Exception?) {
+                            },
+                        )
+                    } catch (error: Exception) {
+                        if (operationsActive && isAdded) {
                             Timber.tag(TAG).w(error, "OnOff read failed")
-                            offlineWatcher?.recordFailure()
                         }
-                    })
-                } catch (error: Exception) {
-                    if (operationsActive && isAdded) {
-                        Timber.tag(TAG).w(error, "OnOff read failed")
+                        offlineWatcher?.recordFailure()
                     }
-                    offlineWatcher?.recordFailure()
                 }
             }
-        }
     }
 
     private fun stopBackgroundTask() {
@@ -383,16 +395,16 @@ class MatterPlugFragment : Fragment() {
         offlineWatcher = null
     }
 
-    private fun matterLogListener(): MatterActivityLogListener? {
-        return activity as? MatterActivityLogListener
-    }
+    private fun matterLogListener(): MatterActivityLogListener? = activity as? MatterActivityLogListener
 
     private fun showMessage(msg: String) {
         if (!operationsActive || !isAdded) return
         requireActivity().runOnUiThread {
             if (!operationsActive || !isAdded) return@runOnUiThread
             CustomToastManager.show(
-                requireContext(), msg, 5000
+                requireContext(),
+                msg,
+                5000,
             )
         }
     }
@@ -405,13 +417,15 @@ class MatterPlugFragment : Fragment() {
         super.onDestroyView()
     }
 
-
     inner class LightChipControllerCallback : GenericChipDeviceListener() {
         override fun onConnectDeviceComplete() {}
 
-        override fun onCommissioningComplete(nodeId: Long, errorCode: Long) {
+        override fun onCommissioningComplete(
+            nodeId: Long,
+            errorCode: Long,
+        ) {
             Timber.tag(TAG).d("onCommissioningComplete for nodeId $nodeId: $errorCode")
-            //showMessage("Address update complete for nodeId $nodeId with code $errorCode")
+            // showMessage("Address update complete for nodeId $nodeId with code $errorCode")
         }
 
         override fun onNotifyChipConnectionClosed() {
@@ -426,7 +440,6 @@ class MatterPlugFragment : Fragment() {
             super.onError(error)
             Timber.tag(TAG).d("onError: $error")
         }
-
     }
 
     interface CallBackHandler {
@@ -436,6 +449,7 @@ class MatterPlugFragment : Fragment() {
     companion object {
         private const val TAG = "MatterPlugFragment"
         const val ARG_DEVICE_MODEL = "device_model"
+
         fun newInstance(): MatterPlugFragment = MatterPlugFragment()
     }
 }

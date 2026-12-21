@@ -25,16 +25,16 @@ class ProgressDialogWithSpinner(
     private var caption: String,
     private val animate: Boolean,
     private val imageViewResourceId: Int,
-    private val cancelable: Boolean = true
+    private val cancelable: Boolean = true,
 ) : Dialog(context) {
-
     private lateinit var binding: DialogCbapProgressSpinnerBinding
     private val handler = Handler(Looper.getMainLooper())
     private var rotateIconAnimation: Animation? = null
 
-    private val autoDismiss = Runnable {
-        if (isShowing) dismiss()
-    }
+    private val autoDismiss =
+        Runnable {
+            if (isShowing) dismiss()
+        }
 
     init {
         setCancelable(cancelable)
@@ -51,15 +51,16 @@ class ProgressDialogWithSpinner(
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(
                 WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT
+                WindowManager.LayoutParams.WRAP_CONTENT,
             )
             setGravity(Gravity.CENTER)
             // Dim the background slightly so the card reads as centered modal content
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            attributes = attributes.apply {
-                dimAmount = 0.4f
-                gravity = Gravity.CENTER
-            }
+            attributes =
+                attributes.apply {
+                    dimAmount = 0.4f
+                    gravity = Gravity.CENTER
+                }
         }
 
         binding.dialogText.text = caption

@@ -32,8 +32,8 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterPlugFra
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterRangeHoodFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannerFragment
-import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterThermostatFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterTemperatureSensorFragment
+import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterThermostatFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterWifiInputDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterWindowCoverFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterActivityLogListener
@@ -42,13 +42,11 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResu
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterSessionState
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.ProvisionNetworkType
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
-import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceTypeLabelResolver
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceTypeLabelResolver
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
 import com.siliconlabs.bledemo.utils.AppUtil
 import dagger.hilt.android.AndroidEntryPoint
-import java.util.UUID
-import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,9 +56,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.util.UUID
+import javax.inject.Inject
 
 @AndroidEntryPoint
-class MatterDemoActivity : AppCompatActivity(),
+class MatterDemoActivity :
+    AppCompatActivity(),
     ActivityLogHost,
     MatterActivityLogListener,
     MatterScannerFragment.CallBack,
@@ -74,8 +75,8 @@ class MatterDemoActivity : AppCompatActivity(),
     MatterMultipleSensorFragment.CallBackHandler,
     MatterOvenFragment.CallBackHandler,
     MatterRangeHoodFragment.CallBackHandler {
-
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
 
     private lateinit var binding: ActivityMatterDemoBinding
@@ -86,6 +87,7 @@ class MatterDemoActivity : AppCompatActivity(),
     private var networkType: ProvisionNetworkType? = null
     private var shouldContinueOperation = true
     private var count: Int = 0
+
     // Throttle / debounce maps to avoid spamming connection attempts & logs
     private val lastFailureTimeMs = mutableMapOf<Long, Long>()
     private val lastAttemptTimeMs = mutableMapOf<Long, Long>()
@@ -109,16 +111,16 @@ class MatterDemoActivity : AppCompatActivity(),
      * Device fragments also register activity-scoped back callbacks; without re-prioritizing
      * this one, system back pops [LogFragment] via [popBackStack] and leaves demo content GONE.
      */
-    private val logOverlayBackCallback = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() {
-            hideLiveActivityLog()
+    private val logOverlayBackCallback =
+        object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                hideLiveActivityLog()
+            }
         }
-    }
 
     // Backoff settings (tune as needed)
     private val failureBackoffMs = 15_000L // wait 15s after a failure before retrying that node
     private val attemptMinIntervalMs = 3_000L // don't attempt the same node more than once every 3s
-
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -126,7 +128,7 @@ class MatterDemoActivity : AppCompatActivity(),
         binding = ActivityMatterDemoBinding.inflate(layoutInflater)
         mPrefs = this.getSharedPreferences("your_preference_name", MODE_PRIVATE)
         setContentView(binding.root)
-        AppUtil.setEdgeToEdge(window,this)
+        AppUtil.setEdgeToEdge(window, this)
         setSupportActionBar(binding.toolbar)
         binding.toolbar.popupTheme = androidx.appcompat.R.style.ThemeOverlay_AppCompat_Light
         deviceController = ChipClient.getDeviceController(this)
@@ -143,7 +145,8 @@ class MatterDemoActivity : AppCompatActivity(),
         binding.scanQRCode.setOnClickListener {
             val fragment = MatterScannerFragment.newInstance()
             showFragment(
-                fragment, fragment::class.java.simpleName
+                fragment,
+                fragment::class.java.simpleName,
             )
         }
         binding.showLogs.setOnClickListener {
@@ -183,18 +186,21 @@ class MatterDemoActivity : AppCompatActivity(),
 
     private fun setupBackNavigation() {
         onBackPressedDispatcher.addCallback(this, logOverlayBackCallback)
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (consumeActivityLogBack()) return
-                val top = supportFragmentManager.findFragmentById(R.id.matter_container)
-                when {
-                    top is MatterScannedResultFragment -> finishDemo(END_REASON_USER_EXIT)
-                    top is MatterDishwasherFragment -> top.handleDishwasherBackNavigationUI()
-                    supportFragmentManager.backStackEntryCount > 0 -> supportFragmentManager.popBackStack()
-                    else -> finishDemo(END_REASON_USER_EXIT)
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (consumeActivityLogBack()) return
+                    val top = supportFragmentManager.findFragmentById(R.id.matter_container)
+                    when {
+                        top is MatterScannedResultFragment -> finishDemo(END_REASON_USER_EXIT)
+                        top is MatterDishwasherFragment -> top.handleDishwasherBackNavigationUI()
+                        supportFragmentManager.backStackEntryCount > 0 -> supportFragmentManager.popBackStack()
+                        else -> finishDemo(END_REASON_USER_EXIT)
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     /**
@@ -224,10 +230,9 @@ class MatterDemoActivity : AppCompatActivity(),
         logOverlayBackCallback.isEnabled = true
     }
 
-    private fun findLiveLogFragment(): LogFragment? {
-        return supportFragmentManager
+    private fun findLiveLogFragment(): LogFragment? =
+        supportFragmentManager
             .findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment
-    }
 
     private fun syncUiAfterLogBackStackChange() {
         val logStillPresent = findLiveLogFragment() != null
@@ -315,9 +320,13 @@ class MatterDemoActivity : AppCompatActivity(),
         return when (normalized) {
             MatterScannerFragment.INPUT_NETWORK_WIFI_TYPE_SELECTED,
             "wi-fi",
-            wifiLabel.lowercase() -> wifiLabel
+            wifiLabel.lowercase(),
+            -> wifiLabel
+
             MatterScannerFragment.INPUT_NETWORK_THREAD_TYPE_SELECTED,
-            threadLabel.lowercase() -> threadLabel
+            threadLabel.lowercase(),
+            -> threadLabel
+
             else -> networkType
         }
     }
@@ -372,17 +381,18 @@ class MatterDemoActivity : AppCompatActivity(),
                 ),
             )
         }
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.MATTER_DEMO,
-            demoName = matterDemoName(),
-            deviceName = lastLightDeviceName ?: getString(R.string.matter_tile),
-            deviceAddress = logKey,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.MATTER_DEMO,
+                demoName = matterDemoName(),
+                deviceName = lastLightDeviceName ?: getString(R.string.matter_tile),
+                deviceAddress = logKey,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
@@ -395,95 +405,127 @@ class MatterDemoActivity : AppCompatActivity(),
         }
     }
 
-    override fun onMatterCommissioningScreenOpened() = withLog {
-        activityLogRepository.addMatterCommissioningScreenOpenedEntry(it)
-    }
+    override fun onMatterCommissioningScreenOpened() =
+        withLog {
+            activityLogRepository.addMatterCommissioningScreenOpenedEntry(it)
+        }
 
-    override fun onMatterCommissioningStep1() = withLog {
-        activityLogRepository.addMatterCommissioningStep1Entry(it)
-    }
+    override fun onMatterCommissioningStep1() =
+        withLog {
+            activityLogRepository.addMatterCommissioningStep1Entry(it)
+        }
 
-    override fun onMatterQrScannerStarted() = withLog {
-        activityLogRepository.addMatterQrScannerStartedEntry(it)
-    }
+    override fun onMatterQrScannerStarted() =
+        withLog {
+            activityLogRepository.addMatterQrScannerStartedEntry(it)
+        }
 
-    override fun onMatterQrCodeDetected(rawPayload: String, payloadLength: Int) = withLog {
+    override fun onMatterQrCodeDetected(
+        rawPayload: String,
+        payloadLength: Int,
+    ) = withLog {
         activityLogRepository.addMatterQrCodeDetectedEntry(it, rawPayload, payloadLength)
     }
 
-    override fun onMatterQrScannerStopped(reason: String) = withLog {
-        activityLogRepository.addMatterQrScannerStoppedEntry(it, reason)
-    }
+    override fun onMatterQrScannerStopped(reason: String) =
+        withLog {
+            activityLogRepository.addMatterQrScannerStoppedEntry(it, reason)
+        }
 
-    override fun onMatterQrPayloadParseStarted(inputMethod: String) = withLog {
-        activityLogRepository.addMatterQrPayloadParseStartedEntry(it, inputMethod)
-    }
+    override fun onMatterQrPayloadParseStarted(inputMethod: String) =
+        withLog {
+            activityLogRepository.addMatterQrPayloadParseStartedEntry(it, inputMethod)
+        }
 
-    override fun onMatterCommissioningStep2(qrContext: MatterQrPayloadContext) = withLog {
-        activityLogRepository.addMatterCommissioningStep2Entry(it, qrContext)
-    }
+    override fun onMatterCommissioningStep2(qrContext: MatterQrPayloadContext) =
+        withLog {
+            activityLogRepository.addMatterCommissioningStep2Entry(it, qrContext)
+        }
 
-    override fun onMatterCameraQrPayloadParsed(qrContext: MatterQrPayloadContext) = withLog {
-        activityLogRepository.addMatterCameraQrPayloadParsedEntry(it, qrContext)
-    }
+    override fun onMatterCameraQrPayloadParsed(qrContext: MatterQrPayloadContext) =
+        withLog {
+            activityLogRepository.addMatterCameraQrPayloadParsedEntry(it, qrContext)
+        }
 
-    override fun onMatterQrInfoConfirmed() = withLog {
-        activityLogRepository.addMatterQrInfoConfirmedEntry(it)
-    }
+    override fun onMatterQrInfoConfirmed() =
+        withLog {
+            activityLogRepository.addMatterQrInfoConfirmedEntry(it)
+        }
 
-    override fun onMatterNetworkModeSelected(transport: String) = withLog {
-        activeNetworkType = transport
-        refreshMatterDemoTitle()
-        activityLogRepository.addMatterNetworkModeSelectedEntry(it, transport)
-    }
+    override fun onMatterNetworkModeSelected(transport: String) =
+        withLog {
+            activeNetworkType = transport
+            refreshMatterDemoTitle()
+            activityLogRepository.addMatterNetworkModeSelectedEntry(it, transport)
+        }
 
-    override fun onMatterWifiCredentialsSubmitted(ssid: String) = withLog {
-        activityLogRepository.addMatterWifiCredentialsSubmittedEntry(it, ssid)
-    }
+    override fun onMatterWifiCredentialsSubmitted(ssid: String) =
+        withLog {
+            activityLogRepository.addMatterWifiCredentialsSubmittedEntry(it, ssid)
+        }
 
-    override fun onMatterThreadDatasetSubmitted() = withLog {
-        activityLogRepository.addMatterThreadDatasetSubmittedEntry(it)
-    }
+    override fun onMatterThreadDatasetSubmitted() =
+        withLog {
+            activityLogRepository.addMatterThreadDatasetSubmittedEntry(it)
+        }
 
-    override fun onMatterBlePairingStarted(deviceId: Long) = withLog {
-        activityLogRepository.addMatterBlePairingStartedEntry(it, deviceId)
-    }
+    override fun onMatterBlePairingStarted(deviceId: Long) =
+        withLog {
+            activityLogRepository.addMatterBlePairingStartedEntry(it, deviceId)
+        }
 
-    override fun onMatterCommissioningStep3(deviceId: Long) = withLog {
-        activityLogRepository.addMatterCommissioningStep3Entry(it, deviceId)
-    }
+    override fun onMatterCommissioningStep3(deviceId: Long) =
+        withLog {
+            activityLogRepository.addMatterCommissioningStep3Entry(it, deviceId)
+        }
 
-    override fun onMatterCommissioningStep4(deviceId: Long) = withLog {
-        activityLogRepository.addMatterCommissioningStep4Entry(it, deviceId)
-    }
+    override fun onMatterCommissioningStep4(deviceId: Long) =
+        withLog {
+            activityLogRepository.addMatterCommissioningStep4Entry(it, deviceId)
+        }
 
-    override fun onMatterCommissioningSessionEstablished() = withLog {
-        activityLogRepository.addMatterCommissioningSessionEstablishedEntry(it)
-    }
+    override fun onMatterCommissioningSessionEstablished() =
+        withLog {
+            activityLogRepository.addMatterCommissioningSessionEstablishedEntry(it)
+        }
 
-    override fun onMatterNetworkCredentialsSent(ssid: String?, transport: String) = withLog {
+    override fun onMatterNetworkCredentialsSent(
+        ssid: String?,
+        transport: String,
+    ) = withLog {
         activityLogRepository.addMatterNetworkCredentialsSentEntry(it, ssid, transport)
     }
 
-    override fun onMatterProductIdentityRead(vendorId: Int, productId: Int) = withLog {
+    override fun onMatterProductIdentityRead(
+        vendorId: Int,
+        productId: Int,
+    ) = withLog {
         activityLogRepository.addMatterProductIdentityReadEntry(it, vendorId, productId)
     }
 
-    override fun onMatterCommissioningStep5(vendorId: Int, productId: Int) = withLog {
+    override fun onMatterCommissioningStep5(
+        vendorId: Int,
+        productId: Int,
+    ) = withLog {
         activityLogRepository.addMatterCommissioningStep5Entry(it, vendorId, productId)
     }
 
-    override fun onMatterCommissioningStep6(deviceId: Long) = withLog {
-        activityLogRepository.addMatterCommissioningStep6Entry(it, deviceId)
-    }
+    override fun onMatterCommissioningStep6(deviceId: Long) =
+        withLog {
+            activityLogRepository.addMatterCommissioningStep6Entry(it, deviceId)
+        }
 
-    override fun onMatterCommissioningStep7(ssid: String?, transport: String) = withLog {
+    override fun onMatterCommissioningStep7(
+        ssid: String?,
+        transport: String,
+    ) = withLog {
         activityLogRepository.addMatterCommissioningStep7Entry(it, ssid, transport)
     }
 
-    override fun onMatterCommissioningStep8() = withLog {
-        activityLogRepository.addMatterCommissioningStep8Entry(it)
-    }
+    override fun onMatterCommissioningStep8() =
+        withLog {
+            activityLogRepository.addMatterCommissioningStep8Entry(it)
+        }
 
     override fun onMatterCommissioningStatusUpdate(
         status: String,
@@ -497,34 +539,54 @@ class MatterDemoActivity : AppCompatActivity(),
         networkCredentialsSent: Boolean,
     ) = withLog {
         activityLogRepository.addMatterCommissioningStatusUpdateEntry(
-            it, status, phase, transport, deviceId, vendorId, productId, discriminator, ssid, networkCredentialsSent,
+            it,
+            status,
+            phase,
+            transport,
+            deviceId,
+            vendorId,
+            productId,
+            discriminator,
+            ssid,
+            networkCredentialsSent,
         )
     }
 
-    override fun onMatterCommissioningStep9() = withLog {
-        activityLogRepository.addMatterCommissioningStep9Entry(it)
-    }
+    override fun onMatterCommissioningStep9() =
+        withLog {
+            activityLogRepository.addMatterCommissioningStep9Entry(it)
+        }
 
-    override fun onMatterCommissioningComplete(nodeId: Long) = withLog {
-        activityLogRepository.addMatterCommissioningCompleteEntry(it, nodeId)
-    }
+    override fun onMatterCommissioningComplete(nodeId: Long) =
+        withLog {
+            activityLogRepository.addMatterCommissioningCompleteEntry(it, nodeId)
+        }
 
-    override fun onMatterDescriptorReadStarted(nodeId: Long) = withLog {
-        activityLogRepository.addMatterDescriptorReadStartedEntry(it, nodeId)
-    }
+    override fun onMatterDescriptorReadStarted(nodeId: Long) =
+        withLog {
+            activityLogRepository.addMatterDescriptorReadStartedEntry(it, nodeId)
+        }
 
-    override fun onMatterDeviceTypeDiscovered(deviceType: Int, deviceTypeLabel: String) = withLog {
+    override fun onMatterDeviceTypeDiscovered(
+        deviceType: Int,
+        deviceTypeLabel: String,
+    ) = withLog {
         activityLogRepository.addMatterDeviceTypeDiscoveredEntry(it, deviceType, deviceTypeLabel)
     }
 
-    override fun onMatterCommissioningStep10(nodeId: Long, deviceType: Int, deviceTypeLabel: String) = withLog {
+    override fun onMatterCommissioningStep10(
+        nodeId: Long,
+        deviceType: Int,
+        deviceTypeLabel: String,
+    ) = withLog {
         updateActiveDeviceType(deviceType)
         activityLogRepository.addMatterCommissioningStep10Entry(it, nodeId, deviceType, deviceTypeLabel)
     }
 
-    override fun onMatterBleScanFailed() = withLog {
-        activityLogRepository.addMatterBleScanFailedEntry(it)
-    }
+    override fun onMatterBleScanFailed() =
+        withLog {
+            activityLogRepository.addMatterBleScanFailedEntry(it)
+        }
 
     override fun onMatterCommissioningFailed(errorCode: Long) {
         withLog { activityLogRepository.addMatterCommissioningFailedEntry(it, errorCode) }
@@ -534,7 +596,12 @@ class MatterDemoActivity : AppCompatActivity(),
         withLog { activityLogRepository.addMatterCommissioningTimeoutEntry(it) }
     }
 
-    override fun onMatterDeviceSaved(title: String, nodeId: Long, deviceType: Int, commissionedVia: String) {
+    override fun onMatterDeviceSaved(
+        title: String,
+        nodeId: Long,
+        deviceType: Int,
+        commissionedVia: String,
+    ) {
         lastLightDeviceName = title
         updateActiveDeviceType(deviceType)
         activeNetworkType = commissionedVia
@@ -551,7 +618,12 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterLightControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
@@ -561,26 +633,36 @@ class MatterDemoActivity : AppCompatActivity(),
         withLog { activityLogRepository.addMatterDeviceConnectedEntry(it) }
     }
 
-    override fun onMatterOnOffStateReceived(state: String, source: String) = withLog {
+    override fun onMatterOnOffStateReceived(
+        state: String,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterOnOffStateReceivedEntry(it, state, source)
     }
 
-    override fun onMatterOnOffSubscriptionStarted() = withLog {
-        activityLogRepository.addMatterOnOffSubscriptionStartedEntry(it)
-    }
+    override fun onMatterOnOffSubscriptionStarted() =
+        withLog {
+            activityLogRepository.addMatterOnOffSubscriptionStartedEntry(it)
+        }
 
-    override fun onMatterOnOffCommandSent(command: String) = withLog {
-        activityLogRepository.addMatterOnOffCommandSentEntry(it, command)
-    }
+    override fun onMatterOnOffCommandSent(command: String) =
+        withLog {
+            activityLogRepository.addMatterOnOffCommandSentEntry(it, command)
+        }
 
-    override fun onMatterOnOffCommandResponse(command: String, result: String, state: String) = withLog {
+    override fun onMatterOnOffCommandResponse(
+        command: String,
+        result: String,
+        state: String,
+    ) = withLog {
         MatterSessionState.isDeviceConnected = true
         activityLogRepository.addMatterOnOffCommandResponseEntry(it, command, result, state)
     }
 
-    override fun onMatterLightControlClosed() = withLog {
-        activityLogRepository.addMatterLightControlClosedEntry(it)
-    }
+    override fun onMatterLightControlClosed() =
+        withLog {
+            activityLogRepository.addMatterLightControlClosedEntry(it)
+        }
 
     override fun onMatterPlugControlOpened(
         deviceName: String,
@@ -592,14 +674,20 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterPlugControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterPlugControlClosed() = withLog {
-        activityLogRepository.addMatterPlugControlClosedEntry(it)
-    }
+    override fun onMatterPlugControlClosed() =
+        withLog {
+            activityLogRepository.addMatterPlugControlClosedEntry(it)
+        }
 
     override fun onMatterDishwasherControlOpened(
         deviceName: String,
@@ -611,28 +699,43 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterDishwasherControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterDishwasherControlClosed() = withLog {
-        activityLogRepository.addMatterDishwasherControlClosedEntry(it)
-    }
+    override fun onMatterDishwasherControlClosed() =
+        withLog {
+            activityLogRepository.addMatterDishwasherControlClosedEntry(it)
+        }
 
-    override fun onMatterDishwasherOperationalStateReceived(state: String, source: String) = withLog {
+    override fun onMatterDishwasherOperationalStateReceived(
+        state: String,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterDishwasherOperationalStateReceivedEntry(it, state, source)
     }
 
-    override fun onMatterDishwasherOperationalStateObservationStarted() = withLog {
-        activityLogRepository.addMatterDishwasherOperationalStateObservationStartedEntry(it)
-    }
+    override fun onMatterDishwasherOperationalStateObservationStarted() =
+        withLog {
+            activityLogRepository.addMatterDishwasherOperationalStateObservationStartedEntry(it)
+        }
 
-    override fun onMatterDishwasherCommandSent(command: String) = withLog {
-        activityLogRepository.addMatterDishwasherCommandSentEntry(it, command)
-    }
+    override fun onMatterDishwasherCommandSent(command: String) =
+        withLog {
+            activityLogRepository.addMatterDishwasherCommandSentEntry(it, command)
+        }
 
-    override fun onMatterDishwasherCommandResponse(command: String, result: String, state: String) = withLog {
+    override fun onMatterDishwasherCommandResponse(
+        command: String,
+        result: String,
+        state: String,
+    ) = withLog {
         MatterSessionState.isDeviceConnected = true
         activityLogRepository.addMatterDishwasherCommandResponseEntry(it, command, result, state)
     }
@@ -647,14 +750,20 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterSwitchControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterSwitchControlClosed() = withLog {
-        activityLogRepository.addMatterSwitchControlClosedEntry(it)
-    }
+    override fun onMatterSwitchControlClosed() =
+        withLog {
+            activityLogRepository.addMatterSwitchControlClosedEntry(it)
+        }
 
     override fun onMatterDoorControlOpened(
         deviceName: String,
@@ -666,31 +775,46 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterDoorControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterLockStateReceived(state: String, source: String) = withLog {
+    override fun onMatterLockStateReceived(
+        state: String,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterLockStateReceivedEntry(it, state, source)
     }
 
-    override fun onMatterLockSubscriptionStarted() = withLog {
-        activityLogRepository.addMatterLockSubscriptionStartedEntry(it)
-    }
+    override fun onMatterLockSubscriptionStarted() =
+        withLog {
+            activityLogRepository.addMatterLockSubscriptionStartedEntry(it)
+        }
 
-    override fun onMatterLockCommandSent(command: String) = withLog {
-        activityLogRepository.addMatterLockCommandSentEntry(it, command)
-    }
+    override fun onMatterLockCommandSent(command: String) =
+        withLog {
+            activityLogRepository.addMatterLockCommandSentEntry(it, command)
+        }
 
-    override fun onMatterLockCommandResponse(command: String, result: String, state: String) = withLog {
+    override fun onMatterLockCommandResponse(
+        command: String,
+        result: String,
+        state: String,
+    ) = withLog {
         MatterSessionState.isDeviceConnected = true
         activityLogRepository.addMatterLockCommandResponseEntry(it, command, result, state)
     }
 
-    override fun onMatterDoorControlClosed() = withLog {
-        activityLogRepository.addMatterDoorControlClosedEntry(it)
-    }
+    override fun onMatterDoorControlClosed() =
+        withLog {
+            activityLogRepository.addMatterDoorControlClosedEntry(it)
+        }
 
     override fun onMatterAirQualityControlOpened(
         deviceName: String,
@@ -702,31 +826,46 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterAirQualityControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterAirQualityStateReceived(state: String, source: String) = withLog {
+    override fun onMatterAirQualityStateReceived(
+        state: String,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterAirQualityStateReceivedEntry(it, state, source)
     }
 
-    override fun onMatterAirQualitySubscriptionStarted() = withLog {
-        activityLogRepository.addMatterAirQualitySubscriptionStartedEntry(it)
-    }
+    override fun onMatterAirQualitySubscriptionStarted() =
+        withLog {
+            activityLogRepository.addMatterAirQualitySubscriptionStartedEntry(it)
+        }
 
-    override fun onMatterAirQualityReadCommandSent(command: String) = withLog {
-        activityLogRepository.addMatterAirQualityReadCommandSentEntry(it, command)
-    }
+    override fun onMatterAirQualityReadCommandSent(command: String) =
+        withLog {
+            activityLogRepository.addMatterAirQualityReadCommandSentEntry(it, command)
+        }
 
-    override fun onMatterAirQualityReadCommandResponse(command: String, result: String, state: String) = withLog {
+    override fun onMatterAirQualityReadCommandResponse(
+        command: String,
+        result: String,
+        state: String,
+    ) = withLog {
         MatterSessionState.isDeviceConnected = true
         activityLogRepository.addMatterAirQualityReadCommandResponseEntry(it, command, result, state)
     }
 
-    override fun onMatterAirQualityControlClosed() = withLog {
-        activityLogRepository.addMatterAirQualityControlClosedEntry(it)
-    }
+    override fun onMatterAirQualityControlClosed() =
+        withLog {
+            activityLogRepository.addMatterAirQualityControlClosedEntry(it)
+        }
 
     override fun onMatterContactSensorControlOpened(
         deviceName: String,
@@ -738,22 +877,32 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterContactSensorControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterContactSensorStateReceived(state: String, source: String) = withLog {
+    override fun onMatterContactSensorStateReceived(
+        state: String,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterContactSensorStateReceivedEntry(it, state, source)
     }
 
-    override fun onMatterContactSensorSubscriptionStarted() = withLog {
-        activityLogRepository.addMatterContactSensorSubscriptionStartedEntry(it)
-    }
+    override fun onMatterContactSensorSubscriptionStarted() =
+        withLog {
+            activityLogRepository.addMatterContactSensorSubscriptionStartedEntry(it)
+        }
 
-    override fun onMatterContactSensorControlClosed() = withLog {
-        activityLogRepository.addMatterContactSensorControlClosedEntry(it)
-    }
+    override fun onMatterContactSensorControlClosed() =
+        withLog {
+            activityLogRepository.addMatterContactSensorControlClosedEntry(it)
+        }
 
     override fun onMatterOccupancySensorControlOpened(
         deviceName: String,
@@ -765,22 +914,32 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterOccupancySensorControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterOccupancySensorStateReceived(state: String, source: String) = withLog {
+    override fun onMatterOccupancySensorStateReceived(
+        state: String,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterOccupancySensorStateReceivedEntry(it, state, source)
     }
 
-    override fun onMatterOccupancySensorSubscriptionStarted() = withLog {
-        activityLogRepository.addMatterOccupancySensorSubscriptionStartedEntry(it)
-    }
+    override fun onMatterOccupancySensorSubscriptionStarted() =
+        withLog {
+            activityLogRepository.addMatterOccupancySensorSubscriptionStartedEntry(it)
+        }
 
-    override fun onMatterOccupancySensorControlClosed() = withLog {
-        activityLogRepository.addMatterOccupancySensorControlClosedEntry(it)
-    }
+    override fun onMatterOccupancySensorControlClosed() =
+        withLog {
+            activityLogRepository.addMatterOccupancySensorControlClosedEntry(it)
+        }
 
     override fun onMatterMultipleSensorControlOpened(
         deviceName: String,
@@ -792,22 +951,34 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterMultipleSensorControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterMultipleSensorTemperatureReceived(value: String, source: String) = withLog {
+    override fun onMatterMultipleSensorTemperatureReceived(
+        value: String,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterMultipleSensorTemperatureReceivedEntry(it, value, source)
     }
 
-    override fun onMatterMultipleSensorHumidityReceived(value: String, source: String) = withLog {
+    override fun onMatterMultipleSensorHumidityReceived(
+        value: String,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterMultipleSensorHumidityReceivedEntry(it, value, source)
     }
 
-    override fun onMatterMultipleSensorControlClosed() = withLog {
-        activityLogRepository.addMatterMultipleSensorControlClosedEntry(it)
-    }
+    override fun onMatterMultipleSensorControlClosed() =
+        withLog {
+            activityLogRepository.addMatterMultipleSensorControlClosedEntry(it)
+        }
 
     override fun onMatterThermostatControlOpened(
         deviceName: String,
@@ -819,23 +990,33 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterThermostatControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterThermostatReadCommandSent() = withLog {
-        activityLogRepository.addMatterThermostatReadCommandSentEntry(it)
-    }
+    override fun onMatterThermostatReadCommandSent() =
+        withLog {
+            activityLogRepository.addMatterThermostatReadCommandSentEntry(it)
+        }
 
-    override fun onMatterThermostatTemperatureReceived(temperature: String, source: String) = withLog {
+    override fun onMatterThermostatTemperatureReceived(
+        temperature: String,
+        source: String,
+    ) = withLog {
         MatterSessionState.isDeviceConnected = true
         activityLogRepository.addMatterThermostatTemperatureReceivedEntry(it, temperature, source)
     }
 
-    override fun onMatterThermostatControlClosed() = withLog {
-        activityLogRepository.addMatterThermostatControlClosedEntry(it)
-    }
+    override fun onMatterThermostatControlClosed() =
+        withLog {
+            activityLogRepository.addMatterThermostatControlClosedEntry(it)
+        }
 
     override fun onMatterWindowCoverControlOpened(
         deviceName: String,
@@ -847,12 +1028,20 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterWindowCoverControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterWindowCoverCommandSent(command: String, positionLabel: String?) = withLog {
+    override fun onMatterWindowCoverCommandSent(
+        command: String,
+        positionLabel: String?,
+    ) = withLog {
         activityLogRepository.addMatterWindowCoverCommandSentEntry(it, command, positionLabel)
     }
 
@@ -865,9 +1054,10 @@ class MatterDemoActivity : AppCompatActivity(),
         activityLogRepository.addMatterWindowCoverCommandResponseEntry(it, command, result, positionLabel)
     }
 
-    override fun onMatterWindowCoverControlClosed() = withLog {
-        activityLogRepository.addMatterWindowCoverControlClosedEntry(it)
-    }
+    override fun onMatterWindowCoverControlClosed() =
+        withLog {
+            activityLogRepository.addMatterWindowCoverControlClosedEntry(it)
+        }
 
     override fun onMatterTemperatureSensorControlOpened(
         deviceName: String,
@@ -879,7 +1069,12 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterTemperatureSensorControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
@@ -892,34 +1087,46 @@ class MatterDemoActivity : AppCompatActivity(),
         activityLogRepository.addMatterTemperatureSensorTemperatureReceivedEntry(it, temperature, source)
     }
 
-    override fun onMatterTemperatureSensorSubscriptionStarted() = withLog {
-        activityLogRepository.addMatterTemperatureSensorSubscriptionStartedEntry(it)
-    }
+    override fun onMatterTemperatureSensorSubscriptionStarted() =
+        withLog {
+            activityLogRepository.addMatterTemperatureSensorSubscriptionStartedEntry(it)
+        }
 
-    override fun onMatterTemperatureSensorControlClosed() = withLog {
-        activityLogRepository.addMatterTemperatureSensorControlClosedEntry(it)
-    }
+    override fun onMatterTemperatureSensorControlClosed() =
+        withLog {
+            activityLogRepository.addMatterTemperatureSensorControlClosedEntry(it)
+        }
 
-    override fun onMatterOvenModeCommandSent(modeId: Int, modeLabel: String) = withLog {
+    override fun onMatterOvenModeCommandSent(
+        modeId: Int,
+        modeLabel: String,
+    ) = withLog {
         activityLogRepository.addMatterOvenModeCommandSentEntry(it, modeId, modeLabel)
     }
 
-    override fun onMatterOvenModeCommandResponse(modeId: Int, result: String, modeLabel: String) = withLog {
+    override fun onMatterOvenModeCommandResponse(
+        modeId: Int,
+        result: String,
+        modeLabel: String,
+    ) = withLog {
         MatterSessionState.isDeviceConnected = true
         activityLogRepository.addMatterOvenModeCommandResponseEntry(it, modeId, result, modeLabel)
     }
 
-    override fun onMatterWifiCredentialsDialogOpened() = withLog {
-        activityLogRepository.addMatterWifiCredentialsDialogOpenedEntry(it)
-    }
+    override fun onMatterWifiCredentialsDialogOpened() =
+        withLog {
+            activityLogRepository.addMatterWifiCredentialsDialogOpenedEntry(it)
+        }
 
-    override fun onMatterThreadDatasetDialogOpened() = withLog {
-        activityLogRepository.addMatterThreadDatasetDialogOpenedEntry(it)
-    }
+    override fun onMatterThreadDatasetDialogOpened() =
+        withLog {
+            activityLogRepository.addMatterThreadDatasetDialogOpenedEntry(it)
+        }
 
-    override fun onMatterDescriptorReadFailed(errorMessage: String) = withLog {
-        activityLogRepository.addMatterDescriptorReadFailedEntry(it, errorMessage)
-    }
+    override fun onMatterDescriptorReadFailed(errorMessage: String) =
+        withLog {
+            activityLogRepository.addMatterDescriptorReadFailedEntry(it, errorMessage)
+        }
 
     override fun onMatterEvseControlOpened(
         deviceName: String,
@@ -931,41 +1138,68 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterEvseControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterEvseControlClosed() = withLog {
-        activityLogRepository.addMatterEvseControlClosedEntry(it)
-    }
+    override fun onMatterEvseControlClosed() =
+        withLog {
+            activityLogRepository.addMatterEvseControlClosedEntry(it)
+        }
 
-    override fun onMatterEvseChargingStateReceived(state: String, source: String) = withLog {
+    override fun onMatterEvseChargingStateReceived(
+        state: String,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterEvseChargingStateReceivedEntry(it, state, source)
     }
 
-    override fun onMatterEvseChargingStateObservationStarted() = withLog {
-        activityLogRepository.addMatterEvseChargingStateObservationStartedEntry(it)
-    }
+    override fun onMatterEvseChargingStateObservationStarted() =
+        withLog {
+            activityLogRepository.addMatterEvseChargingStateObservationStartedEntry(it)
+        }
 
-    override fun onMatterEvseStateOfChargeReceived(stateOfCharge: String?, source: String) = withLog {
+    override fun onMatterEvseStateOfChargeReceived(
+        stateOfCharge: String?,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterEvseStateOfChargeReceivedEntry(it, stateOfCharge, source)
     }
 
-    override fun onMatterEvseModeChangeCommandSent(modeId: Int, modeLabel: String) = withLog {
+    override fun onMatterEvseModeChangeCommandSent(
+        modeId: Int,
+        modeLabel: String,
+    ) = withLog {
         activityLogRepository.addMatterEvseModeChangeCommandSentEntry(it, modeId, modeLabel)
     }
 
-    override fun onMatterEvseModeChangeCommandResponse(modeId: Int, result: String, modeLabel: String) = withLog {
+    override fun onMatterEvseModeChangeCommandResponse(
+        modeId: Int,
+        result: String,
+        modeLabel: String,
+    ) = withLog {
         MatterSessionState.isDeviceConnected = true
         activityLogRepository.addMatterEvseModeChangeCommandResponseEntry(it, modeId, result, modeLabel)
     }
 
-    override fun onMatterEvseCurrentModeReceived(modeId: Int, modeLabel: String?, source: String) = withLog {
+    override fun onMatterEvseCurrentModeReceived(
+        modeId: Int,
+        modeLabel: String?,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterEvseCurrentModeReceivedEntry(it, modeId, modeLabel, source)
     }
 
-    override fun onMatterEvseVehicleIdReceived(vehicleId: String?, source: String) = withLog {
+    override fun onMatterEvseVehicleIdReceived(
+        vehicleId: String?,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterEvseVehicleIdReceivedEntry(it, vehicleId, source)
     }
 
@@ -979,14 +1213,20 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterOvenControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterOvenControlClosed() = withLog {
-        activityLogRepository.addMatterOvenControlClosedEntry(it)
-    }
+    override fun onMatterOvenControlClosed() =
+        withLog {
+            activityLogRepository.addMatterOvenControlClosedEntry(it)
+        }
 
     override fun onMatterRangeHoodControlOpened(
         deviceName: String,
@@ -998,57 +1238,97 @@ class MatterDemoActivity : AppCompatActivity(),
         lastLightDeviceName = deviceName
         withLog {
             activityLogRepository.addMatterRangeHoodControlOpenedEntry(
-                it, deviceName, nodeId, deviceType, deviceTypeLabel, commissionedVia,
+                it,
+                deviceName,
+                nodeId,
+                deviceType,
+                deviceTypeLabel,
+                commissionedVia,
             )
         }
     }
 
-    override fun onMatterRangeHoodControlClosed() = withLog {
-        activityLogRepository.addMatterRangeHoodControlClosedEntry(it)
-    }
+    override fun onMatterRangeHoodControlClosed() =
+        withLog {
+            activityLogRepository.addMatterRangeHoodControlClosedEntry(it)
+        }
 
-    override fun onMatterRangeHoodFanCommandSent(command: String) = withLog {
-        activityLogRepository.addMatterRangeHoodFanCommandSentEntry(it, command)
-    }
+    override fun onMatterRangeHoodFanCommandSent(command: String) =
+        withLog {
+            activityLogRepository.addMatterRangeHoodFanCommandSentEntry(it, command)
+        }
 
-    override fun onMatterRangeHoodFanCommandResponse(command: String, result: String, state: String) = withLog {
+    override fun onMatterRangeHoodFanCommandResponse(
+        command: String,
+        result: String,
+        state: String,
+    ) = withLog {
         MatterSessionState.isDeviceConnected = true
         activityLogRepository.addMatterRangeHoodFanCommandResponseEntry(it, command, result, state)
     }
 
-    override fun onMatterRangeHoodFanStateReceived(state: String, source: String) = withLog {
+    override fun onMatterRangeHoodFanStateReceived(
+        state: String,
+        source: String,
+    ) = withLog {
         activityLogRepository.addMatterRangeHoodFanStateReceivedEntry(it, state, source)
     }
 
-    override fun onMatterRangeHoodFanStateObservationStarted() = withLog {
-        activityLogRepository.addMatterRangeHoodFanStateObservationStartedEntry(it)
-    }
+    override fun onMatterRangeHoodFanStateObservationStarted() =
+        withLog {
+            activityLogRepository.addMatterRangeHoodFanStateObservationStartedEntry(it)
+        }
 
-    override fun onMatterOvenRangeHoodBindingStarted(ovenNodeId: Long, rangeHoodNodeId: Long) = withLog {
+    override fun onMatterOvenRangeHoodBindingStarted(
+        ovenNodeId: Long,
+        rangeHoodNodeId: Long,
+    ) = withLog {
         activityLogRepository.addMatterOvenRangeHoodBindingStartedEntry(it, ovenNodeId, rangeHoodNodeId)
     }
 
-    override fun onMatterAclRead(targetNodeId: Long, entryCount: Int) = withLog {
+    override fun onMatterAclRead(
+        targetNodeId: Long,
+        entryCount: Int,
+    ) = withLog {
         activityLogRepository.addMatterAclReadEntry(it, targetNodeId, entryCount)
     }
 
-    override fun onMatterAclWriteSent(targetNodeId: Long, subjectNodeId: Long, entryCount: Int) = withLog {
+    override fun onMatterAclWriteSent(
+        targetNodeId: Long,
+        subjectNodeId: Long,
+        entryCount: Int,
+    ) = withLog {
         activityLogRepository.addMatterAclWriteSentEntry(it, targetNodeId, subjectNodeId, entryCount)
     }
 
-    override fun onMatterAclWriteResponse(success: Boolean, errorMessage: String?) = withLog {
+    override fun onMatterAclWriteResponse(
+        success: Boolean,
+        errorMessage: String?,
+    ) = withLog {
         activityLogRepository.addMatterAclWriteResponseEntry(it, success, errorMessage)
     }
 
-    override fun onMatterAclVerify(passed: Boolean, ovenNodeId: Long, rangeHoodNodeId: Long) = withLog {
+    override fun onMatterAclVerify(
+        passed: Boolean,
+        ovenNodeId: Long,
+        rangeHoodNodeId: Long,
+    ) = withLog {
         activityLogRepository.addMatterAclVerifyEntry(it, passed, ovenNodeId, rangeHoodNodeId)
     }
 
-    override fun onMatterBindingWriteSent(sourceNodeId: Long, targetNodeId: Long, endpoint: Int) = withLog {
+    override fun onMatterBindingWriteSent(
+        sourceNodeId: Long,
+        targetNodeId: Long,
+        endpoint: Int,
+    ) = withLog {
         activityLogRepository.addMatterBindingWriteSentEntry(it, sourceNodeId, targetNodeId, endpoint)
     }
 
-    override fun onMatterBindingWriteResponse(success: Boolean, endpoint: Int, errorMessage: String?) = withLog {
+    override fun onMatterBindingWriteResponse(
+        success: Boolean,
+        endpoint: Int,
+        errorMessage: String?,
+    ) = withLog {
         activityLogRepository.addMatterBindingWriteResponseEntry(it, success, endpoint, errorMessage)
     }
 
@@ -1058,27 +1338,43 @@ class MatterDemoActivity : AppCompatActivity(),
         endpoint: Int,
     ) = withLog {
         activityLogRepository.addMatterOvenRangeHoodBindingCompleteEntry(
-            it, ovenNodeId, rangeHoodNodeId, endpoint,
+            it,
+            ovenNodeId,
+            rangeHoodNodeId,
+            endpoint,
         )
     }
 
-    override fun onMatterOvenRangeHoodBindingFailed(phase: String, errorMessage: String) = withLog {
+    override fun onMatterOvenRangeHoodBindingFailed(
+        phase: String,
+        errorMessage: String,
+    ) = withLog {
         activityLogRepository.addMatterOvenRangeHoodBindingFailedEntry(it, phase, errorMessage)
     }
 
-    override fun onMatterOvenRangeHoodUnbindStarted(ovenNodeId: Long, rangeHoodNodeId: Long?) = withLog {
+    override fun onMatterOvenRangeHoodUnbindStarted(
+        ovenNodeId: Long,
+        rangeHoodNodeId: Long?,
+    ) = withLog {
         activityLogRepository.addMatterOvenRangeHoodUnbindStartedEntry(it, ovenNodeId, rangeHoodNodeId)
     }
 
-    override fun onMatterOvenRangeHoodUnbindComplete(ovenNodeId: Long, endpoint: Int) = withLog {
+    override fun onMatterOvenRangeHoodUnbindComplete(
+        ovenNodeId: Long,
+        endpoint: Int,
+    ) = withLog {
         activityLogRepository.addMatterOvenRangeHoodUnbindCompleteEntry(it, ovenNodeId, endpoint)
     }
 
-    override fun onMatterOvenRangeHoodUnbindFailed(errorMessage: String) = withLog {
-        activityLogRepository.addMatterOvenRangeHoodUnbindFailedEntry(it, errorMessage)
-    }
+    override fun onMatterOvenRangeHoodUnbindFailed(errorMessage: String) =
+        withLog {
+            activityLogRepository.addMatterOvenRangeHoodUnbindFailedEntry(it, errorMessage)
+        }
 
-    override fun onMatterSwitchLightBindingStarted(switchNodeId: Long, lightNodeId: Long) = withLog {
+    override fun onMatterSwitchLightBindingStarted(
+        switchNodeId: Long,
+        lightNodeId: Long,
+    ) = withLog {
         activityLogRepository.addMatterSwitchLightBindingStartedEntry(it, switchNodeId, lightNodeId)
     }
 
@@ -1088,25 +1384,38 @@ class MatterDemoActivity : AppCompatActivity(),
         endpoint: Int,
     ) = withLog {
         activityLogRepository.addMatterSwitchLightBindingCompleteEntry(
-            it, switchNodeId, lightNodeId, endpoint,
+            it,
+            switchNodeId,
+            lightNodeId,
+            endpoint,
         )
     }
 
-    override fun onMatterSwitchLightBindingFailed(phase: String, errorMessage: String) = withLog {
+    override fun onMatterSwitchLightBindingFailed(
+        phase: String,
+        errorMessage: String,
+    ) = withLog {
         activityLogRepository.addMatterSwitchLightBindingFailedEntry(it, phase, errorMessage)
     }
 
-    override fun onMatterSwitchLightUnbindStarted(switchNodeId: Long, lightNodeId: Long?) = withLog {
+    override fun onMatterSwitchLightUnbindStarted(
+        switchNodeId: Long,
+        lightNodeId: Long?,
+    ) = withLog {
         activityLogRepository.addMatterSwitchLightUnbindStartedEntry(it, switchNodeId, lightNodeId)
     }
 
-    override fun onMatterSwitchLightUnbindComplete(switchNodeId: Long, endpoint: Int) = withLog {
+    override fun onMatterSwitchLightUnbindComplete(
+        switchNodeId: Long,
+        endpoint: Int,
+    ) = withLog {
         activityLogRepository.addMatterSwitchLightUnbindCompleteEntry(it, switchNodeId, endpoint)
     }
 
-    override fun onMatterSwitchLightUnbindFailed(errorMessage: String) = withLog {
-        activityLogRepository.addMatterSwitchLightUnbindFailedEntry(it, errorMessage)
-    }
+    override fun onMatterSwitchLightUnbindFailed(errorMessage: String) =
+        withLog {
+            activityLogRepository.addMatterSwitchLightUnbindFailedEntry(it, errorMessage)
+        }
 
     private inline fun withLog(block: (String) -> Unit) {
         val logKey = sessionLogKey ?: return
@@ -1115,16 +1424,17 @@ class MatterDemoActivity : AppCompatActivity(),
     }
 
     private var periodicJob: Job? = null
-    
+
     private fun startPeriodictFunction() {
         if (periodicJob?.isActive == true) return
         shouldContinueOperation = true
-        periodicJob = lifecycleScope.launch(Dispatchers.Default) {
-            while (shouldContinueOperation) {
-                performLongRunningOperation()
-                delay(DELAY_TIMEOUT)
+        periodicJob =
+            lifecycleScope.launch(Dispatchers.Default) {
+                while (shouldContinueOperation) {
+                    performLongRunningOperation()
+                    delay(DELAY_TIMEOUT)
+                }
             }
-        }
     }
 
     private fun stopPeriodicOperation() {
@@ -1148,11 +1458,14 @@ class MatterDemoActivity : AppCompatActivity(),
         bundle.putParcelableArrayList(ARG_DEVICE_LIST, scannedDeviceListPrep)
         val fragment = MatterScannedResultFragment.newInstance()
         fragment.arguments = bundle
-        supportFragmentManager.beginTransaction().replace(
-            binding.matterContainer.id,
-            fragment,
-            fragment.javaClass.simpleName
-        ).addToBackStack(null).commit()
+        supportFragmentManager
+            .beginTransaction()
+            .replace(
+                binding.matterContainer.id,
+                fragment,
+                fragment.javaClass.simpleName,
+            ).addToBackStack(null)
+            .commit()
     }
 
     private fun removeProgress() {
@@ -1167,7 +1480,6 @@ class MatterDemoActivity : AppCompatActivity(),
         customProgressDialog!!.setMessage(message)
         customProgressDialog!!.setCanceledOnTouchOutside(false)
         customProgressDialog!!.show()
-
     }
 
     override fun onResume() {
@@ -1189,9 +1501,7 @@ class MatterDemoActivity : AppCompatActivity(),
     override fun onStart() {
         super.onStart()
         Timber.tag(TAG).e(" onStart")
-
     }
-
 
     // Provide ability to force a poll (manual refresh) ignoring backoff/debounce.
     // Forced mode: runs probes in parallel to minimize total latency.
@@ -1214,31 +1524,35 @@ class MatterDemoActivity : AppCompatActivity(),
             return
         }
         pollInProgress = true
-        pollJob = lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                if (force) {
-                    // Parallel probes
-                    coroutineScope {
-                        savedDevices.forEach { dev ->
-                            launch { getStatus(dev.deviceId, forceAttempt = true) }
+        pollJob =
+            lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    if (force) {
+                        // Parallel probes
+                        coroutineScope {
+                            savedDevices.forEach { dev ->
+                                launch { getStatus(dev.deviceId, forceAttempt = true) }
+                            }
+                        }
+                    } else {
+                        // Sequential probes (periodic)
+                        for (dev in savedDevices) {
+                            getStatus(dev.deviceId, forceAttempt = false)
                         }
                     }
-                } else {
-                    // Sequential probes (periodic)
-                    for (dev in savedDevices) {
-                        getStatus(dev.deviceId, forceAttempt = false)
-                    }
+                } catch (_: CancellationException) {
+                    // Polling was cancelled because the user opened a device control screen.
+                } finally {
+                    pollInProgress = false
+                    removeProgress()
                 }
-            } catch (_: CancellationException) {
-                // Polling was cancelled because the user opened a device control screen.
-            } finally {
-                pollInProgress = false
-                removeProgress()
             }
-        }
     }
 
-    private suspend fun getStatus(deviceId: Long, forceAttempt: Boolean = false) = withContext(Dispatchers.Default) {
+    private suspend fun getStatus(
+        deviceId: Long,
+        forceAttempt: Boolean = false,
+    ) = withContext(Dispatchers.Default) {
         if (!isDeviceStatusProbeAllowed(deviceId)) {
             return@withContext
         }
@@ -1291,7 +1605,10 @@ class MatterDemoActivity : AppCompatActivity(),
      * reported straight away. Background polls wait for a second failure to keep a momentary
      * network hiccup from greying out a device that is still there.
      */
-    private fun recordProbeFailure(deviceId: Long, forceAttempt: Boolean) {
+    private fun recordProbeFailure(
+        deviceId: Long,
+        forceAttempt: Boolean,
+    ) {
         lastFailureTimeMs[deviceId] = System.currentTimeMillis()
         val failures = (consecutiveFailures[deviceId] ?: 0) + 1
         if (forceAttempt || failures >= OFFLINE_CONFIRMATION_FAILURES) {
@@ -1303,9 +1620,7 @@ class MatterDemoActivity : AppCompatActivity(),
         }
     }
 
-    private fun isDeviceStatusProbeAllowed(deviceId: Long): Boolean {
-        return deviceStatusPollingEnabled && deviceId != activeControlDeviceId
-    }
+    private fun isDeviceStatusProbeAllowed(deviceId: Long): Boolean = deviceStatusPollingEnabled && deviceId != activeControlDeviceId
 
     private fun pauseDeviceStatusPolling(activeDeviceId: Long? = null) {
         deviceStatusPollingEnabled = false
@@ -1329,8 +1644,14 @@ class MatterDemoActivity : AppCompatActivity(),
         }
     }
 
-    private fun updateListIfVisibleSingle(deviceId: Long, isOnline: Boolean) {
-        val fragment = supportFragmentManager.findFragmentById(R.id.matter_container) as? com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment
+    private fun updateListIfVisibleSingle(
+        deviceId: Long,
+        isOnline: Boolean,
+    ) {
+        val fragment =
+            supportFragmentManager.findFragmentById(
+                R.id.matter_container,
+            ) as? com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment
         fragment?.applyDeviceOnlineStatus(deviceId, isOnline)
     }
 
@@ -1372,17 +1693,17 @@ class MatterDemoActivity : AppCompatActivity(),
     }
 
     private fun showFragment(
-        fragment: Fragment, tag: String? = null,
+        fragment: Fragment,
+        tag: String? = null,
     ) {
         val fManager = supportFragmentManager
         val fTransaction = fManager.beginTransaction()
 
-        fTransaction.replace(binding.matterContainer.id, fragment, tag)
+        fTransaction
+            .replace(binding.matterContainer.id, fragment, tag)
             .addToBackStack(null)
             .commit()
-
     }
-
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(MatterScannerFragment.ARG_PROVISION_NETWORK_TYPE, networkType?.name)
@@ -1390,14 +1711,12 @@ class MatterDemoActivity : AppCompatActivity(),
         super.onSaveInstanceState(outState)
     }
 
-
     override fun onCommissionCompleteLoadData(matterScannedResultModel: MatterScannedResultModel) {
         Timber.tag(TAG).e("on commission complete add $matterScannedResultModel ")
         updateActiveDeviceType(matterScannedResultModel.deviceType)
         scannedDeviceList.add(matterScannedResultModel)
         SharedPrefsUtils.saveDevicesToPref(mPrefs, scannedDeviceList)
         sendToScanResultFragment()
-
     }
 
     private fun sendToScanResultFragment() {
@@ -1406,16 +1725,18 @@ class MatterDemoActivity : AppCompatActivity(),
         bundle.putParcelableArrayList(ARG_DEVICE_LIST, scannedDeviceList)
         val fragment = MatterScannedResultFragment.newInstance()
         fragment.arguments = bundle
-        supportFragmentManager.beginTransaction().replace(
-            binding.matterContainer.id,
-            fragment,
-            fragment.javaClass.simpleName
-        ).commit()
+        supportFragmentManager
+            .beginTransaction()
+            .replace(
+                binding.matterContainer.id,
+                fragment,
+                fragment.javaClass.simpleName,
+            ).commit()
     }
 
     override fun navigateToDemo(
         matterDemoFragment: Fragment,
-        model: MatterScannedResultModel
+        model: MatterScannedResultModel,
     ) {
         pauseDeviceStatusPolling(model.deviceId)
         updateActiveDeviceType(model.deviceType)
@@ -1433,6 +1754,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterPlugFragment -> {
                 onMatterPlugControlOpened(
                     deviceName = model.matterName,
@@ -1442,6 +1764,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterDishwasherFragment -> {
                 onMatterDishwasherControlOpened(
                     deviceName = model.matterName,
@@ -1451,6 +1774,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterDoorLockFragment -> {
                 onMatterDoorControlOpened(
                     deviceName = model.matterName,
@@ -1460,6 +1784,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterAirQualitySensorFragment -> {
                 onMatterAirQualityControlOpened(
                     deviceName = model.matterName,
@@ -1469,6 +1794,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterContactSensorFragment -> {
                 onMatterContactSensorControlOpened(
                     deviceName = model.matterName,
@@ -1478,6 +1804,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterOccupancySensorFragment -> {
                 onMatterOccupancySensorControlOpened(
                     deviceName = model.matterName,
@@ -1487,6 +1814,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterMultipleSensorFragment -> {
                 onMatterMultipleSensorControlOpened(
                     deviceName = model.matterName,
@@ -1496,6 +1824,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterLightControlSwitchFragment -> {
                 onMatterSwitchControlOpened(
                     deviceName = model.matterName,
@@ -1505,6 +1834,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterOvenFragment -> {
                 onMatterOvenControlOpened(
                     deviceName = model.matterName,
@@ -1514,6 +1844,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterRangeHoodFragment -> {
                 onMatterRangeHoodControlOpened(
                     deviceName = model.matterName,
@@ -1523,6 +1854,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is EVFragment -> {
                 onMatterEvseControlOpened(
                     deviceName = model.matterName,
@@ -1532,6 +1864,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterThermostatFragment -> {
                 onMatterThermostatControlOpened(
                     deviceName = model.matterName,
@@ -1541,6 +1874,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterWindowCoverFragment -> {
                 onMatterWindowCoverControlOpened(
                     deviceName = model.matterName,
@@ -1550,6 +1884,7 @@ class MatterDemoActivity : AppCompatActivity(),
                     commissionedVia = transport,
                 )
             }
+
             is MatterTemperatureSensorFragment -> {
                 onMatterTemperatureSensorControlOpened(
                     deviceName = model.matterName,
@@ -1564,13 +1899,15 @@ class MatterDemoActivity : AppCompatActivity(),
         bundle.putParcelable(ARG_DEVICE_MODEL, model)
         matterDemoFragment.arguments = bundle
 
-        supportFragmentManager.beginTransaction().replace(
-            binding.matterContainer.id,
-            matterDemoFragment,
-            matterDemoFragment.javaClass.simpleName
-        ).addToBackStack(null).commit()
+        supportFragmentManager
+            .beginTransaction()
+            .replace(
+                binding.matterContainer.id,
+                matterDemoFragment,
+                matterDemoFragment.javaClass.simpleName,
+            ).addToBackStack(null)
+            .commit()
     }
-
 
     private fun backHandler() {
         val bundle = Bundle()
@@ -1579,18 +1916,19 @@ class MatterDemoActivity : AppCompatActivity(),
 
         val fragment = MatterScannedResultFragment.newInstance()
         fragment.arguments = bundle
-        supportFragmentManager.beginTransaction().replace(
-            binding.matterContainer.id,
-            fragment,
-            fragment.javaClass.simpleName
-        ).addToBackStack(null).commit()
+        supportFragmentManager
+            .beginTransaction()
+            .replace(
+                binding.matterContainer.id,
+                fragment,
+                fragment.javaClass.simpleName,
+            ).addToBackStack(null)
+            .commit()
     }
-
 
     override fun onBackHandler() {
         backHandler()
     }
-
 
     private fun processHomeAsUpAction() {
         if (consumeActivityLogBack()) return
@@ -1608,15 +1946,17 @@ class MatterDemoActivity : AppCompatActivity(),
         return true
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 processHomeAsUpAction()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     companion object {
         private const val TAG = "MatterDemoActivity"

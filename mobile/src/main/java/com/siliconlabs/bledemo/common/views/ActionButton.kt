@@ -5,8 +5,10 @@ import android.util.AttributeSet
 import com.google.android.material.button.MaterialButton
 import com.siliconlabs.bledemo.bluetooth.ble.BluetoothDeviceInfo
 
-class ActionButton(context: Context, attrs: AttributeSet) : MaterialButton(context, attrs) {
-
+class ActionButton(
+    context: Context,
+    attrs: AttributeSet,
+) : MaterialButton(context, attrs) {
     fun setActionButtonState(connectionState: BluetoothDeviceInfo.ConnectionState) {
         when (connectionState) {
             BluetoothDeviceInfo.ConnectionState.CONNECTING -> {
@@ -14,6 +16,7 @@ class ActionButton(context: Context, attrs: AttributeSet) : MaterialButton(conte
                 isClickable = false
                 isFocusable = false
             }
+
             else -> {
                 isEnabled = true
                 isClickable = true

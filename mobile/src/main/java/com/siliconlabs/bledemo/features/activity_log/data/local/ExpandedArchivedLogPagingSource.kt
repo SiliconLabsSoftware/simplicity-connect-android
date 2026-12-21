@@ -10,15 +10,16 @@ internal class ExpandedArchivedLogPagingSource(
     private val expandEntry: (ArchivedLogEntryEntity) -> List<ActivityLogEntry>,
     private val entryFilter: ((List<ActivityLogEntry>) -> List<ActivityLogEntry>)? = null,
 ) : PagingSource<Int, ActivityLogEntry>() {
-
     private var cachedExpanded: List<ActivityLogEntry>? = null
 
-    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, ActivityLogEntry> {
-        return try {
-            val expanded = cachedExpanded ?: dao.getEntriesForSession(sessionId)
-                .flatMap(expandEntry)
-                .let { entries -> entryFilter?.invoke(entries) ?: entries }
-                .also { cachedExpanded = it }
+    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, ActivityLogEntry> =
+        try {
+            val expanded =
+                cachedExpanded ?: dao
+                    .getEntriesForSession(sessionId)
+                    .flatMap(expandEntry)
+                    .let { entries -> entryFilter?.invoke(entries) ?: entries }
+                    .also { cachedExpanded = it }
 
             val offset = params.key ?: 0
             val end = minOf(offset + params.loadSize, expanded.size)
@@ -35,12 +36,10 @@ internal class ExpandedArchivedLogPagingSource(
         } catch (e: Exception) {
             LoadResult.Error(e)
         }
-    }
 
-    override fun getRefreshKey(state: PagingState<Int, ActivityLogEntry>): Int? {
-        return state.anchorPosition?.let { anchor ->
+    override fun getRefreshKey(state: PagingState<Int, ActivityLogEntry>): Int? =
+        state.anchorPosition?.let { anchor ->
             val page = state.closestPageToPosition(anchor)
             page?.prevKey?.plus(state.config.pageSize) ?: page?.nextKey?.minus(state.config.pageSize)
         }
-    }
 }

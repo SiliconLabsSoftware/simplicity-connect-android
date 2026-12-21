@@ -4,7 +4,6 @@ import java.io.File
 
 // Consts - contains only static final members
 object Consts {
-
     const val DIR_XML = "xml"
     val DIR_SERVICE = DIR_XML + File.separator + "services"
     val DIR_CHARACTERISTIC = DIR_XML + File.separator + "characteristics"
@@ -33,4 +32,3 @@ object Consts {
     const val BLUETOOTH_BASE_UUID_PREFIX = "0000"
     const val BLUETOOTH_BASE_UUID_POSTFIX = "-0000-1000-8000-00805F9B34FB"
 }
-

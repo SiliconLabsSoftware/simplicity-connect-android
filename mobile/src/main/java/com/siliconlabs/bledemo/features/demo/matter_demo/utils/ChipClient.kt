@@ -31,7 +31,6 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-
 object ChipClient {
     private val TAG = ChipClient::class.java.classes.toString()
     private lateinit var chipDeviceController: ChipDeviceController
@@ -60,31 +59,34 @@ object ChipClient {
         getAndroidChipPlatform(context)
 
         if (!this::chipDeviceController.isInitialized) {
-            chipDeviceController = ChipDeviceController(
-                ControllerParams.newBuilder()
-                    .setControllerVendorId(VENDOR_ID)
-                    .setEnableServerInteractions(true)
-                    .build()
-            )
+            chipDeviceController =
+                ChipDeviceController(
+                    ControllerParams
+                        .newBuilder()
+                        .setControllerVendorId(VENDOR_ID)
+                        .setEnableServerInteractions(true)
+                        .build(),
+                )
             chipDeviceController.setAttestationTrustStoreDelegate(
-                ExampleAttestationTrustStoreDelegate(chipDeviceController)
+                ExampleAttestationTrustStoreDelegate(chipDeviceController),
             )
-            chipDeviceController.setICDCheckInDelegate(object : ICDCheckInDelegate {
-                override fun onCheckInComplete(info: ICDClientInfo) {
-                    Timber.tag(TAG).d("onCheckInComplete : $info")
-                    icdCheckInCallback?.notifyCheckInMessage(info)
-                }
+            chipDeviceController.setICDCheckInDelegate(
+                object : ICDCheckInDelegate {
+                    override fun onCheckInComplete(info: ICDClientInfo) {
+                        Timber.tag(TAG).d("onCheckInComplete : $info")
+                        icdCheckInCallback?.notifyCheckInMessage(info)
+                    }
 
-                override fun onKeyRefreshNeeded(info: ICDClientInfo): ByteArray? {
-                    Timber.tag(TAG).d("onKeyRefreshNeeded : $info")
-                    return null
-                }
+                    override fun onKeyRefreshNeeded(info: ICDClientInfo): ByteArray? {
+                        Timber.tag(TAG).d("onKeyRefreshNeeded : $info")
+                        return null
+                    }
 
-                override fun onKeyRefreshDone(errorCode: Long) {
-                    Timber.tag(TAG).d("onKeyRefreshDone : $errorCode")
-                }
-
-            })
+                    override fun onKeyRefreshDone(errorCode: Long) {
+                        Timber.tag(TAG).d("onKeyRefreshDone : $errorCode")
+                    }
+                },
+            )
         }
         return chipDeviceController
     }
@@ -92,7 +94,6 @@ object ChipClient {
     fun setICDCheckInCallback(callback: ICDCheckInCallback) {
         icdCheckInCallback = callback
     }
-
 
     fun startDnssd(context: Context) {
         if (!this::chipDeviceController.isInitialized) {
@@ -112,26 +113,33 @@ object ChipClient {
     fun getAndroidChipPlatform(context: Context?): AndroidChipPlatform {
         if (!this::androidPlatform.isInitialized && context != null) {
             ChipDeviceController.loadJni()
-            androidPlatform = AndroidChipPlatform(
-                AndroidBleManager(context),
-                androidNfcCommissioningManager,
-                PreferencesKeyValueStoreManager(context),
-                PreferencesConfigurationManager(context),
-                NsdManagerServiceResolver(
-                    context,
-                    NsdManagerServiceResolver.NsdManagerResolverAvailState()
-                ),
-                NsdManagerServiceBrowser(context),
-                ChipMdnsCallbackImpl(), DiagnosticDataProviderImpl(context)
-            )
+            androidPlatform =
+                AndroidChipPlatform(
+                    AndroidBleManager(context),
+                    androidNfcCommissioningManager,
+                    PreferencesKeyValueStoreManager(context),
+                    PreferencesConfigurationManager(context),
+                    NsdManagerServiceResolver(
+                        context,
+                        NsdManagerServiceResolver.NsdManagerResolverAvailState(),
+                    ),
+                    NsdManagerServiceBrowser(context),
+                    ChipMdnsCallbackImpl(),
+                    DiagnosticDataProviderImpl(context),
+                )
         }
         return androidPlatform
     }
 
-    private fun showMessage(msg: String, context: Context) {
+    private fun showMessage(
+        msg: String,
+        context: Context,
+    ) {
         //  Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         CustomToastManager.show(
-            context, msg, 5000
+            context,
+            msg,
+            5000,
         )
     }
 
@@ -161,11 +169,13 @@ object ChipClient {
          }
      }*/
 
-    suspend fun getConnectedDevicePointer(context: Context, nodeId: Long): Long {
-        return connectionMutex.withLock {
+    suspend fun getConnectedDevicePointer(
+        context: Context,
+        nodeId: Long,
+    ): Long =
+        connectionMutex.withLock {
             awaitConnectedDevicePointer(context, nodeId)
         }
-    }
 
     /**
      * Reports whether [nodeId] currently answers on the network.
@@ -176,30 +186,35 @@ object ChipClient {
      * this reads a mandatory attribute and treats a missing response as offline. The failed read
      * also makes the stack mark the stale session defunct, so the next probe re-resolves the node.
      */
-    suspend fun probeDeviceConnection(context: Context, nodeId: Long): Boolean {
-        val devicePointer = try {
-            // The timeout is applied inside the lock so queueing behind another probe cannot be
-            // mistaken for an unreachable device.
-            connectionMutex.withLock {
-                withTimeoutOrNull(PROBE_CONNECT_TIMEOUT_MS) {
-                    awaitConnectedDevicePointer(context, nodeId)
+    suspend fun probeDeviceConnection(
+        context: Context,
+        nodeId: Long,
+    ): Boolean {
+        val devicePointer =
+            try {
+                // The timeout is applied inside the lock so queueing behind another probe cannot be
+                // mistaken for an unreachable device.
+                connectionMutex.withLock {
+                    withTimeoutOrNull(PROBE_CONNECT_TIMEOUT_MS) {
+                        awaitConnectedDevicePointer(context, nodeId)
+                    }
                 }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Timber.tag(TAG).w(error, "Device probe could not reach nodeId $nodeId")
+                null
             }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Timber.tag(TAG).w(error, "Device probe could not reach nodeId $nodeId")
-            null
-        }
         if (devicePointer == null) {
             return false
         }
 
         var readCompleted = false
         try {
-            val reachable = withTimeoutOrNull(PROBE_READ_TIMEOUT_MS + PROBE_READ_GRACE_MS) {
-                awaitProbeRead(context, devicePointer, nodeId)
-            }
+            val reachable =
+                withTimeoutOrNull(PROBE_READ_TIMEOUT_MS + PROBE_READ_GRACE_MS) {
+                    awaitProbeRead(context, devicePointer, nodeId)
+                }
             readCompleted = reachable != null
             return reachable == true
         } catch (error: CancellationException) {
@@ -219,53 +234,56 @@ object ChipClient {
         context: Context,
         devicePointer: Long,
         nodeId: Long,
-    ): Boolean = suspendCancellableCoroutine { continuation ->
-        val resumed = AtomicBoolean(false)
-        val finish = { reachable: Boolean ->
-            if (resumed.compareAndSet(false, true) && continuation.isActive) {
-                continuation.resume(reachable)
+    ): Boolean =
+        suspendCancellableCoroutine { continuation ->
+            val resumed = AtomicBoolean(false)
+            val finish = { reachable: Boolean ->
+                if (resumed.compareAndSet(false, true) && continuation.isActive) {
+                    continuation.resume(reachable)
+                }
             }
-        }
-        val callback = object : ReportCallback {
-            override fun onError(
-                attributePath: ChipAttributePath?,
-                eventPath: ChipEventPath?,
-                e: java.lang.Exception
-            ) {
-                Timber.tag(TAG).w(e, "Probe read reported an error for nodeId $nodeId")
-                finish(false)
-            }
+            val callback =
+                object : ReportCallback {
+                    override fun onError(
+                        attributePath: ChipAttributePath?,
+                        eventPath: ChipEventPath?,
+                        e: java.lang.Exception,
+                    ) {
+                        Timber.tag(TAG).w(e, "Probe read reported an error for nodeId $nodeId")
+                        finish(false)
+                    }
 
-            override fun onReport(nodeState: NodeState?) {
-                finish(true)
-            }
+                    override fun onReport(nodeState: NodeState?) {
+                        finish(true)
+                    }
 
-
-
-            override fun onDone() {
-                finish(false)
-            }
-        }
-        try {
-            getDeviceController(context).readAttributePath(
-                callback,
-                devicePointer,
-                listOf(
-                    ChipAttributePath.newInstance(
-                        PROBE_ENDPOINT_ID,
-                        BASIC_INFORMATION_CLUSTER_ID,
-                        CLUSTER_REVISION_ATTRIBUTE_ID,
+                    override fun onDone() {
+                        finish(false)
+                    }
+                }
+            try {
+                getDeviceController(context).readAttributePath(
+                    callback,
+                    devicePointer,
+                    listOf(
+                        ChipAttributePath.newInstance(
+                            PROBE_ENDPOINT_ID,
+                            BASIC_INFORMATION_CLUSTER_ID,
+                            CLUSTER_REVISION_ATTRIBUTE_ID,
+                        ),
                     ),
-                ),
-                PROBE_READ_TIMEOUT_MS.toInt(),
-            )
-        } catch (error: Exception) {
-            Timber.tag(TAG).w(error, "Could not start probe read for nodeId $nodeId")
-            finish(false)
+                    PROBE_READ_TIMEOUT_MS.toInt(),
+                )
+            } catch (error: Exception) {
+                Timber.tag(TAG).w(error, "Could not start probe read for nodeId $nodeId")
+                finish(false)
+            }
         }
-    }
 
-    private fun releaseDevicePointer(context: Context, devicePointer: Long) {
+    private fun releaseDevicePointer(
+        context: Context,
+        devicePointer: Long,
+    ) {
         try {
             getDeviceController(context).releaseConnectedDevicePointer(devicePointer)
         } catch (error: Exception) {
@@ -273,8 +291,11 @@ object ChipClient {
         }
     }
 
-    private suspend fun awaitConnectedDevicePointer(context: Context, nodeId: Long): Long {
-        return suspendCancellableCoroutine { continuation ->
+    private suspend fun awaitConnectedDevicePointer(
+        context: Context,
+        nodeId: Long,
+    ): Long =
+        suspendCancellableCoroutine { continuation ->
             try {
                 getDeviceController(context).getConnectedDevicePointer(
                     nodeId,
@@ -286,7 +307,10 @@ object ChipClient {
                             }
                         }
 
-                        override fun onConnectionFailure(nodeId: Long, error: Exception?) {
+                        override fun onConnectionFailure(
+                            nodeId: Long,
+                            error: Exception?,
+                        ) {
                             val errorMessage = "Unable to get connected device with nodeId $nodeId"
                             Timber.tag(TAG).e(error, errorMessage)
                             if (continuation.isActive) {
@@ -305,5 +329,4 @@ object ChipClient {
                 }
             }
         }
-    }
 }

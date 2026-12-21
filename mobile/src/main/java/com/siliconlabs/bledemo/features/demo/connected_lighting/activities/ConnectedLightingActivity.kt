@@ -43,18 +43,22 @@ import com.siliconlabs.bledemo.utils.BLEUtils
 import com.siliconlabs.bledemo.utils.Notifications
 import com.siliconlabs.bledemo.utils.UuidUtils
 import dagger.hilt.android.AndroidEntryPoint
-import java.util.UUID
-import javax.inject.Inject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import timber.log.Timber
+import java.util.UUID
+import javax.inject.Inject
 
 @SuppressLint("MissingPermission")
 @AndroidEntryPoint
-class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, ActivityLogHost {
-
+class ConnectedLightingActivity :
+    BaseDemoActivity(),
+    BluetoothController,
+    ActivityLogHost {
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+
     @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
 
     private var presenter: ConnectedLightingPresenter? = null
@@ -99,170 +103,215 @@ class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, Activ
     private val serviceRediscoveryDelayMs = 1000L
     private var rediscoveryInFlight = false
 
-    private val gattCallback: TimeoutGattCallback = object : TimeoutGattCallback() {
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            super.onConnectionStateChange(gatt, status, newState)
-            if (newState == BluetoothGatt.STATE_DISCONNECTED) {
-                Timber.tag(TAG).i("GATT disconnected (status=$status).")
-                onDemoDisconnected(status)
-            }
-        }
-
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            super.onServicesDiscovered(gatt, status)
-            gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
-            Timber.tag(TAG).d("Services discovered (status=$status). Total services: ${gatt.services?.size ?: 0}")
-            val serviceCount = gatt.services?.size ?: 0
-            if (status == BluetoothGatt.GATT_SUCCESS && serviceCount == 0) {
-                scheduleServiceRediscovery(gatt, reason = "Empty service list")
-                return
-            }
-            gattService = getGattService().also {
-                Timber.tag(TAG).d("Selected lighting service: ${it?.name ?: "NONE"}")
-            }
-            if (gattService == null) {
-                scheduleServiceRediscovery(gatt, reason = "Lighting service not found")
-                return
-            }
-            logProtocolIdentifiedIfNeeded()
-            maxLightInitAttempts = if (gattService == GattService.TheDMP) {
-                LIGHT_INIT_MAX_ATTEMPTS_DMP
-            } else {
-                LIGHT_INIT_MAX_ATTEMPTS_OTHERS
-            }
-
-            val characteristic = getLightCharacteristic()
-            if (characteristic != null) {
-                attemptLightCharacteristicRead(gatt, characteristic)
-            } else {
-                scheduleServiceRediscovery(gatt, reason = "Light characteristic missing in service ${gattService?.name}")
-            }
-        }
-
-        override fun onCharacteristicRead(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
-            super.onCharacteristicRead(gatt, characteristic, status)
-            println("ConnectedLightingActivity onCharacteristicRead: " + UuidUtils.getUuidText(characteristic.uuid) + " status: " + status)
-            if (GattCharacteristic.Light.uuid == characteristic.uuid) {
-                handleLightCharacteristicReadResult(gatt, characteristic, status)
-                return
-            }
-
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                handleCharacteristicUpdate(characteristic)
-            } else {
-                Timber.tag(TAG).w("Characteristic read failed: ${UuidUtils.getUuidText(characteristic.uuid)} status: $status")
-                if (status == BluetoothGatt.GATT_READ_NOT_PERMITTED) {
-                    Timber.tag(TAG).i("Read not permitted for ${UuidUtils.getUuidText(characteristic.uuid)}, continuing gracefully")
+    private val gattCallback: TimeoutGattCallback =
+        object : TimeoutGattCallback() {
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt,
+                status: Int,
+                newState: Int,
+            ) {
+                super.onConnectionStateChange(gatt, status, newState)
+                if (newState == BluetoothGatt.STATE_DISCONNECTED) {
+                    Timber.tag(TAG).i("GATT disconnected (status=$status).")
+                    onDemoDisconnected(status)
                 }
-                hideInitializationProgress()
             }
 
-            if (GattCharacteristic.TriggerSource.uuid == characteristic.uuid) {
-                if (!initSourceAddress && status == BluetoothGatt.GATT_SUCCESS) {
-                    initSourceAddress = true
-                    val sourceAddressChar = characteristic.service.getCharacteristic(GattCharacteristic.SourceAddress.uuid)
-                    activityLogGattRequestLogger.logReadRequest(connectionAddress, gatt, sourceAddressChar)
-                    val success = gatt.readCharacteristic(sourceAddressChar)
-                    if (!success) {
-                        Timber.tag(TAG).w("Failed to initiate SourceAddress read, setting up notifications directly")
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt,
+                status: Int,
+            ) {
+                super.onServicesDiscovered(gatt, status)
+                gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                Timber.tag(TAG).d("Services discovered (status=$status). Total services: ${gatt.services?.size ?: 0}")
+                val serviceCount = gatt.services?.size ?: 0
+                if (status == BluetoothGatt.GATT_SUCCESS && serviceCount == 0) {
+                    scheduleServiceRediscovery(gatt, reason = "Empty service list")
+                    return
+                }
+                gattService =
+                    getGattService().also {
+                        Timber.tag(TAG).d("Selected lighting service: ${it?.name ?: "NONE"}")
+                    }
+                if (gattService == null) {
+                    scheduleServiceRediscovery(gatt, reason = "Lighting service not found")
+                    return
+                }
+                logProtocolIdentifiedIfNeeded()
+                maxLightInitAttempts =
+                    if (gattService == GattService.TheDMP) {
+                        LIGHT_INIT_MAX_ATTEMPTS_DMP
+                    } else {
+                        LIGHT_INIT_MAX_ATTEMPTS_OTHERS
+                    }
+
+                val characteristic = getLightCharacteristic()
+                if (characteristic != null) {
+                    attemptLightCharacteristicRead(gatt, characteristic)
+                } else {
+                    scheduleServiceRediscovery(gatt, reason = "Light characteristic missing in service ${gattService?.name}")
+                }
+            }
+
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicRead(gatt, characteristic, status)
+                println(
+                    "ConnectedLightingActivity onCharacteristicRead: " + UuidUtils.getUuidText(characteristic.uuid) + " status: " + status,
+                )
+                if (GattCharacteristic.Light.uuid == characteristic.uuid) {
+                    handleLightCharacteristicReadResult(gatt, characteristic, status)
+                    return
+                }
+
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    handleCharacteristicUpdate(characteristic)
+                } else {
+                    Timber.tag(TAG).w("Characteristic read failed: ${UuidUtils.getUuidText(characteristic.uuid)} status: $status")
+                    if (status == BluetoothGatt.GATT_READ_NOT_PERMITTED) {
+                        Timber.tag(TAG).i("Read not permitted for ${UuidUtils.getUuidText(characteristic.uuid)}, continuing gracefully")
+                    }
+                    hideInitializationProgress()
+                }
+
+                if (GattCharacteristic.TriggerSource.uuid == characteristic.uuid) {
+                    if (!initSourceAddress && status == BluetoothGatt.GATT_SUCCESS) {
+                        initSourceAddress = true
+                        val sourceAddressChar = characteristic.service.getCharacteristic(GattCharacteristic.SourceAddress.uuid)
+                        activityLogGattRequestLogger.logReadRequest(connectionAddress, gatt, sourceAddressChar)
+                        val success = gatt.readCharacteristic(sourceAddressChar)
+                        if (!success) {
+                            Timber.tag(TAG).w("Failed to initiate SourceAddress read, setting up notifications directly")
+                            setupNotificationsForLight(gatt)
+                        }
+                    } else if (status != BluetoothGatt.GATT_SUCCESS) {
+                        Timber.tag(TAG).w("TriggerSource read failed (status=$status), skipping SourceAddress and setting up notifications")
                         setupNotificationsForLight(gatt)
                     }
-                } else if (status != BluetoothGatt.GATT_SUCCESS) {
-                    Timber.tag(TAG).w("TriggerSource read failed (status=$status), skipping SourceAddress and setting up notifications")
+                } else if (GattCharacteristic.SourceAddress.uuid == characteristic.uuid) {
                     setupNotificationsForLight(gatt)
                 }
-            } else if (GattCharacteristic.SourceAddress.uuid == characteristic.uuid) {
-                setupNotificationsForLight(gatt)
             }
-        }
 
-        override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
-            super.onDescriptorWrite(gatt, descriptor, status)
-            if (GattCharacteristic.Light.uuid == descriptor.characteristic.uuid) {
-                val triggerChar = gatt.getService(gattService!!.number)
-                    ?.getCharacteristic(GattCharacteristic.TriggerSource.uuid)
-                activityLogGattRequestLogger.logEnableNotificationsRequest(connectionAddress, gatt, triggerChar)
-                val success: Boolean = BLEUtils.setNotificationForCharacteristic(
-                    gatt,
-                    gattService,
-                    GattCharacteristic.TriggerSource,
-                    Notifications.INDICATE,
-                )
-                if (!success) {
-                    disconnectWithModal()
-                }
-            } else if (GattCharacteristic.TriggerSource.uuid == descriptor.characteristic.uuid) {
-                val sourceAddressChar = gatt.getService(gattService!!.number)
-                    ?.getCharacteristic(GattCharacteristic.SourceAddress.uuid)
-                activityLogGattRequestLogger.logEnableNotificationsRequest(connectionAddress, gatt, sourceAddressChar)
-                val success: Boolean = BLEUtils.setNotificationForCharacteristic(
-                    gatt,
-                    gattService,
-                    GattCharacteristic.SourceAddress,
-                    Notifications.INDICATE,
-                )
-                if (!success) {
-                    disconnectWithModal()
-                }
-            }
-        }
-
-        override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
-            super.onCharacteristicWrite(gatt, characteristic, status)
-            if (characteristic === getLightCharacteristic()) {
-                Log.d("onCharacteristicWrite", "" + status)
-                if (status == BluetoothGatt.GATT_SUCCESS) {
-                    runOnUiThread {
-                        val value = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0)
-                        val isLightOn = value != 0
-                        presenter?.onLightUpdated(isLightOn)
+            override fun onDescriptorWrite(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                super.onDescriptorWrite(gatt, descriptor, status)
+                if (GattCharacteristic.Light.uuid == descriptor.characteristic.uuid) {
+                    val triggerChar =
+                        gatt
+                            .getService(gattService!!.number)
+                            ?.getCharacteristic(GattCharacteristic.TriggerSource.uuid)
+                    activityLogGattRequestLogger.logEnableNotificationsRequest(connectionAddress, gatt, triggerChar)
+                    val success: Boolean =
+                        BLEUtils.setNotificationForCharacteristic(
+                            gatt,
+                            gattService,
+                            GattCharacteristic.TriggerSource,
+                            Notifications.INDICATE,
+                        )
+                    if (!success) {
+                        disconnectWithModal()
+                    }
+                } else if (GattCharacteristic.TriggerSource.uuid == descriptor.characteristic.uuid) {
+                    val sourceAddressChar =
+                        gatt
+                            .getService(gattService!!.number)
+                            ?.getCharacteristic(GattCharacteristic.SourceAddress.uuid)
+                    activityLogGattRequestLogger.logEnableNotificationsRequest(connectionAddress, gatt, sourceAddressChar)
+                    val success: Boolean =
+                        BLEUtils.setNotificationForCharacteristic(
+                            gatt,
+                            gattService,
+                            GattCharacteristic.SourceAddress,
+                            Notifications.INDICATE,
+                        )
+                    if (!success) {
+                        disconnectWithModal()
                     }
                 }
             }
-        }
 
-        override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
-            super.onCharacteristicChanged(gatt, characteristic)
-            updateDelayed = true
-            handleCharacteristicUpdate(characteristic)
+            override fun onCharacteristicWrite(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicWrite(gatt, characteristic, status)
+                if (characteristic === getLightCharacteristic()) {
+                    Log.d("onCharacteristicWrite", "" + status)
+                    if (status == BluetoothGatt.GATT_SUCCESS) {
+                        runOnUiThread {
+                            val value = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0)
+                            val isLightOn = value != 0
+                            presenter?.onLightUpdated(isLightOn)
+                        }
+                    }
+                }
+            }
+
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                super.onCharacteristicChanged(gatt, characteristic)
+                updateDelayed = true
+                handleCharacteristicUpdate(characteristic)
+            }
         }
-    }
 
     private fun handleCharacteristicUpdate(characteristic: BluetoothGattCharacteristic) {
         val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid) ?: return
         when (gattCharacteristic) {
-            GattCharacteristic.Light -> runOnUiThread {
-                val value = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0)
-                val isLightOn = value != 0
-                presenter?.onLightUpdated(isLightOn)
+            GattCharacteristic.Light -> {
+                runOnUiThread {
+                    val value = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0)
+                    val isLightOn = value != 0
+                    presenter?.onLightUpdated(isLightOn)
+                }
             }
-            GattCharacteristic.TriggerSource -> runOnUiThread {
-                val value = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0)
-                println("ConnectedLightingScreen ConnectedLightingActivity onCharacteristicUpdate: TriggerSource: $value")
-                if (presenter != null) {
-                    val triggerSource = TriggerSource.forValue(value)
-                    presenter?.onSourceUpdated(triggerSource)
-                    if (triggerSource != TriggerSource.BLUETOOTH && updateDelayed) {
-                        updateDelayed = false
-                        presenter?.lightValueDelayed
+
+            GattCharacteristic.TriggerSource -> {
+                runOnUiThread {
+                    val value = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0)
+                    println("ConnectedLightingScreen ConnectedLightingActivity onCharacteristicUpdate: TriggerSource: $value")
+                    if (presenter != null) {
+                        val triggerSource = TriggerSource.forValue(value)
+                        presenter?.onSourceUpdated(triggerSource)
+                        if (triggerSource != TriggerSource.BLUETOOTH && updateDelayed) {
+                            updateDelayed = false
+                            presenter?.lightValueDelayed
+                        }
                     }
                 }
             }
-            GattCharacteristic.SourceAddress -> runOnUiThread {
-                var sourceAddress = ""
-                var i = 0
-                while (i < SOURCE_ADDRESS_LENGTH) {
-                    val value = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, i)
-                    sourceAddress += String.format(if (i < SOURCE_ADDRESS_LENGTH - 1) "%02x:" else "%02x", value)
-                    i++
+
+            GattCharacteristic.SourceAddress -> {
+                runOnUiThread {
+                    var sourceAddress = ""
+                    var i = 0
+                    while (i < SOURCE_ADDRESS_LENGTH) {
+                        val value = characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, i)
+                        sourceAddress += String.format(if (i < SOURCE_ADDRESS_LENGTH - 1) "%02x:" else "%02x", value)
+                        i++
+                    }
+                    presenter?.onSourceAddressUpdated(sourceAddress)
                 }
-                presenter?.onSourceAddressUpdated(sourceAddress)
             }
+
             else -> {}
         }
     }
 
-    private fun attemptLightCharacteristicRead(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
+    private fun attemptLightCharacteristicRead(
+        gatt: BluetoothGatt,
+        characteristic: BluetoothGattCharacteristic,
+    ) {
         lightInitAttempts++
         activityLogGattRequestLogger.logReadRequest(connectionAddress, gatt, characteristic)
         val success = gatt.readCharacteristic(characteristic)
@@ -307,7 +356,10 @@ class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, Activ
 
     private fun shouldRetryLightInitialization(): Boolean = lightInitAttempts < maxLightInitAttempts
 
-    private fun scheduleLightRetry(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
+    private fun scheduleLightRetry(
+        gatt: BluetoothGatt,
+        characteristic: BluetoothGattCharacteristic,
+    ) {
         Timber.tag(TAG).i("Scheduling Light characteristic retry (attempt ${lightInitAttempts + 1}/$maxLightInitAttempts)")
         lifecycleScope.launch {
             kotlinx.coroutines.delay(500)
@@ -323,7 +375,10 @@ class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, Activ
         disconnectWithModal()
     }
 
-    private fun scheduleServiceRediscovery(gatt: BluetoothGatt, reason: String) {
+    private fun scheduleServiceRediscovery(
+        gatt: BluetoothGatt,
+        reason: String,
+    ) {
         if (isFinishing) return
         if (serviceDiscoveryAttempts >= maxServiceDiscoveryAttempts) {
             Timber.tag(TAG).e("Service rediscovery failed after $serviceDiscoveryAttempts attempts. Reason: $reason")
@@ -336,7 +391,10 @@ class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, Activ
         }
         serviceDiscoveryAttempts++
         rediscoveryInFlight = true
-        Timber.tag(TAG).i("Scheduling service rediscovery attempt #$serviceDiscoveryAttempts in ${serviceRediscoveryDelayMs}ms (reason: $reason)")
+        Timber
+            .tag(
+                TAG,
+            ).i("Scheduling service rediscovery attempt #$serviceDiscoveryAttempts in ${serviceRediscoveryDelayMs}ms (reason: $reason)")
         lifecycleScope.launch {
             kotlinx.coroutines.delay(serviceRediscoveryDelayMs)
             rediscoveryInFlight = false
@@ -365,19 +423,22 @@ class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, Activ
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@ConnectedLightingActivity,
-                        binding.logFragmentContainer,
-                        this@ConnectedLightingActivity,
-                    )
-                } else {
-                    exitDemo()
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@ConnectedLightingActivity,
+                            binding.logFragmentContainer,
+                            this@ConnectedLightingActivity,
+                        )
+                    } else {
+                        exitDemo()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun exitDemo() {
@@ -421,9 +482,7 @@ class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, Activ
 
     override fun getLiveLogDeviceAddress(): String? = connectionAddress
 
-    override fun isLogHostDeviceConnected(): Boolean {
-        return service?.isGattConnected(connectionAddress) == true
-    }
+    override fun isLogHostDeviceConnected(): Boolean = service?.isGattConnected(connectionAddress) == true
 
     override fun onDisconnectedExitToDemos() {
         leaveDemo()
@@ -486,15 +545,17 @@ class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, Activ
         }
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun closeSmartLockIfNeeded() {
         if (intent.getBooleanExtra(EXTRA_FROM_WIFI_COMMISSIONING, false)) {
@@ -513,20 +574,20 @@ class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, Activ
         if (intent.getBooleanExtra(EXTRA_FROM_WIFI_COMMISSIONING, false)) {
             currentSessionId = intent.getStringExtra(EXTRA_ACTIVITY_LOG_SESSION_ID)
             intent.getStringExtra(EXTRA_ACTIVITY_LOG_KEY)?.let { connectionAddress = it }
-            sessionStartTime = intent.getLongExtra(
-                EXTRA_ACTIVITY_LOG_SESSION_START_TIME,
-                System.currentTimeMillis(),
-            )
+            sessionStartTime =
+                intent.getLongExtra(
+                    EXTRA_ACTIVITY_LOG_SESSION_START_TIME,
+                    System.currentTimeMillis(),
+                )
         } else {
             currentSessionId = UUID.randomUUID().toString()
             sessionStartTime = System.currentTimeMillis()
         }
     }
 
-    private fun isFromWifiCommissioningHandoff(): Boolean {
-        return intent.getBooleanExtra(EXTRA_FROM_WIFI_COMMISSIONING, false) &&
+    private fun isFromWifiCommissioningHandoff(): Boolean =
+        intent.getBooleanExtra(EXTRA_FROM_WIFI_COMMISSIONING, false) &&
             intent.hasExtra(EXTRA_ACTIVITY_LOG_SESSION_ID)
-    }
 
     private fun logConnectedDeviceHandoffIfNeeded(address: String) {
         intent.getStringExtra(IP_ADDRESS)?.takeIf { it.isNotBlank() }?.let { ip ->
@@ -592,28 +653,28 @@ class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, Activ
         val sessionId = currentSessionId ?: return
         val address = connectionAddress ?: return
         activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.CONNECTED_DEVICE,
-            demoName = resolveArchiveDemoName(),
-            deviceName = gatt?.device?.name ?: getString(R.string.unknown),
-            deviceAddress = address,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.CONNECTED_DEVICE,
+                demoName = resolveArchiveDemoName(),
+                deviceName = gatt?.device?.name ?: getString(R.string.unknown),
+                deviceAddress = address,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
 
-    private fun resolveArchiveDemoName(): String {
-        return ConnectedLightingLogValueDecoder.formatConnectedDeviceArchiveName(
+    private fun resolveArchiveDemoName(): String =
+        ConnectedLightingLogValueDecoder.formatConnectedDeviceArchiveName(
             this,
             getString(R.string.title_Connected_Lighting),
             gattService,
         )
-    }
 
     private fun demoStoppedDescription(): String {
         val deviceLabel = gatt?.device?.name ?: getString(R.string.title_Connected_Lighting)
@@ -668,10 +729,12 @@ class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, Activ
             dialogBinding.btnCancel.setText(R.string.return_to_demos)
             dialogBinding.btnOk.setText(R.string.view_activity_log)
 
-            val dialog = AlertDialog.Builder(this)
-                .setView(dialogBinding.root)
-                .setCancelable(false)
-                .create()
+            val dialog =
+                AlertDialog
+                    .Builder(this)
+                    .setView(dialogBinding.root)
+                    .setCancelable(false)
+                    .create()
 
             dialogBinding.btnOk.setOnClickListener {
                 dialog.dismiss()
@@ -779,8 +842,8 @@ class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, Activ
         finish()
     }
 
-    private fun getGattService(): GattService? {
-        return when {
+    private fun getGattService(): GattService? =
+        when {
             gatt?.getService(GattService.ProprietaryLightService.number) != null -> GattService.ProprietaryLightService
             gatt?.getService(GattService.ZigbeeLightService.number) != null -> GattService.ZigbeeLightService
             gatt?.getService(GattService.ConnectLightService.number) != null -> GattService.ConnectLightService
@@ -789,17 +852,17 @@ class ConnectedLightingActivity : BaseDemoActivity(), BluetoothController, Activ
             gatt?.getService(GattService.TheAmazonSideWalk.number) != null -> GattService.TheAmazonSideWalk
             else -> null
         }
-    }
 
     private fun setupNotificationsForLight(gatt: BluetoothGatt) {
         val lightChar = gatt.getService(gattService!!.number)?.getCharacteristic(GattCharacteristic.Light.uuid)
         activityLogGattRequestLogger.logEnableNotificationsRequest(connectionAddress, gatt, lightChar)
-        val success: Boolean = BLEUtils.setNotificationForCharacteristic(
-            gatt,
-            gattService,
-            GattCharacteristic.Light,
-            Notifications.INDICATE,
-        )
+        val success: Boolean =
+            BLEUtils.setNotificationForCharacteristic(
+                gatt,
+                gattService,
+                GattCharacteristic.Light,
+                Notifications.INDICATE,
+            )
         if (!success) {
             Timber.tag(TAG).e("Failed to set Light notifications - this is critical, disconnecting")
             disconnectWithModal()

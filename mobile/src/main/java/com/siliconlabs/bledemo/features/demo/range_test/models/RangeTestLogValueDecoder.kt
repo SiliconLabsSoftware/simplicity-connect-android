@@ -7,21 +7,22 @@ import java.util.Locale
 import java.util.UUID
 
 object RangeTestLogValueDecoder {
+    private val suppressedNotificationUuids =
+        setOf(
+            GattCharacteristic.RangeTestPacketsSend.uuid,
+            GattCharacteristic.RangeTestPacketsReceived.uuid,
+            GattCharacteristic.RangeTestPacketsCount.uuid,
+            GattCharacteristic.RangeTestPER.uuid,
+            GattCharacteristic.RangeTestMA.uuid,
+        )
 
-    private val suppressedNotificationUuids = setOf(
-        GattCharacteristic.RangeTestPacketsSend.uuid,
-        GattCharacteristic.RangeTestPacketsReceived.uuid,
-        GattCharacteristic.RangeTestPacketsCount.uuid,
-        GattCharacteristic.RangeTestPER.uuid,
-        GattCharacteristic.RangeTestMA.uuid,
-    )
+    fun isSuppressedDataCharacteristic(uuid: UUID): Boolean = uuid in suppressedNotificationUuids
 
-    fun isSuppressedDataCharacteristic(uuid: UUID): Boolean {
-        return uuid in suppressedNotificationUuids
-    }
-
-    fun characteristicLabel(context: Context, characteristic: GattCharacteristic): String {
-        return when (characteristic) {
+    fun characteristicLabel(
+        context: Context,
+        characteristic: GattCharacteristic,
+    ): String =
+        when (characteristic) {
             GattCharacteristic.RangeTestIsRunning -> context.getString(R.string.activity_log_range_test_is_running)
             GattCharacteristic.RangeTestRadioMode -> context.getString(R.string.activity_log_range_test_radio_mode)
             GattCharacteristic.RangeTestTxPower -> context.getString(R.string.activity_log_range_test_tx_power)
@@ -35,9 +36,11 @@ object RangeTestLogValueDecoder {
             GattCharacteristic.RangePhyConfig -> context.getString(R.string.activity_log_range_test_phy_config)
             else -> characteristic.name
         }
-    }
 
-    fun formatModeValue(context: Context, value: ByteArray?): String {
+    fun formatModeValue(
+        context: Context,
+        value: ByteArray?,
+    ): String {
         val code = value?.firstOrNull()?.toInt()?.and(0xFF) ?: return formatHex(value)
         val mode = runCatching { RangeTestMode.fromCode(code) }.getOrNull()
         return when (mode) {
@@ -47,7 +50,10 @@ object RangeTestLogValueDecoder {
         }
     }
 
-    fun formatRunningValue(context: Context, value: ByteArray?): String {
+    fun formatRunningValue(
+        context: Context,
+        value: ByteArray?,
+    ): String {
         val running = value?.firstOrNull()?.toInt()?.and(0xFF) == 1
         return if (running) {
             context.getString(R.string.activity_log_range_test_running_on)
@@ -58,8 +64,9 @@ object RangeTestLogValueDecoder {
 
     fun formatHex(value: ByteArray?): String {
         if (value == null || value.isEmpty()) return "0x"
-        return value.joinToString("") { byte ->
-            String.format(Locale.US, "%02X", byte)
-        }.let { "0x$it" }
+        return value
+            .joinToString("") { byte ->
+                String.format(Locale.US, "%02X", byte)
+            }.let { "0x$it" }
     }
 }

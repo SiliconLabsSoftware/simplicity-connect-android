@@ -14,13 +14,14 @@ class ActivityLogRetentionWorker(
     appContext: Context,
     workerParams: WorkerParameters,
 ) : CoroutineWorker(appContext, workerParams) {
-
-    override suspend fun doWork(): Result {
-        return try {
-            val repository = EntryPointAccessors.fromApplication(
-                applicationContext,
-                ActivityLogRetentionEntryPoint::class.java,
-            ).activityLogRepository()
+    override suspend fun doWork(): Result =
+        try {
+            val repository =
+                EntryPointAccessors
+                    .fromApplication(
+                        applicationContext,
+                        ActivityLogRetentionEntryPoint::class.java,
+                    ).activityLogRepository()
 
             val deleted = repository.pruneArchivedSessionsOlderThan()
             Timber.d(
@@ -33,5 +34,4 @@ class ActivityLogRetentionWorker(
             Timber.e(e, "ActivityLog retention prune failed")
             Result.retry()
         }
-    }
 }

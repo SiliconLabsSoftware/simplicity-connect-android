@@ -1,8 +1,8 @@
 package com.siliconlabs.bledemo.features.reliability_test.ui
 
 import com.siliconlabs.bledemo.features.reliability_test.data.CONNECT_TIMEOUT_MS
-import com.siliconlabs.bledemo.features.reliability_test.data.DISCOVER_TIMEOUT_MS
 import com.siliconlabs.bledemo.features.reliability_test.data.DISCONNECT_TIMEOUT_MS
+import com.siliconlabs.bledemo.features.reliability_test.data.DISCOVER_TIMEOUT_MS
 import com.siliconlabs.bledemo.features.reliability_test.data.DiscoveredGattService
 import com.siliconlabs.bledemo.features.reliability_test.data.GattOperationChoice
 import com.siliconlabs.bledemo.features.reliability_test.data.GattSupportedOperations
@@ -36,10 +36,12 @@ data class AdvancedControlsState(
 )
 
 /** One selectable characteristic in Advanced controls, with the service that owns it. */
-data class AdvancedCharOption(val serviceUuid: String, val charUuid: String) {
+data class AdvancedCharOption(
+    val serviceUuid: String,
+    val charUuid: String,
+) {
     /** Dropdown label; the service UUID is added only when it disambiguates services. */
-    fun label(multiService: Boolean): String =
-        if (multiService) "$charUuid  [service ${serviceUuid.take(8)}]" else charUuid
+    fun label(multiService: Boolean): String = if (multiService) "$charUuid  [service ${serviceUuid.take(8)}]" else charUuid
 }
 
 /** Result of resolving the Advanced characteristic + operation selection. */
@@ -55,9 +57,10 @@ data class AdvancedCharSelection(
  * Custom test's selected service), in discovery order.
  */
 fun advancedCharOptions(services: List<DiscoveredGattService>): List<AdvancedCharOption> =
-    services.flatMap { service ->
-        service.allCharacteristicUuids().map { AdvancedCharOption(service.serviceUuid, it) }
-    }.distinctBy { TestUtils.normalizeUuid(it.serviceUuid) to TestUtils.normalizeUuid(it.charUuid) }
+    services
+        .flatMap { service ->
+            service.allCharacteristicUuids().map { AdvancedCharOption(service.serviceUuid, it) }
+        }.distinctBy { TestUtils.normalizeUuid(it.serviceUuid) to TestUtils.normalizeUuid(it.charUuid) }
 
 /**
  * True only when the same characteristic UUID appears under more than one service, i.e. when the
@@ -65,7 +68,8 @@ fun advancedCharOptions(services: List<DiscoveredGattService>): List<AdvancedCha
  * selection back to its option, so they must stay unique.
  */
 fun hasMultipleCharServices(options: List<AdvancedCharOption>): Boolean =
-    options.groupBy { TestUtils.normalizeUuid(it.charUuid) }
+    options
+        .groupBy { TestUtils.normalizeUuid(it.charUuid) }
         .values
         .any { sameChar -> sameChar.map { TestUtils.normalizeUuid(it.serviceUuid) }.distinct().size > 1 }
 
@@ -78,9 +82,10 @@ fun supportedOperationsForChar(
     if (charUuid.isBlank()) return null
     val normalizedService = TestUtils.normalizeUuid(serviceUuid)
     val normalizedChar = TestUtils.normalizeUuid(charUuid)
-    val service = services.firstOrNull {
-        TestUtils.normalizeUuid(it.serviceUuid) == normalizedService
-    } ?: return services.firstNotNullOfOrNull { it.operationSupportFor(normalizedChar) }
+    val service =
+        services.firstOrNull {
+            TestUtils.normalizeUuid(it.serviceUuid) == normalizedService
+        } ?: return services.firstNotNullOfOrNull { it.operationSupportFor(normalizedChar) }
     return service.operationSupportFor(normalizedChar)
 }
 
@@ -108,19 +113,22 @@ fun resolveAdvancedCharSelection(
 ): AdvancedCharSelection {
     val options = advancedCharOptions(services)
     val normalizedChar = currentUuid.takeIf { it.isNotBlank() }?.let { TestUtils.normalizeUuid(it) }
-    val normalizedService = currentServiceUuid.takeIf { it.isNotBlank() }
-        ?.let { TestUtils.normalizeUuid(it) }
+    val normalizedService =
+        currentServiceUuid
+            .takeIf { it.isNotBlank() }
+            ?.let { TestUtils.normalizeUuid(it) }
     val preferred = preferredServiceUuid?.let { TestUtils.normalizeUuid(it) }
 
-    val chosen = options.firstOrNull {
-        normalizedChar != null &&
-            TestUtils.normalizeUuid(it.charUuid) == normalizedChar &&
-            (normalizedService == null || TestUtils.normalizeUuid(it.serviceUuid) == normalizedService)
-    } ?: options.firstOrNull {
-        normalizedChar != null && TestUtils.normalizeUuid(it.charUuid) == normalizedChar
-    } ?: options.firstOrNull {
-        preferred != null && TestUtils.normalizeUuid(it.serviceUuid) == preferred
-    } ?: options.firstOrNull()
+    val chosen =
+        options.firstOrNull {
+            normalizedChar != null &&
+                TestUtils.normalizeUuid(it.charUuid) == normalizedChar &&
+                (normalizedService == null || TestUtils.normalizeUuid(it.serviceUuid) == normalizedService)
+        } ?: options.firstOrNull {
+            normalizedChar != null && TestUtils.normalizeUuid(it.charUuid) == normalizedChar
+        } ?: options.firstOrNull {
+            preferred != null && TestUtils.normalizeUuid(it.serviceUuid) == preferred
+        } ?: options.firstOrNull()
 
     val charUuid = chosen?.charUuid.orEmpty()
     val serviceUuid = chosen?.serviceUuid.orEmpty()
@@ -138,13 +146,14 @@ fun AdvancedControlsState.withResolvedChar(
     services: List<DiscoveredGattService>,
     preferredServiceUuid: String?,
 ): AdvancedControlsState {
-    val resolved = resolveAdvancedCharSelection(
-        services = services,
-        preferredServiceUuid = preferredServiceUuid,
-        currentUuid = operationCharUuid,
-        currentServiceUuid = operationServiceUuid,
-        currentSelectedOperation = selectedOperation,
-    )
+    val resolved =
+        resolveAdvancedCharSelection(
+            services = services,
+            preferredServiceUuid = preferredServiceUuid,
+            currentUuid = operationCharUuid,
+            currentServiceUuid = operationServiceUuid,
+            currentSelectedOperation = selectedOperation,
+        )
     return copy(
         operationCharUuid = resolved.charUuid,
         operationServiceUuid = resolved.serviceUuid,

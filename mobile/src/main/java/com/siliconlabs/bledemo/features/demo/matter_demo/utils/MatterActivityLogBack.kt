@@ -8,6 +8,4 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.activities.MatterDemoAc
  * Use at the start of every Matter device fragment [OnBackPressedCallback] so system back
  * does not [FragmentManager.popBackStack] the log while demo content stays hidden.
  */
-fun Fragment.consumeMatterActivityLogBack(): Boolean {
-    return (activity as? MatterDemoActivity)?.consumeActivityLogBack() == true
-}
+fun Fragment.consumeMatterActivityLogBack(): Boolean = (activity as? MatterDemoActivity)?.consumeActivityLogBack() == true

@@ -9,7 +9,10 @@ data class ActivityLogEntry(
     val info: String get() = if (details.isBlank()) title else "$title\n$details"
 
     companion object {
-        fun fromStoredInfo(time: String, info: String): ActivityLogEntry {
+        fun fromStoredInfo(
+            time: String,
+            info: String,
+        ): ActivityLogEntry {
             val lines = info.lines()
             if (lines.isEmpty()) return ActivityLogEntry(time, "", "")
             if (lines.size == 1) return ActivityLogEntry(time, lines[0], "")

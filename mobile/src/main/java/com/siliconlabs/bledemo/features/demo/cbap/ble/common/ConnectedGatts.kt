@@ -35,11 +35,12 @@ object ConnectedGatts {
         }
     }
 
-    fun contains(address: String): Boolean {
-        return list.any { it.device.address == address }
-    }
+    fun contains(address: String): Boolean = list.any { it.device.address == address }
 
-    fun addOrSwap(address: String, gatt: BluetoothGatt) {
+    fun addOrSwap(
+        address: String,
+        gatt: BluetoothGatt,
+    ) {
         synchronized(list) {
             Timber.d("[ConnectedGatts] addOrSwap - address: $address, current size: ${list.size}")
 
@@ -71,7 +72,10 @@ object ConnectedGatts {
         }
     }
 
-    fun swapGattWithAddress(address: String, newGatt: BluetoothGatt) {
+    fun swapGattWithAddress(
+        address: String,
+        newGatt: BluetoothGatt,
+    ) {
         synchronized(list) {
             for (gatt in list) {
                 if (gatt.device.address == address) {
@@ -91,9 +95,7 @@ object ConnectedGatts {
         return false
     }
 
-    fun isAddressInPendingConnections(address: String): Boolean {
-        return pendingConnections.contains(address)
-    }
+    fun isAddressInPendingConnections(address: String): Boolean = pendingConnections.contains(address)
 
     fun clearAllGatts() {
         synchronized(list) {
@@ -112,9 +114,7 @@ object ConnectedGatts {
         pendingConnections.clear()
     }
 
-    fun size(): Int {
-        return list.size
-    }
+    fun size(): Int = list.size
 
     fun add(gatt: BluetoothGatt) {
         synchronized(list) {
@@ -138,8 +138,5 @@ object ConnectedGatts {
         }
     }
 
-    fun isEmpty(): Boolean {
-        return list.isEmpty()
-    }
+    fun isEmpty(): Boolean = list.isEmpty()
 }
-

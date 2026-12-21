@@ -6,14 +6,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigInteger
+import java.security.AlgorithmParameters
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.SecureRandom
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
-import java.security.spec.ECPrivateKeySpec
 import java.security.spec.ECParameterSpec
-import java.security.AlgorithmParameters
+import java.security.spec.ECPrivateKeySpec
 
 /**
  * Vectors from the CBAP+ EFR specification, section 2.4.
@@ -28,12 +28,16 @@ class CBAPPlusVectorsTest {
 
     @Test
     fun ecdhAndHkdfMatchTheEfrVector() {
-        val parameters = AlgorithmParameters.getInstance("EC").apply {
-            init(ECGenParameterSpec("secp256r1"))
-        }.getParameterSpec(ECParameterSpec::class.java)
-        val privateA = KeyFactory.getInstance("EC").generatePrivate(
-            ECPrivateKeySpec(BigInteger(1, hex(PRIVATE_A)), parameters)
-        )
+        val parameters =
+            AlgorithmParameters
+                .getInstance("EC")
+                .apply {
+                    init(ECGenParameterSpec("secp256r1"))
+                }.getParameterSpec(ECParameterSpec::class.java)
+        val privateA =
+            KeyFactory.getInstance("EC").generatePrivate(
+                ECPrivateKeySpec(BigInteger(1, hex(PRIVATE_A)), parameters),
+            )
         val keys = CBAPPlusECDH.deriveSessionKeys(privateA, hex(PUBLIC_B))
         assertEquals("1acd2d61f529ec3054556bb2bfef183a", hex(keys!!.aesKey))
         assertEquals("458f9c27cb24999be3a95c2c", hex(keys.nonce))
@@ -42,12 +46,13 @@ class CBAPPlusVectorsTest {
     @Test
     fun ccmEncryptsTheKeyboardDisplayVector() {
         val keys = CBAPPlusECDH.derive(hex(SHARED_SECRET))
-        val ciphertext = CBAPPlusPasskey.encrypt(
-            123456,
-            CBAPPlusPasskey.IO_KEYBOARD_DISPLAY,
-            keys.aesKey,
-            keys.nonce
-        )
+        val ciphertext =
+            CBAPPlusPasskey.encrypt(
+                123456,
+                CBAPPlusPasskey.IO_KEYBOARD_DISPLAY,
+                keys.aesKey,
+                keys.nonce,
+            )
         assertEquals(CBAPPlusPasskey.MESSAGE_SIZE, ciphertext.size)
         assertEquals("4fe12ac817f5b0fd3abf11d54179b5643d262335e5", hex(ciphertext))
     }
@@ -55,12 +60,13 @@ class CBAPPlusVectorsTest {
     @Test
     fun ccmEncryptsTheDisplayOnlyVector() {
         val keys = CBAPPlusECDH.derive(hex(SHARED_SECRET))
-        val ciphertext = CBAPPlusPasskey.encrypt(
-            987654,
-            CBAPPlusPasskey.IO_DISPLAY_ONLY,
-            keys.aesKey,
-            keys.nonce
-        )
+        val ciphertext =
+            CBAPPlusPasskey.encrypt(
+                987654,
+                CBAPPlusPasskey.IO_DISPLAY_ONLY,
+                keys.aesKey,
+                keys.nonce,
+            )
         assertEquals("4fefda8e13d0f6c104a4676da7b8038c79e4c75aba", hex(ciphertext))
         val plain = CBAPPlusPasskey.decrypt(ciphertext, keys.aesKey, keys.nonce)
         assertEquals(987654, plain!!.passkey)
@@ -132,7 +138,11 @@ class CBAPPlusVectorsTest {
     }
 
     private fun hex(value: String): ByteArray =
-        value.replace("\\s".toRegex(), "").chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        value
+            .replace("\\s".toRegex(), "")
+            .chunked(2)
+            .map { it.toInt(16).toByte() }
+            .toByteArray()
 
     private fun hex(value: ByteArray): String = value.joinToString("") { "%02x".format(it) }
 

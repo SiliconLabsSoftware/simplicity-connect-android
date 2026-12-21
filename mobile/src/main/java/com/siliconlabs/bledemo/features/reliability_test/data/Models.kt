@@ -23,44 +23,56 @@ object Uuids {
     const val CCCD = "00002902-0000-1000-8000-00805F9B34FB"
 }
 
-enum class GattServiceOption(val label: String) {
+enum class GattServiceOption(
+    val label: String,
+) {
     SIMPLE_PERIPHERAL("Simple GATT Profiles"),
     DATA_STREAM("Data Stream"),
-    CUSTOM("Custom");
+    CUSTOM("Custom"),
+    ;
 
     companion object {
         fun fromLabel(label: String) = entries.firstOrNull { it.label == label } ?: CUSTOM
     }
 }
 
-enum class TestCase(val label: String) {
+enum class TestCase(
+    val label: String,
+) {
     WRITE_NOTIFY("write & receive notification"),
-    WRITE_READ("write & read");
+    WRITE_READ("write & read"),
+    ;
 
     companion object {
         fun fromLabel(label: String) = entries.firstOrNull { it.label == label } ?: WRITE_NOTIFY
     }
 }
 
-enum class PhyOption(val value: Int, val label: String) {
+enum class PhyOption(
+    val value: Int,
+    val label: String,
+) {
     NO_PREFERENCE(0, "NO PREFERENCE"),
     LE_1M(1, "1M"),
     LE_2M(2, "2M"),
-    LE_CODED(3, "LE CODED");
+    LE_CODED(3, "LE CODED"),
+    ;
 
     companion object {
         fun fromValue(v: Int) = entries.firstOrNull { it.value == v } ?: LE_1M
     }
 }
 
-enum class StopCondition(val label: String) {
+enum class StopCondition(
+    val label: String,
+) {
     CONTINUE_ON_FAIL("Continue on fail"),
     STOP_ON_FIRST_FAIL("Stop on first fail"),
-    STOP_AFTER_CONSECUTIVE_FAILS("Stop after X consecutive fails");
+    STOP_AFTER_CONSECUTIVE_FAILS("Stop after X consecutive fails"),
+    ;
 
     companion object {
-        fun fromLabel(label: String) =
-            entries.firstOrNull { it.label == label } ?: CONTINUE_ON_FAIL
+        fun fromLabel(label: String) = entries.firstOrNull { it.label == label } ?: CONTINUE_ON_FAIL
 
         fun fromNameOrLabel(raw: String) =
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
@@ -69,14 +81,16 @@ enum class StopCondition(val label: String) {
 }
 
 /** How GATT write payloads are generated during reliability testing. */
-enum class PayloadMode(val label: String) {
+enum class PayloadMode(
+    val label: String,
+) {
     RANDOM("Random"),
     FIXED_HEX("Fixed hex payload"),
-    RANDOM_WITH_FIXED_SEED("Random with fixed seed");
+    RANDOM_WITH_FIXED_SEED("Random with fixed seed"),
+    ;
 
     companion object {
-        fun fromLabel(label: String) =
-            entries.firstOrNull { it.label == label } ?: RANDOM
+        fun fromLabel(label: String) = entries.firstOrNull { it.label == label } ?: RANDOM
 
         fun fromNameOrLabel(raw: String) =
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
@@ -85,14 +99,16 @@ enum class PayloadMode(val label: String) {
 }
 
 /** User-selected Advanced Controls operation (radio choice). */
-enum class GattOperationChoice(val label: String) {
+enum class GattOperationChoice(
+    val label: String,
+) {
     READ("Read"),
     WRITE("Write"),
-    NOTIFY("Notify");
+    NOTIFY("Notify"),
+    ;
 
     companion object {
-        fun fromLabel(label: String) =
-            entries.firstOrNull { it.label.equals(label, ignoreCase = true) } ?: WRITE
+        fun fromLabel(label: String) = entries.firstOrNull { it.label.equals(label, ignoreCase = true) } ?: WRITE
 
         fun fromNameOrLabel(raw: String) =
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
@@ -104,41 +120,52 @@ enum class GattOperationChoice(val label: String) {
  * Supported GATT operations for a characteristic in Advanced Controls.
  * Derived from characteristic properties; used to show/hide operation radios.
  */
-enum class GattSupportedOperations(val label: String) {
+enum class GattSupportedOperations(
+    val label: String,
+) {
     READ("Read"),
     WRITE("Write"),
     NOTIFY("Notify"),
     READ_WRITE("Read & Write"),
     READ_NOTIFY("Read & Notify"),
     WRITE_NOTIFY("Write & Notify"),
-    READ_WRITE_NOTIFY("Read, Write & Notify");
+    READ_WRITE_NOTIFY("Read, Write & Notify"),
+    ;
 
     val supportsRead: Boolean
-        get() = this == READ ||
-            this == READ_WRITE ||
-            this == READ_NOTIFY ||
-            this == READ_WRITE_NOTIFY
+        get() =
+            this == READ ||
+                this == READ_WRITE ||
+                this == READ_NOTIFY ||
+                this == READ_WRITE_NOTIFY
 
     val supportsWrite: Boolean
-        get() = this == WRITE ||
-            this == READ_WRITE ||
-            this == WRITE_NOTIFY ||
-            this == READ_WRITE_NOTIFY
+        get() =
+            this == WRITE ||
+                this == READ_WRITE ||
+                this == WRITE_NOTIFY ||
+                this == READ_WRITE_NOTIFY
 
     val supportsNotify: Boolean
-        get() = this == NOTIFY ||
-            this == READ_NOTIFY ||
-            this == WRITE_NOTIFY ||
-            this == READ_WRITE_NOTIFY
+        get() =
+            this == NOTIFY ||
+                this == READ_NOTIFY ||
+                this == WRITE_NOTIFY ||
+                this == READ_WRITE_NOTIFY
 
-    fun availableChoices(): List<GattOperationChoice> = buildList {
-        if (supportsRead) add(GattOperationChoice.READ)
-        if (supportsWrite) add(GattOperationChoice.WRITE)
-        if (supportsNotify) add(GattOperationChoice.NOTIFY)
-    }
+    fun availableChoices(): List<GattOperationChoice> =
+        buildList {
+            if (supportsRead) add(GattOperationChoice.READ)
+            if (supportsWrite) add(GattOperationChoice.WRITE)
+            if (supportsNotify) add(GattOperationChoice.NOTIFY)
+        }
 
     companion object {
-        fun fromFlags(canRead: Boolean, canWrite: Boolean, canNotify: Boolean): GattSupportedOperations? =
+        fun fromFlags(
+            canRead: Boolean,
+            canWrite: Boolean,
+            canNotify: Boolean,
+        ): GattSupportedOperations? =
             when {
                 canRead && canWrite && canNotify -> READ_WRITE_NOTIFY
                 canRead && canWrite -> READ_WRITE
@@ -150,8 +177,7 @@ enum class GattSupportedOperations(val label: String) {
                 else -> null
             }
 
-        fun fromLabel(label: String) =
-            entries.firstOrNull { it.label.equals(label, ignoreCase = true) }
+        fun fromLabel(label: String) = entries.firstOrNull { it.label.equals(label, ignoreCase = true) }
 
         fun fromNameOrLabel(raw: String) =
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
@@ -167,13 +193,15 @@ enum class GattSupportedOperations(val label: String) {
 }
 
 /** Write request type for Advanced Controls Write configuration. */
-enum class WriteMethod(val label: String) {
+enum class WriteMethod(
+    val label: String,
+) {
     WITH_RESPONSE("With Response"),
-    WITHOUT_RESPONSE("Without Response");
+    WITHOUT_RESPONSE("Without Response"),
+    ;
 
     companion object {
-        fun fromLabel(label: String) =
-            entries.firstOrNull { it.label == label } ?: WITH_RESPONSE
+        fun fromLabel(label: String) = entries.firstOrNull { it.label == label } ?: WITH_RESPONSE
 
         fun fromNameOrLabel(raw: String) =
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
@@ -184,10 +212,13 @@ enum class WriteMethod(val label: String) {
 const val NOTIFICATION_TIMEOUT_MS = 20_000L
 const val SCAN_TIMEOUT_MS = 12_000L
 const val DISCOVER_TIMEOUT_MS = 10_000L
+
 /** Extra scan attempts after a timeout (total attempts = 1 + retries). */
 const val SCAN_RETRY_COUNT = 1
+
 /** Pause before each scan retry so the peripheral can resume advertising. */
 const val SCAN_RETRY_DELAY_MS = 500L
+
 /** Pause after GATT close so the next loop's scan is not racing re-advertise. */
 const val POST_DISCONNECT_SETTLE_MS = 2_000L
 const val CONNECT_TIMEOUT_MS = 5_000L
@@ -236,17 +267,18 @@ data class DiscoveredGattService(
     val allChars: List<DiscoveredGattChar> = emptyList(),
 ) {
     /** Stable signature used to compare GATT layout across devices. */
-    fun fingerprint(): String = buildString {
-        append(TestUtils.normalizeUuid(serviceUuid))
-        append("|W:")
-        append(writeChars.map { TestUtils.normalizeUuid(it.uuid) }.sorted().joinToString(","))
-        append("|N:")
-        append(notifyChars.map { TestUtils.normalizeUuid(it.uuid) }.sorted().joinToString(","))
-        append("|RW:")
-        append(readWriteChars.map { TestUtils.normalizeUuid(it.uuid) }.sorted().joinToString(","))
-        append("|ALL:")
-        append(allChars.map { TestUtils.normalizeUuid(it.uuid) }.sorted().joinToString(","))
-    }
+    fun fingerprint(): String =
+        buildString {
+            append(TestUtils.normalizeUuid(serviceUuid))
+            append("|W:")
+            append(writeChars.map { TestUtils.normalizeUuid(it.uuid) }.sorted().joinToString(","))
+            append("|N:")
+            append(notifyChars.map { TestUtils.normalizeUuid(it.uuid) }.sorted().joinToString(","))
+            append("|RW:")
+            append(readWriteChars.map { TestUtils.normalizeUuid(it.uuid) }.sorted().joinToString(","))
+            append("|ALL:")
+            append(allChars.map { TestUtils.normalizeUuid(it.uuid) }.sorted().joinToString(","))
+        }
 
     /** All unique characteristic UUIDs discovered on this service. */
     fun allCharacteristicUuids(): List<String> =
@@ -257,18 +289,19 @@ data class DiscoveredGattService(
     /** Supported operation flags for [charUuid] on this service. */
     fun operationSupportFor(charUuid: String): GattSupportedOperations? {
         val normalized = TestUtils.normalizeUuid(charUuid)
-        val canRead = readChars.any { TestUtils.normalizeUuid(it.uuid) == normalized } ||
-            readWriteChars.any { TestUtils.normalizeUuid(it.uuid) == normalized }
-        val canWrite = writeChars.any { TestUtils.normalizeUuid(it.uuid) == normalized } ||
-            readWriteChars.any { TestUtils.normalizeUuid(it.uuid) == normalized }
+        val canRead =
+            readChars.any { TestUtils.normalizeUuid(it.uuid) == normalized } ||
+                readWriteChars.any { TestUtils.normalizeUuid(it.uuid) == normalized }
+        val canWrite =
+            writeChars.any { TestUtils.normalizeUuid(it.uuid) == normalized } ||
+                readWriteChars.any { TestUtils.normalizeUuid(it.uuid) == normalized }
         val canNotify = notifyChars.any { TestUtils.normalizeUuid(it.uuid) == normalized }
         return GattSupportedOperations.fromFlags(canRead, canWrite, canNotify)
     }
 }
 
 object GattDiscoveryUtils {
-    fun deviceFingerprint(services: List<DiscoveredGattService>): String =
-        services.map { it.fingerprint() }.sorted().joinToString(";")
+    fun deviceFingerprint(services: List<DiscoveredGattService>): String = services.map { it.fingerprint() }.sorted().joinToString(";")
 }
 
 data class DeviceGattDiscoveryResult(
@@ -376,7 +409,6 @@ data class TestRoundGroup(
     val results: List<TestResult> = emptyList(),
     val expanded: Boolean = true,
 )
-
 
 data class TestResult(
     @SerializedName("main_loop_number") var mainLoopNumber: Int = 0,

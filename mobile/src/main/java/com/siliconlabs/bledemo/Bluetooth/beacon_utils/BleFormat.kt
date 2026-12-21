@@ -1,18 +1,22 @@
 package com.siliconlabs.bledemo.bluetooth.beacon_utils
 
+import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.findhub.FindHubInfo
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.findmy.FindMyInfo
 import com.siliconlabs.bledemo.bluetooth.ble.BluetoothDeviceInfo
-import com.siliconlabs.bledemo.R
 import java.util.Locale
 
-enum class BleFormat(val nameResId: Int, val iconResId: Int) {
+enum class BleFormat(
+    val nameResId: Int,
+    val iconResId: Int,
+) {
     UNSPECIFIED(R.string.unspecified, R.drawable.ic_beacon_immediate),
     I_BEACON(R.string.ibeacon, R.drawable.ic_beacon_ibeacon),
     ALT_BEACON(R.string.alt_beacon, R.drawable.ic_beacon_alt),
     EDDYSTONE(R.string.eddystone, R.drawable.ic_beacon_eddystone),
     FIND_MY(R.string.find_my, R.drawable.ic_beacon_find_my),
-    FIND_HUB(R.string.find_hub, R.drawable.ic_beacon_find_hub);
+    FIND_HUB(R.string.find_hub, R.drawable.ic_beacon_find_hub),
+    ;
 
     companion object {
         private val IBEACON_BYTES_1 = byteArrayOf(0x02, 0x01)
@@ -46,6 +50,7 @@ enum class BleFormat(val nameResId: Int, val iconResId: Int) {
         }
 
         private val hexArray = "0123456789ABCDEF".toCharArray()
+
         fun bytesToHex(bytes: ByteArray): String {
             val hexChars = CharArray(bytes.size * 2)
             for (j in bytes.indices) {
@@ -75,7 +80,11 @@ enum class BleFormat(val nameResId: Int, val iconResId: Int) {
         fun isEddyStone(deviceInfo: BluetoothDeviceInfo): Boolean {
             if (FindHubInfo.isFindHub(deviceInfo)) return false
 
-            val serviceData = deviceInfo.scanInfo?.scanRecord?.serviceData?.get(FindHubInfo.SERVICE_UUID)
+            val serviceData =
+                deviceInfo.scanInfo
+                    ?.scanRecord
+                    ?.serviceData
+                    ?.get(FindHubInfo.SERVICE_UUID)
             if (serviceData != null && FindHubInfo.isGoogleFindHubServiceData(serviceData)) {
                 return false
             }
@@ -119,7 +128,11 @@ enum class BleFormat(val nameResId: Int, val iconResId: Int) {
             return false
         }
 
-        private fun indexOf(outerArray: ByteArray, smallerArray: ByteArray, start: Int): Int {
+        private fun indexOf(
+            outerArray: ByteArray,
+            smallerArray: ByteArray,
+            start: Int,
+        ): Int {
             for (i in start until outerArray.size - smallerArray.size + 1) {
                 var found = true
                 for (j in smallerArray.indices) {

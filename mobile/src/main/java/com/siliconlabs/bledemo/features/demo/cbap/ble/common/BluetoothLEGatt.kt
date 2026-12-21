@@ -14,18 +14,20 @@ import java.util.concurrent.TimeUnit
  */
 
 @SuppressLint("MissingPermission")
-open class BluetoothLEGatt internal constructor(private val context: Context,
-                                                protected val device: BluetoothDevice)
-{
+open class BluetoothLEGatt internal constructor(
+    private val context: Context,
+    protected val device: BluetoothDevice,
+) {
     protected var interestingServices: List<BluetoothGattService>? = null
 
     @Volatile
     protected var isOfInterest = false
     private val gattCallback: BluetoothGattCallback
-    private val gattScanTimeout = Runnable {
-        setGattServices(null)
-        close()
-    }
+    private val gattScanTimeout =
+        Runnable {
+            setGattServices(null)
+            close()
+        }
 
     private var scanTimeoutFuture: ScheduledFuture<*>? = null
 
@@ -41,7 +43,8 @@ open class BluetoothLEGatt internal constructor(private val context: Context,
             if (gatt != null) {
                 return
             }
-            scanTimeoutFuture = SYNCHRONIZED_GATT_ACCESS_EXECUTOR.schedule(gattScanTimeout, SCAN_CONNECTION_TIMEOUT.toLong(), TimeUnit.MILLISECONDS)
+            scanTimeoutFuture =
+                SYNCHRONIZED_GATT_ACCESS_EXECUTOR.schedule(gattScanTimeout, SCAN_CONNECTION_TIMEOUT.toLong(), TimeUnit.MILLISECONDS)
             gatt = device.connectGatt(context, false, gattCallback)
             connectionAttemptFailed = gatt == null
         }
@@ -50,14 +53,13 @@ open class BluetoothLEGatt internal constructor(private val context: Context,
         }
     }
 
-
     private fun discoverServices(): Boolean {
         var discoverStartSucceeded: Boolean
         synchronized(this) {
             if (gatt == null) {
                 return false
             }
-            discoverStartSucceeded =  /*hasServicesCached ||*/gatt?.discoverServices()!!
+            discoverStartSucceeded = /*hasServicesCached ||*/gatt?.discoverServices()!!
         }
         if (!discoverStartSucceeded) {
             setGattServices(null)
@@ -104,8 +106,10 @@ open class BluetoothLEGatt internal constructor(private val context: Context,
         isOfInterest = interestingServices?.isNotEmpty()!!
     }
 
-    protected fun notifyCharacteristicChanged(characteristicID: Int, value: Any?) {
-
+    protected fun notifyCharacteristicChanged(
+        characteristicID: Int,
+        value: Any?,
+    ) {
     }
 
     @SuppressLint("MissingPermission")
@@ -139,13 +143,17 @@ open class BluetoothLEGatt internal constructor(private val context: Context,
     internal inner class Characteristics {
         val gattCharacteristics = SparseArray<BluetoothGattCharacteristic>()
         val values = SparseArray<Any?>()
+
         fun clearCharacteristics() {
             gattCharacteristics.clear()
             values.clear()
         }
 
         @SuppressLint("MissingPermission")
-        fun addCharacteristics(gatt: BluetoothGatt, gattCharacteristics: List<BluetoothGattCharacteristic>) {
+        fun addCharacteristics(
+            gatt: BluetoothGatt,
+            gattCharacteristics: List<BluetoothGattCharacteristic>,
+        ) {
             // Loops through available Characteristics.
             for (characteristic in gattCharacteristics) {
                 val characteristicID = getIdentification(characteristic.uuid)
@@ -187,7 +195,11 @@ open class BluetoothLEGatt internal constructor(private val context: Context,
             }
         }
 
-        fun onRead(characteristicID: Int, value: Any?, success: Boolean) {
+        fun onRead(
+            characteristicID: Int,
+            value: Any?,
+            success: Boolean,
+        ) {
             val gattCharacteristic = gattCharacteristics[characteristicID]
             synchronized(gattCharacteristic) {
                 if (success) {
@@ -210,6 +222,7 @@ open class BluetoothLEGatt internal constructor(private val context: Context,
         // to obtain a value.
         private const val GATT_READ_TIMEOUT = 8000
         private val SYNCHRONIZED_GATT_ACCESS_EXECUTOR = Executors.newSingleThreadScheduledExecutor()
+
         fun cancelAll(leGatts: Collection<BluetoothLEGatt?>) {
             SYNCHRONIZED_GATT_ACCESS_EXECUTOR.submit {
                 for (leGatt in leGatts) {
@@ -232,7 +245,8 @@ open class BluetoothLEGatt internal constructor(private val context: Context,
             if (gattCharacteristic.value == null) {
                 return null
             }
-            val characteristic = GATT_CHARACTER_DESCS[getIdentification(gattCharacteristic.uuid)]
+            val characteristic =
+                GATT_CHARACTER_DESCS[getIdentification(gattCharacteristic.uuid)]
                     ?: return gattCharacteristic.value
             return when (val format = characteristic.format) {
                 BluetoothGattCharacteristic.FORMAT_UINT8,
@@ -240,80 +254,105 @@ open class BluetoothLEGatt internal constructor(private val context: Context,
                 BluetoothGattCharacteristic.FORMAT_UINT32,
                 BluetoothGattCharacteristic.FORMAT_SINT8,
                 BluetoothGattCharacteristic.FORMAT_SINT16,
-                BluetoothGattCharacteristic.FORMAT_SINT32 ->
+                BluetoothGattCharacteristic.FORMAT_SINT32,
+                -> {
                     gattCharacteristic.getIntValue(format, 0)
+                }
+
                 BluetoothGattCharacteristic.FORMAT_FLOAT,
-                BluetoothGattCharacteristic.FORMAT_SFLOAT ->
+                BluetoothGattCharacteristic.FORMAT_SFLOAT,
+                -> {
                     gattCharacteristic.getFloatValue(format, 0)
+                }
+
                 0 -> {
                     val value = gattCharacteristic.getStringValue(0)
                     val firstNullCharPos = value.indexOf('\u0000')
                     if (firstNullCharPos >= 0) value.take(firstNullCharPos) else value
                 }
-                else -> characteristic.createValue(gattCharacteristic)
+
+                else -> {
+                    characteristic.createValue(gattCharacteristic)
+                }
             }
         }
 
-        private fun getIdentification(uuid: UUID): Int {
-            return (uuid.mostSignificantBits ushr 32).toInt()
-        }
+        private fun getIdentification(uuid: UUID): Int = (uuid.mostSignificantBits ushr 32).toInt()
     }
 
     init {
-        gattCallback = object : BluetoothGattCallback() {
-            // for Gatt Status codes:
-            // https://android.googlesource.com/platform/external/bluetooth/bluedroid/+/android-4.3_r1.1/stack/include/gatt_api.h
-            override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-                if (status != BluetoothGatt.GATT_SUCCESS) {
-                    SYNCHRONIZED_GATT_ACCESS_EXECUTOR.submit { setGattServices(null) }
-                    return
-                }
-                when (newState) {
-                    BluetoothProfile.STATE_CONNECTED ->
-                        SYNCHRONIZED_GATT_ACCESS_EXECUTOR.submit { discoverServices() }
-                    BluetoothProfile.STATE_DISCONNECTED ->
+        gattCallback =
+            object : BluetoothGattCallback() {
+                // for Gatt Status codes:
+                // https://android.googlesource.com/platform/external/bluetooth/bluedroid/+/android-4.3_r1.1/stack/include/gatt_api.h
+                override fun onConnectionStateChange(
+                    gatt: BluetoothGatt,
+                    status: Int,
+                    newState: Int,
+                ) {
+                    if (status != BluetoothGatt.GATT_SUCCESS) {
                         SYNCHRONIZED_GATT_ACCESS_EXECUTOR.submit { setGattServices(null) }
-                }
-            }
+                        return
+                    }
+                    when (newState) {
+                        BluetoothProfile.STATE_CONNECTED -> {
+                            SYNCHRONIZED_GATT_ACCESS_EXECUTOR.submit { discoverServices() }
+                        }
 
-            override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-                if (status == BluetoothGatt.GATT_SUCCESS) {
-                    SYNCHRONIZED_GATT_ACCESS_EXECUTOR.submit { displayGattServices() }
-                } else {
-                    SYNCHRONIZED_GATT_ACCESS_EXECUTOR.submit { setGattServices(null) }
+                        BluetoothProfile.STATE_DISCONNECTED -> {
+                            SYNCHRONIZED_GATT_ACCESS_EXECUTOR.submit { setGattServices(null) }
+                        }
+                    }
                 }
-            }
 
-            override fun onCharacteristicRead(gatt: BluetoothGatt,
-                                              characteristic: BluetoothGattCharacteristic,
-                                              status: Int)
-            {
-                if (status == BluetoothGatt.GATT_SUCCESS) {
-                    characteristics.onRead(
+                override fun onServicesDiscovered(
+                    gatt: BluetoothGatt,
+                    status: Int,
+                ) {
+                    if (status == BluetoothGatt.GATT_SUCCESS) {
+                        SYNCHRONIZED_GATT_ACCESS_EXECUTOR.submit { displayGattServices() }
+                    } else {
+                        SYNCHRONIZED_GATT_ACCESS_EXECUTOR.submit { setGattServices(null) }
+                    }
+                }
+
+                override fun onCharacteristicRead(
+                    gatt: BluetoothGatt,
+                    characteristic: BluetoothGattCharacteristic,
+                    status: Int,
+                ) {
+                    if (status == BluetoothGatt.GATT_SUCCESS) {
+                        characteristics.onRead(
+                            getIdentification(characteristic.uuid),
+                            getCharacteristicsValue(characteristic),
+                            true,
+                        )
+                    } else {
+                        characteristics.onRead(
+                            getIdentification(characteristic.uuid),
+                            null,
+                            false,
+                        )
+                    }
+                }
+
+                override fun onCharacteristicWrite(
+                    gatt: BluetoothGatt,
+                    characteristic: BluetoothGattCharacteristic,
+                    status: Int,
+                ) {
+                }
+
+                override fun onCharacteristicChanged(
+                    gatt: BluetoothGatt,
+                    characteristic: BluetoothGattCharacteristic,
+                ) {
+                    notifyCharacteristicChanged(
                         getIdentification(characteristic.uuid),
                         getCharacteristicsValue(characteristic),
-                        true)
-                } else {
-                    characteristics.onRead(
-                        getIdentification(characteristic.uuid),
-                        null,
-                        false)
+                    )
                 }
             }
-
-            override fun onCharacteristicWrite(gatt: BluetoothGatt,
-                                               characteristic: BluetoothGattCharacteristic,
-                                               status: Int) {
-
-            }
-
-            override fun onCharacteristicChanged(gatt: BluetoothGatt,
-                                                 characteristic: BluetoothGattCharacteristic) {
-                notifyCharacteristicChanged(
-                    getIdentification(characteristic.uuid),
-                    getCharacteristicsValue(characteristic))
-            }
-        }
 
         /*
          * Connect --OK--> Discover --OK--> displayServices & addCharacteristics
@@ -323,7 +362,7 @@ open class BluetoothLEGatt internal constructor(private val context: Context,
          *         +-Err-> reportNoServices
          *
          * Disconnect ---> reportNoServices
-         */SYNCHRONIZED_GATT_ACCESS_EXECUTOR.submit { connect() }
+         */
+        SYNCHRONIZED_GATT_ACCESS_EXECUTOR.submit { connect() }
     }
 }
-

@@ -8,17 +8,23 @@ import android.os.Handler
 import android.os.Looper
 import timber.log.Timber
 
-class Discovery(private val container: DeviceContainer<BluetoothDeviceInfo>,
-                private val host: BluetoothDiscoveryHost) : BluetoothService.Listener {
+class Discovery(
+    private val container: DeviceContainer<BluetoothDeviceInfo>,
+    private val host: BluetoothDiscoveryHost,
+) : BluetoothService.Listener {
     interface BluetoothDiscoveryHost {
         fun isReady(): Boolean
+
         fun reDiscover()
+
         fun onAdapterDisabled()
+
         fun onAdapterEnabled()
     }
 
     interface DeviceContainer<T : BluetoothDeviceInfo> {
         fun flushContainer()
+
         fun updateWithDevices(devices: List<T>)
     }
 
@@ -44,18 +50,19 @@ class Discovery(private val container: DeviceContainer<BluetoothDeviceInfo>,
     }
 
     fun connect(context: Context) {
-        bluetoothBinding = object : BluetoothService.Binding(context) {
-            override fun onBound(service: BluetoothService?) {
-                bluetoothService?.removeListener(this@Discovery)
-                bluetoothService = service
-                bluetoothService?.let {
-                    if (executeDiscovery) {
-                        executeDiscovery = false
-                        discoverDevices(true)
+        bluetoothBinding =
+            object : BluetoothService.Binding(context) {
+                override fun onBound(service: BluetoothService?) {
+                    bluetoothService?.removeListener(this@Discovery)
+                    bluetoothService = service
+                    bluetoothService?.let {
+                        if (executeDiscovery) {
+                            executeDiscovery = false
+                            discoverDevices(true)
+                        }
                     }
                 }
             }
-        }
         bluetoothBinding?.bind()
     }
 
@@ -140,13 +147,15 @@ class Discovery(private val container: DeviceContainer<BluetoothDeviceInfo>,
         val deviceName = record?.deviceName ?: info.scanInfo?.getDisplayName()
         if (NAMES.any { name ->
                 !name.isNullOrBlank() && deviceName?.contains(name, ignoreCase = true) == true
-            }) {
+            }
+        ) {
             return true
         }
         val advertisedUuids = record?.serviceUuids
         if (SERVICES.any { service ->
                 advertisedUuids?.any { it.uuid == service.number } == true
-            }) {
+            }
+        ) {
             return true
         }
         val raw = record?.bytes
@@ -156,7 +165,10 @@ class Discovery(private val container: DeviceContainer<BluetoothDeviceInfo>,
         return false
     }
 
-    private fun containsUuidLittleEndian(haystack: ByteArray, uuid: java.util.UUID): Boolean {
+    private fun containsUuidLittleEndian(
+        haystack: ByteArray,
+        uuid: java.util.UUID,
+    ): Boolean {
         val needle = ByteArray(16)
         var lsb = uuid.leastSignificantBits
         var msb = uuid.mostSignificantBits
@@ -178,9 +190,7 @@ class Discovery(private val container: DeviceContainer<BluetoothDeviceInfo>,
         return false
     }
 
-    override fun askForEnablingBluetoothAdapter(): Boolean {
-        return true
-    }
+    override fun askForEnablingBluetoothAdapter(): Boolean = true
 
     override fun onStateChanged(bluetoothAdapterState: Int) {
         if (bluetoothAdapterState == BluetoothAdapter.STATE_OFF) {
@@ -208,8 +218,10 @@ class Discovery(private val container: DeviceContainer<BluetoothDeviceInfo>,
     }
 
     @SuppressLint("MissingPermission")
-    override fun onScanResultUpdated(devices: List<BluetoothDeviceInfo>?,
-                                     changedDeviceInfo: BluetoothDeviceInfo?) {
+    override fun onScanResultUpdated(
+        devices: List<BluetoothDeviceInfo>?,
+        changedDeviceInfo: BluetoothDeviceInfo?,
+    ) {
         val source = devices ?: return
         // LOW_LATENCY scanning reports hundreds of results per second. Filtering every
         // snapshot on the main thread starves touch handling (e.g. the Cancel button),
@@ -221,13 +233,14 @@ class Discovery(private val container: DeviceContainer<BluetoothDeviceInfo>,
         }
     }
 
-    private val flushScanResults = Runnable {
-        scanResultsFlushScheduled = false
-        val source = pendingScanResults ?: return@Runnable
-        pendingScanResults = null
-        val filtered = source.filter { matchesSoftwareFilter(it) }
-        container.updateWithDevices(filtered)
-    }
+    private val flushScanResults =
+        Runnable {
+            scanResultsFlushScheduled = false
+            val source = pendingScanResults ?: return@Runnable
+            pendingScanResults = null
+            val filtered = source.filter { matchesSoftwareFilter(it) }
+            container.updateWithDevices(filtered)
+        }
 
     override fun onScanEnded() {
         isScanning = false
@@ -236,7 +249,10 @@ class Discovery(private val container: DeviceContainer<BluetoothDeviceInfo>,
         }
     }
 
-    override fun onDeviceReady(device: BluetoothDevice?, isInteresting: Boolean) {
+    override fun onDeviceReady(
+        device: BluetoothDevice?,
+        isInteresting: Boolean,
+    ) {
         val deviceIsConnected = (device != null) && isInteresting
         if (isDeviceReady != null && isDeviceReady == deviceIsConnected) {
             return
@@ -244,8 +260,9 @@ class Discovery(private val container: DeviceContainer<BluetoothDeviceInfo>,
         isDeviceReady = deviceIsConnected
     }
 
-    override fun onCharacteristicChanged(characteristic: CBAPGattCharacteristic?, value: Any?) {
-
+    override fun onCharacteristicChanged(
+        characteristic: CBAPGattCharacteristic?,
+        value: Any?,
+    ) {
     }
 }
-

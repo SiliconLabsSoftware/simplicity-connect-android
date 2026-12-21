@@ -19,29 +19,29 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
-import android.os.DeadObjectException
-import android.os.RemoteException
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Binder
 import android.os.Build
+import android.os.DeadObjectException
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.RemoteException
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.bluetooth.ble.TimeoutGattCallback
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogGattRequestLogger
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
 import com.siliconlabs.bledemo.features.demo.channel_sounding.activities.ReflectorDashboardActivity
 import com.siliconlabs.bledemo.features.demo.channel_sounding.gatt.DigitalKeyGattClient
 import com.siliconlabs.bledemo.features.demo.channel_sounding.gatt.DigitalKeyGattResolver
 import com.siliconlabs.bledemo.features.demo.channel_sounding.gatt.DigitalKeyGattSubscription
-import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogGattRequestLogger
-import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import timber.log.Timber
 import java.util.concurrent.CopyOnWriteArrayList
+import javax.inject.Inject
 
 /**
  * Foreground service (`connectedDevice`) for Reflector digital-key monitoring.
@@ -63,8 +63,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 @SuppressLint("MissingPermission")
 @AndroidEntryPoint
 class ReflectorProximityForegroundService : Service() {
-
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
 
     private val binder = LocalBinder()
@@ -108,91 +108,109 @@ class ReflectorProximityForegroundService : Service() {
 
     private lateinit var digitalKeySubscription: DigitalKeyGattSubscription
 
-    private val digitalKeySubscriptionListener = object : DigitalKeyGattSubscription.Listener {
-        override fun onSubscribed(gatt: BluetoothGatt) {
-            val restoringFromRangeLoss = rangeLossOutageActive
-            setPhase(DigitalKeyConnectionPhase.STARTING_RANGING, null)
-            listeners.forEach { it.onDigitalKeyNotifySubscribed(true) }
-            startCsReflectorIfPossible(gatt.device)
-            val csActive = csRangingController.isRunning()
-            listeners.forEach { it.onCsReflectorActive(csActive) }
-            sessionReachedLive = true
-            setPhase(
-                DigitalKeyConnectionPhase.LIVE,
-                if (csActive) null else getString(R.string.reflector_dashboard_cs_reflector_inactive)
-            )
-            if (restoringFromRangeLoss) {
-                notifySessionRestored()
-            }
-        }
-
-        override fun onSubscribeFailed(reason: String, recoverable: Boolean) {
-            Timber.tag(TAG).w("DigitalKey subscribe failed: %s recoverable=%s", reason, recoverable)
-            val needsRePair = reason.contains("re-pair", ignoreCase = true)
-            if (sessionReachedLive && (!recoverable || needsRePair)) {
-                notifySessionLost("subscribeFailed:$reason")
-                return
-            }
-            if (recoverable && discoverRetryCount < MAX_DISCOVER_RETRIES) {
-                setPhase(DigitalKeyConnectionPhase.DISCOVERING, reason)
-                val g = bluetoothGatt
-                if (g != null && isGattConnected()) {
-                    scheduleDiscoverRetry(g, "subscribeFail")
-                    return
+    private val digitalKeySubscriptionListener =
+        object : DigitalKeyGattSubscription.Listener {
+            override fun onSubscribed(gatt: BluetoothGatt) {
+                val restoringFromRangeLoss = rangeLossOutageActive
+                setPhase(DigitalKeyConnectionPhase.STARTING_RANGING, null)
+                listeners.forEach { it.onDigitalKeyNotifySubscribed(true) }
+                startCsReflectorIfPossible(gatt.device)
+                val csActive = csRangingController.isRunning()
+                listeners.forEach { it.onCsReflectorActive(csActive) }
+                sessionReachedLive = true
+                setPhase(
+                    DigitalKeyConnectionPhase.LIVE,
+                    if (csActive) null else getString(R.string.reflector_dashboard_cs_reflector_inactive),
+                )
+                if (restoringFromRangeLoss) {
+                    notifySessionRestored()
                 }
             }
-            setPhase(DigitalKeyConnectionPhase.SETUP_FAILED, reason)
-            listeners.forEach {
-                it.onDigitalKeyNotifySubscribed(false)
-                it.onDigitalKeyGattUnavailable(recoverable, reason)
+
+            override fun onSubscribeFailed(
+                reason: String,
+                recoverable: Boolean,
+            ) {
+                Timber.tag(TAG).w("DigitalKey subscribe failed: %s recoverable=%s", reason, recoverable)
+                val needsRePair = reason.contains("re-pair", ignoreCase = true)
+                if (sessionReachedLive && (!recoverable || needsRePair)) {
+                    notifySessionLost("subscribeFailed:$reason")
+                    return
+                }
+                if (recoverable && discoverRetryCount < MAX_DISCOVER_RETRIES) {
+                    setPhase(DigitalKeyConnectionPhase.DISCOVERING, reason)
+                    val g = bluetoothGatt
+                    if (g != null && isGattConnected()) {
+                        scheduleDiscoverRetry(g, "subscribeFail")
+                        return
+                    }
+                }
+                setPhase(DigitalKeyConnectionPhase.SETUP_FAILED, reason)
+                listeners.forEach {
+                    it.onDigitalKeyNotifySubscribed(false)
+                    it.onDigitalKeyGattUnavailable(recoverable, reason)
+                }
+            }
+
+            override fun onLockState(
+                state: ReflectorDigitalKeyLockState,
+                source: String,
+            ) {
+                applyLockState(state, source)
             }
         }
-
-        override fun onLockState(state: ReflectorDigitalKeyLockState, source: String) {
-            applyLockState(state, source)
-        }
-    }
 
     private lateinit var gattActivityLogNotifier: ReflectorGattActivityLogNotifier
 
-    private val csRangingController = ReflectorCsRangingController(this, mainHandler) { active ->
-        listeners.forEach { it.onCsReflectorActive(active) }
-    }
+    private val csRangingController =
+        ReflectorCsRangingController(this, mainHandler) { active ->
+            listeners.forEach { it.onCsReflectorActive(active) }
+        }
 
     /** Serializes session work with disconnect handling (both run on main looper). */
     private val connectOrRefreshRunnable = Runnable { connectOrRefreshOnMain() }
 
-    private val aclStateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED) return
-            val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-            } ?: return
-            val addr = deviceAddress ?: return
-            if (!addr.equals(device.address, ignoreCase = true)) return
-            if (!stackManagingReconnect) return
-            mainHandler.post { scheduleConnectOrRefreshDebouncedFromAcl() }
+    private val aclStateReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED) return
+                val device =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                    } ?: return
+                val addr = deviceAddress ?: return
+                if (!addr.equals(device.address, ignoreCase = true)) return
+                if (!stackManagingReconnect) return
+                mainHandler.post { scheduleConnectOrRefreshDebouncedFromAcl() }
+            }
         }
-    }
 
-    private val bondStateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != BluetoothDevice.ACTION_BOND_STATE_CHANGED) return
-            val device = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-            } ?: return
-            val addr = deviceAddress ?: return
-            if (!addr.equals(device.address, ignoreCase = true)) return
-            val bondState = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
-            mainHandler.post { onBondStateChanged(bondState) }
+    private val bondStateReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                if (intent.action != BluetoothDevice.ACTION_BOND_STATE_CHANGED) return
+                val device =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                    } ?: return
+                val addr = deviceAddress ?: return
+                if (!addr.equals(device.address, ignoreCase = true)) return
+                val bondState = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
+                mainHandler.post { onBondStateChanged(bondState) }
+            }
         }
-    }
 
     private fun cancelPendingDigitalKeyGattWork() {
         digitalKeySubscription.cancelPending()
@@ -216,7 +234,8 @@ class ReflectorProximityForegroundService : Service() {
         if (!bondReceiverRegistered) return
         try {
             unregisterReceiver(bondStateReceiver)
-        } catch (_: Exception) { }
+        } catch (_: Exception) {
+        }
         bondReceiverRegistered = false
     }
 
@@ -240,6 +259,7 @@ class ReflectorProximityForegroundService : Service() {
                 setPhase(DigitalKeyConnectionPhase.DISCOVERING, null)
                 safeDiscoverServices(g, "afterBond")
             }
+
             BluetoothDevice.BOND_BONDING -> {
                 if (sessionReachedLive && !sessionLostNotified) {
                     Timber.tag(TAG).w("BOND_BONDING after LIVE; ending session (no re-bond)")
@@ -249,6 +269,7 @@ class ReflectorProximityForegroundService : Service() {
                 if (sessionLostNotified) return
                 setPhase(DigitalKeyConnectionPhase.BONDING, null)
             }
+
             BluetoothDevice.BOND_NONE -> {
                 if (sessionReachedLive) {
                     Timber.tag(TAG).w("BOND_NONE after LIVE; ending reflector session")
@@ -279,7 +300,8 @@ class ReflectorProximityForegroundService : Service() {
         lastResolved = null
         try {
             bluetoothGatt?.close()
-        } catch (_: Exception) { }
+        } catch (_: Exception) {
+        }
         bluetoothGatt = null
         if (sessionReachedLive) {
             stackManagingReconnect = true
@@ -310,7 +332,10 @@ class ReflectorProximityForegroundService : Service() {
         }
     }
 
-    private fun safeDiscoverServices(gatt: BluetoothGatt, reason: String): Boolean {
+    private fun safeDiscoverServices(
+        gatt: BluetoothGatt,
+        reason: String,
+    ): Boolean {
         if (gatt !== bluetoothGatt) return false
         if (!isGattClientUsable(gatt)) {
             handleDeadGatt("discoverServices:unusable:$reason")
@@ -369,8 +394,7 @@ class ReflectorProximityForegroundService : Service() {
     fun getLockState(): ReflectorDigitalKeyLockState = lockState
 
     /** Matches [buildNotification] “unlocked” presentation: GATT up and BBCC reports 0x00. */
-    fun isDigitalKeyUnlockedForUi(): Boolean =
-        isGattConnected() && lockState == ReflectorDigitalKeyLockState.UNLOCKED
+    fun isDigitalKeyUnlockedForUi(): Boolean = isGattConnected() && lockState == ReflectorDigitalKeyLockState.UNLOCKED
 
     /** User-initiated recovery when BBCC was not exposed or CCCD failed. */
     fun retryDigitalKeySetup() {
@@ -388,7 +412,10 @@ class ReflectorProximityForegroundService : Service() {
         }
     }
 
-    private fun setPhase(phase: DigitalKeyConnectionPhase, detail: String?) {
+    private fun setPhase(
+        phase: DigitalKeyConnectionPhase,
+        detail: String?,
+    ) {
         if (digitalKeyPhase == phase && phaseDetail == detail) return
         digitalKeyPhase = phase
         phaseDetail = detail
@@ -402,7 +429,7 @@ class ReflectorProximityForegroundService : Service() {
         }
         setPhase(
             DigitalKeyConnectionPhase.RECONNECTING,
-            getString(R.string.reflector_dashboard_awaiting_auto_reconnect)
+            getString(R.string.reflector_dashboard_awaiting_auto_reconnect),
         )
     }
 
@@ -432,13 +459,14 @@ class ReflectorProximityForegroundService : Service() {
     private fun scheduleSessionRestoreTimeout() {
         if (!sessionReachedLive || sessionLostNotified) return
         cancelSessionRestoreTimeout()
-        val r = Runnable {
-            sessionRestoreTimeoutRunnable = null
-            if (sessionLostNotified || !sessionReachedLive) return@Runnable
-            if (digitalKeyPhase == DigitalKeyConnectionPhase.LIVE && isGattConnected()) return@Runnable
-            Timber.tag(TAG).w("Session restore timeout; treating as board reset / session loss")
-            notifySessionLost("restoreTimeout")
-        }
+        val r =
+            Runnable {
+                sessionRestoreTimeoutRunnable = null
+                if (sessionLostNotified || !sessionReachedLive) return@Runnable
+                if (digitalKeyPhase == DigitalKeyConnectionPhase.LIVE && isGattConnected()) return@Runnable
+                Timber.tag(TAG).w("Session restore timeout; treating as board reset / session loss")
+                notifySessionLost("restoreTimeout")
+            }
         sessionRestoreTimeoutRunnable = r
         mainHandler.postDelayed(r, SESSION_RESTORE_TIMEOUT_MS)
     }
@@ -461,7 +489,8 @@ class ReflectorProximityForegroundService : Service() {
         lastResolved = null
         try {
             bluetoothGatt?.close()
-        } catch (_: Exception) { }
+        } catch (_: Exception) {
+        }
         bluetoothGatt = null
         sessionReachedLive = false
         setPhase(DigitalKeyConnectionPhase.DISCONNECTED, null)
@@ -471,12 +500,13 @@ class ReflectorProximityForegroundService : Service() {
 
     private fun scheduleConnectOrRefreshDebouncedFromAcl() {
         aclReconnectRunnable?.let { mainHandler.removeCallbacks(it) }
-        val r = Runnable {
-            aclReconnectRunnable = null
-            if (!stackManagingReconnect) return@Runnable
-            Timber.tag(TAG).i("ACL_CONNECTED for target; nudging GATT reconnect")
-            connectOrRefreshOnMain()
-        }
+        val r =
+            Runnable {
+                aclReconnectRunnable = null
+                if (!stackManagingReconnect) return@Runnable
+                Timber.tag(TAG).i("ACL_CONNECTED for target; nudging GATT reconnect")
+                connectOrRefreshOnMain()
+            }
         aclReconnectRunnable = r
         mainHandler.postDelayed(r, 300L)
     }
@@ -497,7 +527,8 @@ class ReflectorProximityForegroundService : Service() {
         if (!aclReceiverRegistered) return
         try {
             unregisterReceiver(aclStateReceiver)
-        } catch (_: Exception) { }
+        } catch (_: Exception) {
+        }
         aclReceiverRegistered = false
         aclReconnectRunnable?.let { mainHandler.removeCallbacks(it) }
         aclReconnectRunnable = null
@@ -510,173 +541,201 @@ class ReflectorProximityForegroundService : Service() {
         }
     }
 
-    private val gattCallback = object : TimeoutGattCallback() {
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            super.onConnectionStateChange(gatt, status, newState)
-            mainHandler.post {
-                when (newState) {
-                    BluetoothProfile.STATE_CONNECTED -> {
-                        if (gatt != bluetoothGatt) return@post
-                        gattRecoveryInProgress = false
-                        cancelPendingDigitalKeyGattWork()
-                        digitalKeySubscription.reset()
-                        csRangingController.stop()
-                        discoverRetryCount = 0
-                        lastResolved = null
-                        applyLockState(ReflectorDigitalKeyLockState.UNKNOWN, "connected")
-                        notifyConnection(true)
-                        setPhase(DigitalKeyConnectionPhase.DISCOVERING, null)
-                        updateNotificationThrottled()
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                            gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+    private val gattCallback =
+        object : TimeoutGattCallback() {
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt,
+                status: Int,
+                newState: Int,
+            ) {
+                super.onConnectionStateChange(gatt, status, newState)
+                mainHandler.post {
+                    when (newState) {
+                        BluetoothProfile.STATE_CONNECTED -> {
+                            if (gatt != bluetoothGatt) return@post
+                            gattRecoveryInProgress = false
+                            cancelPendingDigitalKeyGattWork()
+                            digitalKeySubscription.reset()
+                            csRangingController.stop()
+                            discoverRetryCount = 0
+                            lastResolved = null
+                            applyLockState(ReflectorDigitalKeyLockState.UNKNOWN, "connected")
+                            notifyConnection(true)
+                            setPhase(DigitalKeyConnectionPhase.DISCOVERING, null)
+                            updateNotificationThrottled()
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                                gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                            }
+                            @Suppress("DEPRECATION")
+                            gatt.requestMtu(247)
+                            safeDiscoverServices(gatt, "onConnected")
                         }
-                        @Suppress("DEPRECATION")
-                        gatt.requestMtu(247)
-                        safeDiscoverServices(gatt, "onConnected")
-                    }
-                    BluetoothProfile.STATE_DISCONNECTED -> {
-                        val addr = deviceAddress
-                        if (addr.isNullOrBlank() || !addr.equals(gatt.device.address, ignoreCase = true)) {
-                            return@post
-                        }
-                        if (sessionLostNotified) {
-                            return@post
-                        }
-                        if (sessionReachedLive) {
-                            if (gatt.device.bondState == BluetoothDevice.BOND_BONDING) {
-                                Timber.tag(TAG).w(
-                                    "GATT disconnect while bonding after LIVE; ending session",
-                                )
-                                notifySessionLost("disconnectWhileBonding")
+
+                        BluetoothProfile.STATE_DISCONNECTED -> {
+                            val addr = deviceAddress
+                            if (addr.isNullOrBlank() || !addr.equals(gatt.device.address, ignoreCase = true)) {
                                 return@post
                             }
-                            if (isGattStaleBondDisconnectStatus(status)) {
-                                Timber.tag(TAG).w(
-                                    "GATT disconnect status=%s after LIVE; ending session (stale bond)",
-                                    status,
-                                )
-                                notifySessionLost("disconnectStaleBond:$status")
+                            if (sessionLostNotified) {
                                 return@post
                             }
-                        }
-                        cancelPendingDigitalKeyGattWork()
-                        digitalKeySubscription.reset()
-                        csRangingController.stop()
-                        discoverRetryCount = 0
-                        lastResolved = null
-                        applyLockState(ReflectorDigitalKeyLockState.UNKNOWN, "disconnected")
-                        notifyRangeLossDisconnected()
-                        scheduleSessionRestoreTimeout()
-                        notifyConnection(false)
-                        listeners.forEach { it.onDigitalKeyNotifySubscribed(false) }
-                        if (!stackManagingReconnect) {
-                            stackManagingReconnect = true
-                            try {
-                                gatt.close()
-                            } catch (_: Exception) { }
-                            if (bluetoothGatt === gatt) {
-                                bluetoothGatt = null
+                            if (sessionReachedLive) {
+                                if (gatt.device.bondState == BluetoothDevice.BOND_BONDING) {
+                                    Timber.tag(TAG).w(
+                                        "GATT disconnect while bonding after LIVE; ending session",
+                                    )
+                                    notifySessionLost("disconnectWhileBonding")
+                                    return@post
+                                }
+                                if (isGattStaleBondDisconnectStatus(status)) {
+                                    Timber.tag(TAG).w(
+                                        "GATT disconnect status=%s after LIVE; ending session (stale bond)",
+                                        status,
+                                    )
+                                    notifySessionLost("disconnectStaleBond:$status")
+                                    return@post
+                                }
                             }
-                            openGattClient(autoConnect = true)
-                            Timber.tag(TAG).i("Switched to autoConnect=true after first disconnect")
-                        } else if (bluetoothGatt == null) {
-                            openGattClient(autoConnect = true)
-                            Timber.tag(TAG).i("Opened autoConnect GATT after repeat link loss")
+                            cancelPendingDigitalKeyGattWork()
+                            digitalKeySubscription.reset()
+                            csRangingController.stop()
+                            discoverRetryCount = 0
+                            lastResolved = null
+                            applyLockState(ReflectorDigitalKeyLockState.UNKNOWN, "disconnected")
+                            notifyRangeLossDisconnected()
+                            scheduleSessionRestoreTimeout()
+                            notifyConnection(false)
+                            listeners.forEach { it.onDigitalKeyNotifySubscribed(false) }
+                            if (!stackManagingReconnect) {
+                                stackManagingReconnect = true
+                                try {
+                                    gatt.close()
+                                } catch (_: Exception) {
+                                }
+                                if (bluetoothGatt === gatt) {
+                                    bluetoothGatt = null
+                                }
+                                openGattClient(autoConnect = true)
+                                Timber.tag(TAG).i("Switched to autoConnect=true after first disconnect")
+                            } else if (bluetoothGatt == null) {
+                                openGattClient(autoConnect = true)
+                                Timber.tag(TAG).i("Opened autoConnect GATT after repeat link loss")
+                            }
+                            setReconnectingPhaseIfNeeded()
+                            updateNotificationThrottled()
                         }
-                        setReconnectingPhaseIfNeeded()
-                        updateNotificationThrottled()
                     }
                 }
             }
-        }
 
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            super.onServicesDiscovered(gatt, status)
-            mainHandler.post {
-                if (gatt != bluetoothGatt) return@post
-                if (status == BluetoothGatt.GATT_SUCCESS) {
-                    handleServicesDiscoveredSuccess(gatt)
-                } else {
-                    setPhase(DigitalKeyConnectionPhase.SETUP_FAILED, "GATT discovery status $status")
-                    if (discoverRetryCount < MAX_DISCOVER_RETRIES) {
-                        scheduleDiscoverRetry(gatt, "status$status")
-                    } else {
-                        listeners.forEach { it.onServiceDiscoveryFailed() }
-                    }
-                }
-            }
-        }
-
-        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
-            super.onMtuChanged(gatt, mtu, status)
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                Timber.tag(TAG).i("MTU negotiated: %d", mtu)
-            }
-        }
-
-        override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
-            super.onDescriptorWrite(gatt, descriptor, status)
-            mainHandler.post {
-                if (gatt != bluetoothGatt) return@post
-                digitalKeySubscription.onDescriptorWrite(gatt, descriptor, status)
-            }
-        }
-
-        @Suppress("DEPRECATION")
-        override fun onCharacteristicRead(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
-            super.onCharacteristicRead(gatt, characteristic, status)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
-            mainHandler.post {
-                if (gatt != bluetoothGatt) return@post
-                digitalKeySubscription.onCharacteristicRead(
-                    gatt, characteristic, characteristic.value, status
-                )
-            }
-        }
-
-        override fun onCharacteristicRead(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            value: ByteArray,
-            status: Int
-        ) {
-            super.onCharacteristicRead(gatt, characteristic, value, status)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt,
+                status: Int,
+            ) {
+                super.onServicesDiscovered(gatt, status)
                 mainHandler.post {
                     if (gatt != bluetoothGatt) return@post
-                    digitalKeySubscription.onCharacteristicRead(gatt, characteristic, value, status)
+                    if (status == BluetoothGatt.GATT_SUCCESS) {
+                        handleServicesDiscoveredSuccess(gatt)
+                    } else {
+                        setPhase(DigitalKeyConnectionPhase.SETUP_FAILED, "GATT discovery status $status")
+                        if (discoverRetryCount < MAX_DISCOVER_RETRIES) {
+                            scheduleDiscoverRetry(gatt, "status$status")
+                        } else {
+                            listeners.forEach { it.onServiceDiscoveryFailed() }
+                        }
+                    }
                 }
             }
-        }
 
-        @Suppress("DEPRECATION")
-        override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
-            super.onCharacteristicChanged(gatt, characteristic)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
-            mainHandler.post {
-                digitalKeySubscription.onCharacteristicChanged(characteristic, characteristic.value)
+            override fun onMtuChanged(
+                gatt: BluetoothGatt,
+                mtu: Int,
+                status: Int,
+            ) {
+                super.onMtuChanged(gatt, mtu, status)
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    Timber.tag(TAG).i("MTU negotiated: %d", mtu)
+                }
             }
-        }
 
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            value: ByteArray
-        ) {
-            super.onCharacteristicChanged(gatt, characteristic, value)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            override fun onDescriptorWrite(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                super.onDescriptorWrite(gatt, descriptor, status)
                 mainHandler.post {
-                    digitalKeySubscription.onCharacteristicChanged(characteristic, value)
+                    if (gatt != bluetoothGatt) return@post
+                    digitalKeySubscription.onDescriptorWrite(gatt, descriptor, status)
+                }
+            }
+
+            @Suppress("DEPRECATION")
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicRead(gatt, characteristic, status)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
+                mainHandler.post {
+                    if (gatt != bluetoothGatt) return@post
+                    digitalKeySubscription.onCharacteristicRead(
+                        gatt,
+                        characteristic,
+                        characteristic.value,
+                        status,
+                    )
+                }
+            }
+
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                value: ByteArray,
+                status: Int,
+            ) {
+                super.onCharacteristicRead(gatt, characteristic, value, status)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    mainHandler.post {
+                        if (gatt != bluetoothGatt) return@post
+                        digitalKeySubscription.onCharacteristicRead(gatt, characteristic, value, status)
+                    }
+                }
+            }
+
+            @Suppress("DEPRECATION")
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                super.onCharacteristicChanged(gatt, characteristic)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
+                mainHandler.post {
+                    digitalKeySubscription.onCharacteristicChanged(characteristic, characteristic.value)
+                }
+            }
+
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                value: ByteArray,
+            ) {
+                super.onCharacteristicChanged(gatt, characteristic, value)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    mainHandler.post {
+                        digitalKeySubscription.onCharacteristicChanged(characteristic, value)
+                    }
+                }
+            }
+
+            override fun onTimeout() {
+                mainHandler.post {
+                    listeners.forEach { it.onServiceDiscoveryFailed() }
                 }
             }
         }
-
-        override fun onTimeout() {
-            mainHandler.post {
-                listeners.forEach { it.onServiceDiscoveryFailed() }
-            }
-        }
-    }
 
     inner class LocalBinder : Binder() {
         fun getService(): ReflectorProximityForegroundService = this@ReflectorProximityForegroundService
@@ -686,45 +745,52 @@ class ReflectorProximityForegroundService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        gattActivityLogNotifier = object : ReflectorGattActivityLogNotifier {
-            override fun onDiscoverServicesRequested(deviceAddress: String) {
-                activityLogRepository.addGattDiscoverServicesRequestEntry(
-                    deviceAddress,
-                    System.currentTimeMillis(),
-                )
-            }
+        gattActivityLogNotifier =
+            object : ReflectorGattActivityLogNotifier {
+                override fun onDiscoverServicesRequested(deviceAddress: String) {
+                    activityLogRepository.addGattDiscoverServicesRequestEntry(
+                        deviceAddress,
+                        System.currentTimeMillis(),
+                    )
+                }
 
-            override fun onReadRequested(
-                gatt: BluetoothGatt,
-                characteristic: BluetoothGattCharacteristic,
-            ) {
-                activityLogGattRequestLogger.logReadRequest(deviceAddress, gatt, characteristic)
-            }
+                override fun onReadRequested(
+                    gatt: BluetoothGatt,
+                    characteristic: BluetoothGattCharacteristic,
+                ) {
+                    activityLogGattRequestLogger.logReadRequest(deviceAddress, gatt, characteristic)
+                }
 
-            override fun onEnableNotificationsRequested(
-                gatt: BluetoothGatt,
-                characteristic: BluetoothGattCharacteristic,
-            ) {
-                activityLogGattRequestLogger.logEnableNotificationsRequest(deviceAddress, gatt, characteristic)
+                override fun onEnableNotificationsRequested(
+                    gatt: BluetoothGatt,
+                    characteristic: BluetoothGattCharacteristic,
+                ) {
+                    activityLogGattRequestLogger.logEnableNotificationsRequest(deviceAddress, gatt, characteristic)
+                }
             }
-        }
-        digitalKeySubscription = DigitalKeyGattSubscription(
-            logTag = TAG,
-            mainHandler = mainHandler,
-            listener = digitalKeySubscriptionListener,
-            activityLogNotifier = gattActivityLogNotifier,
-        )
+        digitalKeySubscription =
+            DigitalKeyGattSubscription(
+                logTag = TAG,
+                mainHandler = mainHandler,
+                listener = digitalKeySubscriptionListener,
+                activityLogNotifier = gattActivityLogNotifier,
+            )
         createNotificationChannel()
         registerBondStateReceiver()
         registerAclStateReceiver()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         when (intent?.action) {
             ACTION_STOP -> {
                 stopSelfSafely()
                 return START_NOT_STICKY
             }
+
             ACTION_START -> {
                 val addr = intent.getStringExtra(EXTRA_DEVICE_ADDRESS)
                 val name = intent.getStringExtra(EXTRA_DEVICE_NAME)
@@ -750,6 +816,7 @@ class ReflectorProximityForegroundService : Service() {
                 startAsForegroundWithType()
                 scheduleConnectOrRefresh()
             }
+
             else -> {
                 if (!deviceAddress.isNullOrBlank()) {
                     startAsForegroundWithType()
@@ -787,6 +854,7 @@ class ReflectorProximityForegroundService : Service() {
     }
 
     fun getDeviceAddress(): String? = deviceAddress
+
     fun getDeviceName(): String? = deviceName
 
     fun isGattConnected(): Boolean {
@@ -809,7 +877,8 @@ class ReflectorProximityForegroundService : Service() {
                 if (services.isNotEmpty()) {
                     listener.onServicesDiscovered(services)
                 }
-            } catch (_: Exception) { }
+            } catch (_: Exception) {
+            }
         }
         listener.onLockStateChanged(lockState)
         listener.onDigitalKeyPhaseChanged(digitalKeyPhase, phaseDetail)
@@ -829,7 +898,10 @@ class ReflectorProximityForegroundService : Service() {
         subscribeDigitalKeyLockNotifications(gatt, resolved)
     }
 
-    private fun scheduleDiscoverRetry(gatt: BluetoothGatt, reason: String) {
+    private fun scheduleDiscoverRetry(
+        gatt: BluetoothGatt,
+        reason: String,
+    ) {
         if (discoverRetryCount >= MAX_DISCOVER_RETRIES) {
             val msg = DigitalKeyGattResolver.userVisibleMissingMessage()
             DigitalKeyGattResolver.logGattTable(gatt.services, "exhausted retries ($reason)")
@@ -847,21 +919,22 @@ class ReflectorProximityForegroundService : Service() {
         discoverRetryCount++
         setPhase(
             DigitalKeyConnectionPhase.DISCOVERING,
-            getString(R.string.reflector_dashboard_discovering_retry, discoverRetryCount)
+            getString(R.string.reflector_dashboard_discovering_retry, discoverRetryCount),
         )
         pendingRediscoverRunnable?.let { mainHandler.removeCallbacks(it) }
         val delay = 250L * discoverRetryCount
-        val r = Runnable {
-            pendingRediscoverRunnable = null
-            if (gatt !== bluetoothGatt || !isGattClientUsable(gatt)) {
-                if (gatt === bluetoothGatt) {
-                    handleDeadGatt("discoverRetry:unusable")
+        val r =
+            Runnable {
+                pendingRediscoverRunnable = null
+                if (gatt !== bluetoothGatt || !isGattClientUsable(gatt)) {
+                    if (gatt === bluetoothGatt) {
+                        handleDeadGatt("discoverRetry:unusable")
+                    }
+                    return@Runnable
                 }
-                return@Runnable
+                Timber.tag(TAG).i("discoverServices retry %s (%d)", reason, discoverRetryCount)
+                safeDiscoverServices(gatt, "retry_$reason")
             }
-            Timber.tag(TAG).i("discoverServices retry %s (%d)", reason, discoverRetryCount)
-            safeDiscoverServices(gatt, "retry_$reason")
-        }
         pendingRediscoverRunnable = r
         mainHandler.postDelayed(r, delay)
     }
@@ -882,7 +955,7 @@ class ReflectorProximityForegroundService : Service() {
 
     private fun subscribeDigitalKeyLockNotifications(
         gatt: BluetoothGatt,
-        resolved: DigitalKeyGattResolver.Resolved
+        resolved: DigitalKeyGattResolver.Resolved,
     ) {
         if (digitalKeySubscription.isSubscribed()) {
             Timber.tag(TAG).d("DigitalKey notify already subscribed; skip duplicate CCCD")
@@ -893,7 +966,10 @@ class ReflectorProximityForegroundService : Service() {
         digitalKeySubscription.beginSubscribe(gatt, resolved, delayMs = 150L)
     }
 
-    private fun applyLockState(newState: ReflectorDigitalKeyLockState, source: String) {
+    private fun applyLockState(
+        newState: ReflectorDigitalKeyLockState,
+        source: String,
+    ) {
         if (newState != ReflectorDigitalKeyLockState.UNKNOWN) {
             Timber.tag(TAG).i("DigitalKey [%s] -> %s", source, newState.name)
         }
@@ -928,7 +1004,7 @@ class ReflectorProximityForegroundService : Service() {
             startForeground(
                 NOTIFICATION_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
             )
         } else {
             startForeground(NOTIFICATION_ID, notification)
@@ -942,27 +1018,30 @@ class ReflectorProximityForegroundService : Service() {
     private fun digitalKeyLargeIconBitmap(keyUsable: Boolean): Bitmap {
         if (keyUsable) {
             if (cachedLargeIconUnlocked == null) {
-                cachedLargeIconUnlocked = renderDrawableToBitmap(
-                    R.drawable.door_unlock,
-                    notificationLargeIconSizePx()
-                )
+                cachedLargeIconUnlocked =
+                    renderDrawableToBitmap(
+                        R.drawable.door_unlock,
+                        notificationLargeIconSizePx(),
+                    )
             }
             return cachedLargeIconUnlocked!!
         }
         if (cachedLargeIconLocked == null) {
-            cachedLargeIconLocked = renderDrawableToBitmap(
-                R.drawable.door_lock,
-                notificationLargeIconSizePx()
-            )
+            cachedLargeIconLocked =
+                renderDrawableToBitmap(
+                    R.drawable.door_lock,
+                    notificationLargeIconSizePx(),
+                )
         }
         return cachedLargeIconLocked!!
     }
 
-    private fun notificationLargeIconSizePx(): Int {
-        return (64f * resources.displayMetrics.density).toInt().coerceIn(64, 512)
-    }
+    private fun notificationLargeIconSizePx(): Int = (64f * resources.displayMetrics.density).toInt().coerceIn(64, 512)
 
-    private fun renderDrawableToBitmap(drawableRes: Int, sizePx: Int): Bitmap {
+    private fun renderDrawableToBitmap(
+        drawableRes: Int,
+        sizePx: Int,
+    ): Bitmap {
         val drawable = ContextCompat.getDrawable(this, drawableRes)
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -974,40 +1053,46 @@ class ReflectorProximityForegroundService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val dashboardIntent = Intent(this, ReflectorDashboardActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(ReflectorDashboardActivity.EXTRA_DEVICE_ADDRESS, deviceAddress)
-            putExtra(ReflectorDashboardActivity.EXTRA_DEVICE_NAME, deviceName)
-        }
-        val pending = PendingIntent.getActivity(
-            this,
-            0,
-            dashboardIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val dashboardIntent =
+            Intent(this, ReflectorDashboardActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(ReflectorDashboardActivity.EXTRA_DEVICE_ADDRESS, deviceAddress)
+                putExtra(ReflectorDashboardActivity.EXTRA_DEVICE_NAME, deviceName)
+            }
+        val pending =
+            PendingIntent.getActivity(
+                this,
+                0,
+                dashboardIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         val connected = isGattConnected()
         val lockReportsUnlocked = lockState == ReflectorDigitalKeyLockState.UNLOCKED
         val digitalKeyUsable = connected && lockReportsUnlocked
-        val reconnecting = !connected &&
-            (digitalKeyPhase == DigitalKeyConnectionPhase.RECONNECTING || stackManagingReconnect)
+        val reconnecting =
+            !connected &&
+                (digitalKeyPhase == DigitalKeyConnectionPhase.RECONNECTING || stackManagingReconnect)
 
         val titleRes = "Digital Key"
-        val bodyRes = when {
-            reconnecting && sessionReachedLive -> R.string.reflector_toast_auto_reconnecting
-            !connected && sessionReachedLive -> R.string.reflector_toast_disconnected
-            digitalKeyUsable -> R.string.reflector_fg_notification_title_unlocked
-            else -> R.string.reflector_fg_notification_title_locked
-        }
-        val iconRes = if (digitalKeyUsable) {
-            R.drawable.ic_notification_digital_key_unlocked
-        } else {
-            R.drawable.ic_notification_digital_key_locked
-        }
+        val bodyRes =
+            when {
+                reconnecting && sessionReachedLive -> R.string.reflector_toast_auto_reconnecting
+                !connected && sessionReachedLive -> R.string.reflector_toast_disconnected
+                digitalKeyUsable -> R.string.reflector_fg_notification_title_unlocked
+                else -> R.string.reflector_fg_notification_title_locked
+            }
+        val iconRes =
+            if (digitalKeyUsable) {
+                R.drawable.ic_notification_digital_key_unlocked
+            } else {
+                R.drawable.ic_notification_digital_key_locked
+            }
 
         val body = getString(bodyRes)
         val largeIcon = digitalKeyLargeIconBitmap(digitalKeyUsable)
 
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat
+            .Builder(this, CHANNEL_ID)
             .setSmallIcon(iconRes)
             .setLargeIcon(largeIcon)
             .setContentTitle(titleRes)
@@ -1023,14 +1108,15 @@ class ReflectorProximityForegroundService : Service() {
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            getString(R.string.reflector_fg_channel_name),
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = getString(R.string.reflector_fg_channel_desc)
-            setShowBadge(false)
-        }
+        val channel =
+            NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.reflector_fg_channel_name),
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = getString(R.string.reflector_fg_channel_desc)
+                setShowBadge(false)
+            }
         getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
     }
 
@@ -1054,10 +1140,11 @@ class ReflectorProximityForegroundService : Service() {
             return
         }
         pendingRediscoverRunnable?.let { mainHandler.removeCallbacks(it) }
-        val r = Runnable {
-            pendingRediscoverRunnable = null
-            refreshDigitalKeyGattIfNeeded("refresh")
-        }
+        val r =
+            Runnable {
+                pendingRediscoverRunnable = null
+                refreshDigitalKeyGattIfNeeded("refresh")
+            }
         pendingRediscoverRunnable = r
         mainHandler.postDelayed(r, SERVICE_REDISCOVER_DEBOUNCE_MS)
     }
@@ -1070,15 +1157,16 @@ class ReflectorProximityForegroundService : Service() {
         }
         if (digitalKeySubscription.isSubscribed()) return
 
-        val cachedServices = try {
-            g.services
-        } catch (e: DeadObjectException) {
-            handleDeadGatt("refresh:servicesDead")
-            return
-        } catch (e: RemoteException) {
-            handleDeadGatt("refresh:servicesDead")
-            return
-        }
+        val cachedServices =
+            try {
+                g.services
+            } catch (e: DeadObjectException) {
+                handleDeadGatt("refresh:servicesDead")
+                return
+            } catch (e: RemoteException) {
+                handleDeadGatt("refresh:servicesDead")
+                return
+            }
 
         if (cachedServices.isNotEmpty()) {
             val resolved = lastResolved ?: DigitalKeyGattResolver.resolve(g)
@@ -1086,7 +1174,7 @@ class ReflectorProximityForegroundService : Service() {
                 lastResolved = resolved
                 Timber.tag(TAG).i(
                     "DigitalKey: using cached GATT table (%s); skip discoverServices",
-                    reason
+                    reason,
                 )
                 setPhase(DigitalKeyConnectionPhase.DISCOVERING, null)
                 subscribeDigitalKeyLockNotifications(g, resolved)
@@ -1157,24 +1245,27 @@ class ReflectorProximityForegroundService : Service() {
      * GATT status values that usually mean the phone bond no longer matches a reset board.
      * Normal out-of-range drops typically use other codes and should keep auto-reconnect.
      */
-    private fun isGattStaleBondDisconnectStatus(status: Int): Boolean = when (status) {
-        5, // GATT_INSUFFICIENT_AUTHENTICATION
-        15, // GATT_INSUFFICIENT_ENCRYPTION
-        137, // common ATT auth / key mismatch on reconnect after peripheral reset
-        -> true
-        else -> false
-    }
+    private fun isGattStaleBondDisconnectStatus(status: Int): Boolean =
+        when (status) {
+            5, // GATT_INSUFFICIENT_AUTHENTICATION
+            15, // GATT_INSUFFICIENT_ENCRYPTION
+            137, // common ATT auth / key mismatch on reconnect after peripheral reset
+            -> true
+
+            else -> false
+        }
 
     private fun openGattClient(autoConnect: Boolean) {
         if (sessionLostNotified) return
         val addr = deviceAddress ?: return
         val device = bluetoothAdapter()?.getRemoteDevice(addr) ?: return
-        bluetoothGatt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            device.connectGatt(this, autoConnect, gattCallback, BluetoothDevice.TRANSPORT_LE)
-        } else {
-            @Suppress("DEPRECATION")
-            device.connectGatt(this, autoConnect, gattCallback)
-        }
+        bluetoothGatt =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                device.connectGatt(this, autoConnect, gattCallback, BluetoothDevice.TRANSPORT_LE)
+            } else {
+                @Suppress("DEPRECATION")
+                device.connectGatt(this, autoConnect, gattCallback)
+            }
     }
 
     private fun releaseGatt() {
@@ -1186,7 +1277,8 @@ class ReflectorProximityForegroundService : Service() {
         setPhase(DigitalKeyConnectionPhase.DISCONNECTED, null)
         try {
             bluetoothGatt?.close()
-        } catch (_: Exception) { }
+        } catch (_: Exception) {
+        }
         bluetoothGatt = null
     }
 
@@ -1206,6 +1298,7 @@ class ReflectorProximityForegroundService : Service() {
         const val ACTION_START = "com.siliconlabs.bledemo.reflector.action.START"
         const val EXTRA_DEVICE_ADDRESS = "extra_device_address"
         const val EXTRA_DEVICE_NAME = "extra_device_name"
+
         /** When true, clears terminal session flags even if the device address is unchanged. */
         const val EXTRA_FORCE_NEW_SESSION = "extra_force_new_session"
 
@@ -1216,6 +1309,7 @@ class ReflectorProximityForegroundService : Service() {
         private const val MAX_DISCOVER_RETRIES = 6
         private const val CONNECT_REFRESH_DEBOUNCE_MS = 200L
         private const val SERVICE_REDISCOVER_DEBOUNCE_MS = 300L
+
         /** After LIVE, if the link does not restore, treat as board reset / session loss. */
         private const val SESSION_RESTORE_TIMEOUT_MS = 90_000L
 
@@ -1228,19 +1322,21 @@ class ReflectorProximityForegroundService : Service() {
             deviceName: String?,
             forceNewSession: Boolean = false,
         ) {
-            val i = Intent(context, ReflectorProximityForegroundService::class.java).apply {
-                action = ACTION_START
-                putExtra(EXTRA_DEVICE_ADDRESS, deviceAddress)
-                putExtra(EXTRA_DEVICE_NAME, deviceName)
-                putExtra(EXTRA_FORCE_NEW_SESSION, forceNewSession)
-            }
+            val i =
+                Intent(context, ReflectorProximityForegroundService::class.java).apply {
+                    action = ACTION_START
+                    putExtra(EXTRA_DEVICE_ADDRESS, deviceAddress)
+                    putExtra(EXTRA_DEVICE_NAME, deviceName)
+                    putExtra(EXTRA_FORCE_NEW_SESSION, forceNewSession)
+                }
             ContextCompat.startForegroundService(context, i)
         }
 
         fun stop(context: Context) {
-            val i = Intent(context, ReflectorProximityForegroundService::class.java).apply {
-                action = ACTION_STOP
-            }
+            val i =
+                Intent(context, ReflectorProximityForegroundService::class.java).apply {
+                    action = ACTION_STOP
+                }
             context.startService(i)
         }
     }

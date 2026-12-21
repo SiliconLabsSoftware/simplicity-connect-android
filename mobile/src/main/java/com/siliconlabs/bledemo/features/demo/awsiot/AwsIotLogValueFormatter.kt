@@ -6,8 +6,10 @@ import org.json.JSONObject
 import java.util.Locale
 
 object AwsIotLogValueFormatter {
-
-    fun formatSensorValue(context: Context, jsonObject: JSONObject): String? {
+    fun formatSensorValue(
+        context: Context,
+        jsonObject: JSONObject,
+    ): String? {
         val parts = mutableListOf<String>()
 
         val temperatureKey = context.getString(R.string.aws_temperature)
@@ -73,13 +75,13 @@ object AwsIotLogValueFormatter {
         return parts.takeIf { it.isNotEmpty() }?.joinToString(", ")
     }
 
-    fun formatLedBody(isRedOn: Boolean, isGreenOn: Boolean, isBlueOn: Boolean): String {
-        return "red=${ledState(isRedOn)}, green=${ledState(isGreenOn)}, blue=${ledState(isBlueOn)}"
-    }
+    fun formatLedBody(
+        isRedOn: Boolean,
+        isGreenOn: Boolean,
+        isBlueOn: Boolean,
+    ): String = "red=${ledState(isRedOn)}, green=${ledState(isGreenOn)}, blue=${ledState(isBlueOn)}"
 
-    fun certificateDisplayName(fileName: String?): String {
-        return fileName?.trim()?.takeIf { it.isNotEmpty() } ?: "Unknown"
-    }
+    fun certificateDisplayName(fileName: String?): String = fileName?.trim()?.takeIf { it.isNotEmpty() } ?: "Unknown"
 
     private fun ledState(isOn: Boolean): String = if (isOn) "on" else "off"
 }

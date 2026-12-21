@@ -18,7 +18,6 @@ import java.util.Locale
  * Nearby phone spam (`0x12020001`) and Find My accessories (status bit 5) are excluded.
  */
 object FindMyAdvertisementDecoder {
-
     private val FIND_MY_OFFERED_SERVICE_UUID: ParcelUuid =
         ParcelUuid.fromString("0000FD43-0000-1000-8000-00805F9B34FB")
     private val FIND_MY_SOUND_SERVICE_UUID: ParcelUuid =
@@ -35,18 +34,20 @@ object FindMyAdvertisementDecoder {
     private val AIR_TAG_SOUND_SERVICE_UUID: ParcelUuid =
         ParcelUuid.fromString("7DFC9000-7D1C-4951-86AA-8D9728F8D66C")
 
-    private val AIR_TAG_SERVICE_UUIDS: Set<ParcelUuid> = setOf(
-        AIR_TAG_OWNER_CONFIG_SERVICE_UUID,
-        AIR_TAG_NON_OWNER_SERVICE_UUID,
-        AIR_TAG_DEBUG_SERVICE_UUID,
-        AIR_TAG_SOUND_SERVICE_UUID,
-    )
+    private val AIR_TAG_SERVICE_UUIDS: Set<ParcelUuid> =
+        setOf(
+            AIR_TAG_OWNER_CONFIG_SERVICE_UUID,
+            AIR_TAG_NON_OWNER_SERVICE_UUID,
+            AIR_TAG_DEBUG_SERVICE_UUID,
+            AIR_TAG_SOUND_SERVICE_UUID,
+        )
 
-    private val FIND_MY_DEVICE_SERVICE_UUIDS: Set<ParcelUuid> = setOf(
-        FIND_MY_OFFERED_SERVICE_UUID,
-        FIND_MY_SOUND_SERVICE_UUID,
-        FIND_MY_INFO_SERVICE_UUID,
-    )
+    private val FIND_MY_DEVICE_SERVICE_UUIDS: Set<ParcelUuid> =
+        setOf(
+            FIND_MY_OFFERED_SERVICE_UUID,
+            FIND_MY_SOUND_SERVICE_UUID,
+            FIND_MY_INFO_SERVICE_UUID,
+        )
 
     private val ALL_FIND_MY_SERVICE_UUIDS: Set<ParcelUuid> =
         AIR_TAG_SERVICE_UUIDS + FIND_MY_DEVICE_SERVICE_UUIDS
@@ -55,44 +56,62 @@ object FindMyAdvertisementDecoder {
 
     fun decodeAppleFindMy(deviceInfo: BluetoothDeviceInfo): FindMyInfo? {
         if (FindHubInfo.isFindHub(deviceInfo)) return null
-        val info = decodeFromManufacturerPayload(deviceInfo)
-            ?: decodeFromFallbackSignature(deviceInfo)
-            ?: return null
+        val info =
+            decodeFromManufacturerPayload(deviceInfo)
+                ?: decodeFromFallbackSignature(deviceInfo)
+                ?: return null
         return info.takeIf {
             it.subtype == FindMySubtype.AIR_TAG || it.subtype == FindMySubtype.FIND_MY_DEVICE
         }
     }
 
-    private fun resolveStatusSubtype(statusByte: Int, payloadLength: Int): FindMySubtype {
+    private fun resolveStatusSubtype(
+        statusByte: Int,
+        payloadLength: Int,
+    ): FindMySubtype {
         val hasAirTagBit = (statusByte and STATUS_AIRTAG_BIT) != 0
         val hasAccessoryBit = (statusByte and STATUS_ACCESSORY_BIT) != 0
         // Find My Network accessories (bit 5) are never shown in the Find My filter.
         if (hasAccessoryBit) return FindMySubtype.FIND_MY_ACCESSORY
         return when {
-            hasAirTagBit -> FindMySubtype.AIR_TAG
-            statusByte == 0x00 && payloadLength == PAYLOAD_LENGTH_SEPARATED ->
+            hasAirTagBit -> {
+                FindMySubtype.AIR_TAG
+            }
+
+            statusByte == 0x00 && payloadLength == PAYLOAD_LENGTH_SEPARATED -> {
                 FindMySubtype.FIND_MY_DEVICE
-            else -> FindMySubtype.UNKNOWN
+            }
+
+            else -> {
+                FindMySubtype.UNKNOWN
+            }
         }
     }
 
     private fun decodeFromManufacturerPayload(deviceInfo: BluetoothDeviceInfo): FindMyInfo? {
         val scanRecord = deviceInfo.scanInfo?.scanRecord ?: return null
-        val manufacturerData = findAppleFindMyPayload(
-            scanRecord.bytes,
-            scanRecord.getManufacturerSpecificData(FindMyInfo.APPLE_COMPANY_ID),
-        ) ?: return null
+        val manufacturerData =
+            findAppleFindMyPayload(
+                scanRecord.bytes,
+                scanRecord.getManufacturerSpecificData(FindMyInfo.APPLE_COMPANY_ID),
+            ) ?: return null
         if (manufacturerData.size < MIN_OFFLINE_FINDING_DATA_LENGTH) return null
 
         val payloadTypeValue = manufacturerData[0].toInt() and 0xFF
         val statusByte = manufacturerData.getOrNull(2)?.toInt()?.and(0xFF) ?: return null
 
         return when (payloadTypeValue) {
-            PAYLOAD_TYPE_OFFLINE_FINDING ->
+            PAYLOAD_TYPE_OFFLINE_FINDING -> {
                 decodeOfflineFindingPayload(deviceInfo, scanRecord.bytes, manufacturerData, statusByte)
-            PAYLOAD_TYPE_UNPAIRED_AIRTAG ->
+            }
+
+            PAYLOAD_TYPE_UNPAIRED_AIRTAG -> {
                 decodeUnpairedAirTagPayload(deviceInfo, scanRecord.bytes, manufacturerData, statusByte)
-            else -> null
+            }
+
+            else -> {
+                null
+            }
         }
     }
 
@@ -115,37 +134,48 @@ object FindMyAdvertisementDecoder {
         }
 
         val publicKeyFromAddress = deviceInfo.address.replace(":", "").uppercase(Locale.US)
-        val common = CommonFields(
-            advertisementStructure = BleAdvertisementStructure.from(rawBytes),
-            companyId = String.format(Locale.US, "0x%04X", FindMyInfo.APPLE_COMPANY_ID),
-            payloadType = String.format(Locale.US, "0x%02X", PAYLOAD_TYPE_OFFLINE_FINDING),
-            declaredPayloadLength = payloadLength,
-            actualManufacturerDataLength = manufacturerData.size,
-            staticRandomAddress = isStaticRandomAddress(deviceInfo.address),
-            rawPayloadHex = BleFormat.bytesToHex(manufacturerData),
-            subtype = subtype,
-        )
+        val common =
+            CommonFields(
+                advertisementStructure = BleAdvertisementStructure.from(rawBytes),
+                companyId = String.format(Locale.US, "0x%04X", FindMyInfo.APPLE_COMPANY_ID),
+                payloadType = String.format(Locale.US, "0x%02X", PAYLOAD_TYPE_OFFLINE_FINDING),
+                declaredPayloadLength = payloadLength,
+                actualManufacturerDataLength = manufacturerData.size,
+                staticRandomAddress = isStaticRandomAddress(deviceInfo.address),
+                rawPayloadHex = BleFormat.bytesToHex(manufacturerData),
+                subtype = subtype,
+            )
 
-        val parsed = when (payloadLength) {
-            PAYLOAD_LENGTH_NEARBY -> parseNearbyPayload(manufacturerData, publicKeyFromAddress, common)
-            PAYLOAD_LENGTH_SEPARATED -> parseSeparatedPayload(manufacturerData, publicKeyFromAddress, common)
-            PAYLOAD_LENGTH_NEARBY_INTERACTION ->
-                parseGenericPayload(
-                    manufacturerData,
-                    publicKeyFromAddress,
-                    common,
-                    FindMyState.UNKNOWN,
-                    MIN_NEARBY_INTERACTION_DATA_LENGTH,
-                )
-            else ->
-                parseGenericPayload(
-                    manufacturerData,
-                    publicKeyFromAddress,
-                    common,
-                    FindMyState.UNKNOWN,
-                    MIN_OFFLINE_FINDING_DATA_LENGTH,
-                )
-        } ?: return null
+        val parsed =
+            when (payloadLength) {
+                PAYLOAD_LENGTH_NEARBY -> {
+                    parseNearbyPayload(manufacturerData, publicKeyFromAddress, common)
+                }
+
+                PAYLOAD_LENGTH_SEPARATED -> {
+                    parseSeparatedPayload(manufacturerData, publicKeyFromAddress, common)
+                }
+
+                PAYLOAD_LENGTH_NEARBY_INTERACTION -> {
+                    parseGenericPayload(
+                        manufacturerData,
+                        publicKeyFromAddress,
+                        common,
+                        FindMyState.UNKNOWN,
+                        MIN_NEARBY_INTERACTION_DATA_LENGTH,
+                    )
+                }
+
+                else -> {
+                    parseGenericPayload(
+                        manufacturerData,
+                        publicKeyFromAddress,
+                        common,
+                        FindMyState.UNKNOWN,
+                        MIN_OFFLINE_FINDING_DATA_LENGTH,
+                    )
+                }
+            } ?: return null
 
         return parsed.copy(detectionSource = FindMyDetectionSource.MANUFACTURER_PAYLOAD)
     }
@@ -155,8 +185,8 @@ object FindMyAdvertisementDecoder {
         rawBytes: ByteArray?,
         manufacturerData: ByteArray,
         statusByte: Int,
-    ): FindMyInfo? {
-        return FindMyInfo(
+    ): FindMyInfo? =
+        FindMyInfo(
             state = FindMyState.UNKNOWN,
             batteryState = null,
             maintained = false,
@@ -175,7 +205,6 @@ object FindMyAdvertisementDecoder {
             subtype = FindMySubtype.AIR_TAG,
             rawPayloadHex = BleFormat.bytesToHex(manufacturerData),
         )
-    }
 
     private fun findAppleFindMyPayload(
         rawBytes: ByteArray?,
@@ -190,10 +219,9 @@ object FindMyAdvertisementDecoder {
         return findFindMyPayloadInRawBytes(rawBytes)
     }
 
-    private fun isFindMyPayloadType(payloadType: Int): Boolean {
-        return payloadType == PAYLOAD_TYPE_OFFLINE_FINDING ||
+    private fun isFindMyPayloadType(payloadType: Int): Boolean =
+        payloadType == PAYLOAD_TYPE_OFFLINE_FINDING ||
             payloadType == PAYLOAD_TYPE_UNPAIRED_AIRTAG
-    }
 
     private fun findFindMyPayloadInRawBytes(bytes: ByteArray?): ByteArray? {
         if (bytes == null) return null
@@ -221,17 +249,19 @@ object FindMyAdvertisementDecoder {
 
     private fun decodeFromFallbackSignature(deviceInfo: BluetoothDeviceInfo): FindMyInfo? {
         val matchedServiceUuid = matchedFindMyServiceUuid(deviceInfo) ?: return null
-        val subtype = when (matchedServiceUuid) {
-            in AIR_TAG_SERVICE_UUIDS -> FindMySubtype.AIR_TAG
-            in FIND_MY_DEVICE_SERVICE_UUIDS -> FindMySubtype.FIND_MY_DEVICE
-            else -> return null // Find My accessories are excluded from the filter
-        }
+        val subtype =
+            when (matchedServiceUuid) {
+                in AIR_TAG_SERVICE_UUIDS -> FindMySubtype.AIR_TAG
+                in FIND_MY_DEVICE_SERVICE_UUIDS -> FindMySubtype.FIND_MY_DEVICE
+                else -> return null // Find My accessories are excluded from the filter
+            }
 
         val scanRecord = deviceInfo.scanInfo?.scanRecord
-        val manufacturerData = findAppleFindMyPayload(
-            scanRecord?.bytes,
-            scanRecord?.getManufacturerSpecificData(FindMyInfo.APPLE_COMPANY_ID),
-        ) ?: scanRecord?.getManufacturerSpecificData(FindMyInfo.APPLE_COMPANY_ID)
+        val manufacturerData =
+            findAppleFindMyPayload(
+                scanRecord?.bytes,
+                scanRecord?.getManufacturerSpecificData(FindMyInfo.APPLE_COMPANY_ID),
+            ) ?: scanRecord?.getManufacturerSpecificData(FindMyInfo.APPLE_COMPANY_ID)
 
         return FindMyInfo(
             state = FindMyState.UNKNOWN,
@@ -241,12 +271,14 @@ object FindMyAdvertisementDecoder {
             publicKeyFragment = null,
             hint = null,
             advertisementStructure = scanRecord?.bytes?.let { BleAdvertisementStructure.from(it) },
-            companyId = manufacturerData?.let {
-                String.format(Locale.US, "0x%04X", FindMyInfo.APPLE_COMPANY_ID)
-            },
-            payloadType = manufacturerData?.firstOrNull()?.let {
-                String.format(Locale.US, "0x%02X", it.toInt() and 0xFF)
-            },
+            companyId =
+                manufacturerData?.let {
+                    String.format(Locale.US, "0x%04X", FindMyInfo.APPLE_COMPANY_ID)
+                },
+            payloadType =
+                manufacturerData?.firstOrNull()?.let {
+                    String.format(Locale.US, "0x%02X", it.toInt() and 0xFF)
+                },
             declaredPayloadLength = manufacturerData?.getOrNull(1)?.let { it.toInt() and 0xFF },
             actualManufacturerDataLength = manufacturerData?.size,
             statusByte = null,
@@ -260,7 +292,11 @@ object FindMyAdvertisementDecoder {
     }
 
     private fun matchedFindMyServiceUuid(deviceInfo: BluetoothDeviceInfo): ParcelUuid? {
-        val serviceUuids = deviceInfo.scanInfo?.scanRecord?.serviceUuids.orEmpty()
+        val serviceUuids =
+            deviceInfo.scanInfo
+                ?.scanRecord
+                ?.serviceUuids
+                .orEmpty()
         return serviceUuids.firstOrNull { it in ALL_FIND_MY_SERVICE_UUIDS }
     }
 
@@ -362,14 +398,13 @@ object FindMyAdvertisementDecoder {
         )
     }
 
-    private fun parseBatteryState(statusByte: Int): FindMyBatteryState {
-        return when ((statusByte shr 6) and 0x03) {
+    private fun parseBatteryState(statusByte: Int): FindMyBatteryState =
+        when ((statusByte shr 6) and 0x03) {
             0 -> FindMyBatteryState.FULL
             1 -> FindMyBatteryState.MEDIUM
             2 -> FindMyBatteryState.LOW
             else -> FindMyBatteryState.CRITICALLY_LOW
         }
-    }
 
     private fun isStaticRandomAddress(address: String): Boolean {
         val firstByte = address.substringBefore(':').toIntOrNull(16) ?: return false
@@ -378,8 +413,7 @@ object FindMyAdvertisementDecoder {
 
     private fun formatByte(value: Int): String = String.format(Locale.US, "0x%02X", value)
 
-    private fun formatPublicKeyBits(bits: Int): String =
-        String.format(Locale.US, "0x%02X (bits 6-7 of key byte 0)", bits)
+    private fun formatPublicKeyBits(bits: Int): String = String.format(Locale.US, "0x%02X (bits 6-7 of key byte 0)", bits)
 
     private const val DATA_TYPE_MANUFACTURER_SPECIFIC_DATA = 0xFF
     private const val PAYLOAD_TYPE_OFFLINE_FINDING = 0x12

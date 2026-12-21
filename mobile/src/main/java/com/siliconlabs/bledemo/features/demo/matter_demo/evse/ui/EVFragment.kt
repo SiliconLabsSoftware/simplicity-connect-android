@@ -10,17 +10,17 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
@@ -29,19 +29,19 @@ import chip.devicecontroller.ChipStructs
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.features.demo.matter_demo.activities.MatterDemoActivity
 import com.siliconlabs.bledemo.features.demo.matter_demo.evse.presentation.EVViewModel
-import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterActivityLogListener
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment.Companion.ARG_DEVICE_MODEL
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment.Companion.INIT
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment.Companion.ON_OFF_CLUSTER_ENDPOINT
+import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterActivityLogListener
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResultModel
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
-import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -51,7 +51,6 @@ import timber.log.Timber
 
 @AndroidEntryPoint
 class EVFragment : Fragment() {
-
     private val vm: EVViewModel by viewModels()
 
     private lateinit var mPrefs: SharedPreferences
@@ -64,6 +63,7 @@ class EVFragment : Fragment() {
 
     // Compose state holder for mode cluster once available.
     private val energyEvseModeClusterState = mutableStateOf<ChipClusters.EnergyEvseModeCluster?>(null)
+
     // State holder for main EnergyEvseCluster (used for VehicleID + StateOfCharge + State)
     private val energyEvseClusterState = mutableStateOf<ChipClusters.EnergyEvseCluster?>(null)
 
@@ -77,17 +77,19 @@ class EVFragment : Fragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mPrefs = requireContext().getSharedPreferences(
-            MatterDemoActivity.MATTER_PREF,
-            AppCompatActivity.MODE_PRIVATE
-        )
+        mPrefs =
+            requireContext().getSharedPreferences(
+                MatterDemoActivity.MATTER_PREF,
+                AppCompatActivity.MODE_PRIVATE,
+            )
         if (arguments != null) {
-            val argModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                requireArguments().getParcelable(ARG_DEVICE_MODEL, MatterScannedResultModel::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                requireArguments().getParcelable(ARG_DEVICE_MODEL)
-            }
+            val argModel =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    requireArguments().getParcelable(ARG_DEVICE_MODEL, MatterScannedResultModel::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    requireArguments().getParcelable(ARG_DEVICE_MODEL)
+                }
             model = argModel!!
             deviceId = model.deviceId
             Timber.tag(TAG).e("deviceID: $model")
@@ -95,13 +97,19 @@ class EVFragment : Fragment() {
     }
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
-    ): View = ComposeView(requireContext()).also { composeView = it }.apply {
-        fitsSystemWindows = true
-        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-    }
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View =
+        ComposeView(requireContext()).also { composeView = it }.apply {
+            fitsSystemWindows = true
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         operationsActive = true
         bindActivityLogging()
@@ -153,44 +161,51 @@ class EVFragment : Fragment() {
             LaunchedEffect(modeCluster) {
                 modeCluster?.let { c ->
                     try {
-                        c.readSupportedModesAttribute(object : ChipClusters.EnergyEvseModeCluster.SupportedModesAttributeCallback {
-                            override fun onSuccess(value: MutableList<ChipStructs.EnergyEvseModeClusterModeOptionStruct>?) {
-                                if (!canProcessChipCallback()) return
-                                Timber.d("Supported Modes: $value")
-                                val byId = linkedMapOf<Int, String>()
-                                value?.forEach { opt ->
-                                    val label = opt.label ?: return@forEach
-                                    val modeId: Int? = try {
-                                        val direct = try {
-                                            val f = opt.javaClass.getDeclaredField("mode")
-                                            f.isAccessible = true
-                                            (f.get(opt) as? Int)
-                                        } catch (_: Exception) { null }
-                                        direct ?: run {
-                                            val m = opt.javaClass.methods.firstOrNull { it.name.startsWith("getMode") }
-                                            (m?.invoke(opt) as? Int)
-                                        }
-                                    } catch (_: Exception) {
-                                        Timber.w("Unable to extract mode id from option struct")
-                                        null
+                        c.readSupportedModesAttribute(
+                            object : ChipClusters.EnergyEvseModeCluster.SupportedModesAttributeCallback {
+                                override fun onSuccess(value: MutableList<ChipStructs.EnergyEvseModeClusterModeOptionStruct>?) {
+                                    if (!canProcessChipCallback()) return
+                                    Timber.d("Supported Modes: $value")
+                                    val byId = linkedMapOf<Int, String>()
+                                    value?.forEach { opt ->
+                                        val label = opt.label ?: return@forEach
+                                        val modeId: Int? =
+                                            try {
+                                                val direct =
+                                                    try {
+                                                        val f = opt.javaClass.getDeclaredField("mode")
+                                                        f.isAccessible = true
+                                                        (f.get(opt) as? Int)
+                                                    } catch (_: Exception) {
+                                                        null
+                                                    }
+                                                direct ?: run {
+                                                    val m = opt.javaClass.methods.firstOrNull { it.name.startsWith("getMode") }
+                                                    (m?.invoke(opt) as? Int)
+                                                }
+                                            } catch (_: Exception) {
+                                                Timber.w("Unable to extract mode id from option struct")
+                                                null
+                                            }
+                                        if (modeId != null) byId[modeId] = label
                                     }
-                                    if (modeId != null) byId[modeId] = label
+                                    vm.setSupportedModeLabels(byId)
+                                    vm.onDeviceConnected()
+                                    if (vm.ui.value.currentModeId == null) {
+                                        readCurrentMode(c)
+                                    }
                                 }
-                                vm.setSupportedModeLabels(byId)
-                                vm.onDeviceConnected()
-                                if (vm.ui.value.currentModeId == null) {
-                                    readCurrentMode(c)
+
+                                override fun onError(error: Exception?) {
+                                    if (!canProcessChipCallback()) return
+                                    Timber.e(error, "Failed to read SupportedModes attribute")
+                                    runOnUiThreadIfActive {
+                                        handleOfflineFromClusterError(error, "readSupportedModesAttribute")
+                                        if (!isDeviceMarkedOffline) readCurrentMode(c)
+                                    }
                                 }
-                            }
-                            override fun onError(error: Exception?) {
-                                if (!canProcessChipCallback()) return
-                                Timber.e(error, "Failed to read SupportedModes attribute")
-                                runOnUiThreadIfActive {
-                                    handleOfflineFromClusterError(error, "readSupportedModesAttribute")
-                                    if (!isDeviceMarkedOffline) readCurrentMode(c)
-                                }
-                            }
-                        })
+                            },
+                        )
                     } catch (e: Exception) {
                         if (!canProcessChipCallback()) return@let
                         Timber.e(e, "Exception invoking readSupportedModesAttribute")
@@ -231,24 +246,29 @@ class EVFragment : Fragment() {
     }
 
     private fun bindActivityLogging() {
-        vm.activityLogger = object : EVViewModel.EvseActivityLogger {
-            override fun onChargingStateObservationStarted() {
-                matterLogListener()?.onMatterEvseChargingStateObservationStarted()
-            }
+        vm.activityLogger =
+            object : EVViewModel.EvseActivityLogger {
+                override fun onChargingStateObservationStarted() {
+                    matterLogListener()?.onMatterEvseChargingStateObservationStarted()
+                }
 
-            override fun onChargingStateReceived(state: String, source: String) {
-                matterLogListener()?.onMatterEvseChargingStateReceived(state, source)
-            }
+                override fun onChargingStateReceived(
+                    state: String,
+                    source: String,
+                ) {
+                    matterLogListener()?.onMatterEvseChargingStateReceived(state, source)
+                }
 
-            override fun onStateOfChargeReceived(stateOfCharge: String?, source: String) {
-                matterLogListener()?.onMatterEvseStateOfChargeReceived(stateOfCharge, source)
+                override fun onStateOfChargeReceived(
+                    stateOfCharge: String?,
+                    source: String,
+                ) {
+                    matterLogListener()?.onMatterEvseStateOfChargeReceived(stateOfCharge, source)
+                }
             }
-        }
     }
 
-    private fun matterLogListener(): MatterActivityLogListener? {
-        return activity as? MatterActivityLogListener
-    }
+    private fun matterLogListener(): MatterActivityLogListener? = activity as? MatterActivityLogListener
 
     private fun stopActiveOperations() {
         operationsActive = false
@@ -260,9 +280,7 @@ class EVFragment : Fragment() {
         removeProgress()
     }
 
-    private fun canProcessChipCallback(): Boolean {
-        return operationsActive && isAdded
-    }
+    private fun canProcessChipCallback(): Boolean = operationsActive && isAdded
 
     private fun runOnUiThreadIfActive(block: () -> Unit) {
         if (!canProcessChipCallback()) return
@@ -272,7 +290,10 @@ class EVFragment : Fragment() {
         }
     }
 
-    private fun changeEvseMode(modeId: Int, cluster: ChipClusters.EnergyEvseModeCluster) {
+    private fun changeEvseMode(
+        modeId: Int,
+        cluster: ChipClusters.EnergyEvseModeCluster,
+    ) {
         if (!canProcessChipCallback() || isDeviceMarkedOffline) return
         // Log/print the requested new mode id before sending command
         val label = vm.ui.value.modeLabels[modeId] ?: getString(R.string.activity_log_matter_value_not_available)
@@ -281,50 +302,59 @@ class EVFragment : Fragment() {
         println("EVSE changeToMode request newModeId=$modeId label=$label")
         showMatterProgressDialog(getString(R.string.changing_mode_message).ifEmpty { "Changing mode..." })
         try {
-            cluster.changeToMode(object : ChipClusters.EnergyEvseModeCluster.ChangeToModeResponseCallback {
-                override fun onSuccess(status: Int, statusText: java.util.Optional<String?>) {
-                    if (!canProcessChipCallback()) return
-                    Timber.d("changeToMode onSuccess status=$status text=${statusText.orElse("")} newModeId=$modeId")
-                    println("EVSE changeToMode success newModeId=$modeId status=$status message=${statusText.orElse("")}")
-                    runOnUiThreadIfActive {
-                        removeProgress()
-                        val modeLabel = vm.ui.value.modeLabels[modeId]
-                            ?: getString(R.string.activity_log_matter_value_not_available)
-                        if (status == 0) {
-                            matterLogListener()?.onMatterEvseModeChangeCommandResponse(
-                                modeId = modeId,
-                                result = getString(R.string.activity_log_matter_result_success),
-                                modeLabel = modeLabel,
-                            )
-                            vm.selectModeId(modeId)
-                        } else {
-                            matterLogListener()?.onMatterEvseModeChangeCommandResponse(
-                                modeId = modeId,
-                                result = getString(R.string.activity_log_matter_result_failed),
-                                modeLabel = modeLabel,
-                            )
-                            Timber.w("Mode change reported non-zero status=$status for newModeId=$modeId")
-                            handleOfflineFromClusterError(null, "changeToMode non-zero status=$status")
+            cluster.changeToMode(
+                object : ChipClusters.EnergyEvseModeCluster.ChangeToModeResponseCallback {
+                    override fun onSuccess(
+                        status: Int,
+                        statusText: java.util.Optional<String?>,
+                    ) {
+                        if (!canProcessChipCallback()) return
+                        Timber.d("changeToMode onSuccess status=$status text=${statusText.orElse("")} newModeId=$modeId")
+                        println("EVSE changeToMode success newModeId=$modeId status=$status message=${statusText.orElse("")}")
+                        runOnUiThreadIfActive {
+                            removeProgress()
+                            val modeLabel =
+                                vm.ui.value.modeLabels[modeId]
+                                    ?: getString(R.string.activity_log_matter_value_not_available)
+                            if (status == 0) {
+                                matterLogListener()?.onMatterEvseModeChangeCommandResponse(
+                                    modeId = modeId,
+                                    result = getString(R.string.activity_log_matter_result_success),
+                                    modeLabel = modeLabel,
+                                )
+                                vm.selectModeId(modeId)
+                            } else {
+                                matterLogListener()?.onMatterEvseModeChangeCommandResponse(
+                                    modeId = modeId,
+                                    result = getString(R.string.activity_log_matter_result_failed),
+                                    modeLabel = modeLabel,
+                                )
+                                Timber.w("Mode change reported non-zero status=$status for newModeId=$modeId")
+                                handleOfflineFromClusterError(null, "changeToMode non-zero status=$status")
+                            }
                         }
                     }
-                }
-                override fun onError(error: Exception?) {
-                    if (!canProcessChipCallback()) return
-                    val modeLabel = vm.ui.value.modeLabels[modeId]
-                        ?: getString(R.string.activity_log_matter_value_not_available)
-                    matterLogListener()?.onMatterEvseModeChangeCommandResponse(
-                        modeId = modeId,
-                        result = getString(R.string.activity_log_matter_result_failed),
-                        modeLabel = modeLabel,
-                    )
-                    Timber.e(error, "changeToMode failed for newModeId=$modeId")
-                    println("EVSE changeToMode error newModeId=$modeId error=${error?.message}")
-                    runOnUiThreadIfActive {
-                        removeProgress()
-                        handleOfflineFromClusterError(error, "changeToMode")
+
+                    override fun onError(error: Exception?) {
+                        if (!canProcessChipCallback()) return
+                        val modeLabel =
+                            vm.ui.value.modeLabels[modeId]
+                                ?: getString(R.string.activity_log_matter_value_not_available)
+                        matterLogListener()?.onMatterEvseModeChangeCommandResponse(
+                            modeId = modeId,
+                            result = getString(R.string.activity_log_matter_result_failed),
+                            modeLabel = modeLabel,
+                        )
+                        Timber.e(error, "changeToMode failed for newModeId=$modeId")
+                        println("EVSE changeToMode error newModeId=$modeId error=${error?.message}")
+                        runOnUiThreadIfActive {
+                            removeProgress()
+                            handleOfflineFromClusterError(error, "changeToMode")
+                        }
                     }
-                }
-            }, modeId)
+                },
+                modeId,
+            )
         } catch (e: Exception) {
             Timber.e(e, "Exception invoking changeToMode newModeId=$modeId")
             println("EVSE changeToMode exception newModeId=$modeId ex=${e.message}")
@@ -339,23 +369,26 @@ class EVFragment : Fragment() {
             if (!MatterDeviceReachability.isReachable(context, deviceId)) {
                 throw IllegalStateException("EVSE device unreachable for nodeId $deviceId")
             }
-            val devicePointer = withContext(Dispatchers.IO) {
-                ChipClient.getConnectedDevicePointer(requireContext(), deviceId)
-            }
+            val devicePointer =
+                withContext(Dispatchers.IO) {
+                    ChipClient.getConnectedDevicePointer(requireContext(), deviceId)
+                }
             if (!canProcessChipCallback()) {
                 return false
             }
             startOfflineWatcher()
             model.isDeviceOnline = true
             SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-            energyEvseModeClusterState.value = ChipClusters.EnergyEvseModeCluster(
-                devicePointer,
-                endpointId,
-            )
-            energyEvseClusterState.value = ChipClusters.EnergyEvseCluster(
-                devicePointer,
-                endpointId,
-            )
+            energyEvseModeClusterState.value =
+                ChipClusters.EnergyEvseModeCluster(
+                    devicePointer,
+                    endpointId,
+                )
+            energyEvseClusterState.value =
+                ChipClusters.EnergyEvseCluster(
+                    devicePointer,
+                    endpointId,
+                )
             vm.onDeviceConnected()
             matterLogListener()?.onMatterDeviceConnected()
             true
@@ -373,28 +406,31 @@ class EVFragment : Fragment() {
 
     private fun startOfflineWatcher() {
         offlineWatcher?.cancel()
-        offlineWatcher = MatterOfflineWatcher(
-            scope = viewLifecycleOwner.lifecycleScope,
-            context = requireContext(),
-            nodeId = deviceId,
-            isActive = { canProcessChipCallback() && !isDeviceMarkedOffline },
-            onOffline = { handleOfflineFromClusterError(null, "reachability probe") },
-        ).also { it.start() }
+        offlineWatcher =
+            MatterOfflineWatcher(
+                scope = viewLifecycleOwner.lifecycleScope,
+                context = requireContext(),
+                nodeId = deviceId,
+                isActive = { canProcessChipCallback() && !isDeviceMarkedOffline },
+                onOffline = { handleOfflineFromClusterError(null, "reachability probe") },
+            ).also { it.start() }
     }
 
-    private val onBackPressedCallback = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {
-            if (this@EVFragment.consumeMatterActivityLogBack()) return
-            if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
-                requireActivity().supportFragmentManager.popBackStack()
-            } else {
-                FragmentUtils.getHost(
-                    this@EVFragment,
-                    CallBackHandler::class.java
-                ).onBackHandler()
+    private val onBackPressedCallback =
+        object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (this@EVFragment.consumeMatterActivityLogBack()) return
+                if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
+                    requireActivity().supportFragmentManager.popBackStack()
+                } else {
+                    FragmentUtils
+                        .getHost(
+                            this@EVFragment,
+                            CallBackHandler::class.java,
+                        ).onBackHandler()
+                }
             }
         }
-    }
 
     private fun showMessageDialog() {
         try {
@@ -405,26 +441,27 @@ class EVFragment : Fragment() {
             requireActivity().runOnUiThread {
                 if (!canProcessChipCallback()) return@runOnUiThread
                 if (!MessageDialogFragment.isDialogShowing()) {
-                        dialog = MessageDialogFragment()
-                        dialog.setMessage(getString(R.string.matter_device_offline_text))
-                        dialog.setOnDismissListener {
-                            // Previous behavior: ensure progress is already gone; just navigate back
-                            removeProgress()
-                            if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
-                                requireActivity().supportFragmentManager.popBackStack()
-                            } else {
-                                FragmentUtils.getHost(
+                    dialog = MessageDialogFragment()
+                    dialog.setMessage(getString(R.string.matter_device_offline_text))
+                    dialog.setOnDismissListener {
+                        // Previous behavior: ensure progress is already gone; just navigate back
+                        removeProgress()
+                        if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
+                            requireActivity().supportFragmentManager.popBackStack()
+                        } else {
+                            FragmentUtils
+                                .getHost(
                                     this@EVFragment,
-                                    CallBackHandler::class.java
+                                    CallBackHandler::class.java,
                                 ).onBackHandler()
-                            }
                         }
-                        dialog.show(
-                            requireActivity().supportFragmentManager.beginTransaction(),
-                            dialogTag
-                        )
                     }
+                    dialog.show(
+                        requireActivity().supportFragmentManager.beginTransaction(),
+                        dialogTag,
+                    )
                 }
+            }
         } catch (e: Exception) {
             Timber.e("device offline $e")
         }
@@ -435,13 +472,19 @@ class EVFragment : Fragment() {
         Timber.w("Device marked offline from ViewModel flow state")
         isDeviceMarkedOffline = true
         model.isDeviceOnline = false
-        try { SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false) } catch (_: Exception) {}
+        try {
+            SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+        } catch (_: Exception) {
+        }
         // Keep existing EV UI visible; remove any progress overlay
         removeProgress()
         showMessageDialog()
     }
 
-    private fun handleOfflineFromClusterError(error: Exception?, action: String) {
+    private fun handleOfflineFromClusterError(
+        error: Exception?,
+        action: String,
+    ) {
         if (!canProcessChipCallback() || isDeviceMarkedOffline) return
         Timber.w(error, "Marking device offline due to cluster error during $action")
         isDeviceMarkedOffline = true
@@ -473,28 +516,31 @@ class EVFragment : Fragment() {
     private fun readCurrentMode(cluster: ChipClusters.EnergyEvseModeCluster) {
         if (!canProcessChipCallback() || isDeviceMarkedOffline) return
         try {
-            cluster.readCurrentModeAttribute(object : ChipClusters.IntegerAttributeCallback {
-                override fun onSuccess(value: Int) {
-                    if (!canProcessChipCallback()) return
-                    val modeLabel = vm.ui.value.modeLabels[value]
-                    Timber.i("CurrentMode read from device: $value label=$modeLabel")
-                    println("EVSE CurrentMode attribute value=$value label=$modeLabel")
-                    vm.updateCurrentModeFromDevice(value)
-                    vm.onDeviceConnected()
-                    if (value != lastLoggedCurrentModeId) {
-                        matterLogListener()?.onMatterEvseCurrentModeReceived(
-                            modeId = value,
-                            modeLabel = modeLabel,
-                            source = if (lastLoggedCurrentModeId == null) "Read" else "Poll",
-                        )
-                        lastLoggedCurrentModeId = value
+            cluster.readCurrentModeAttribute(
+                object : ChipClusters.IntegerAttributeCallback {
+                    override fun onSuccess(value: Int) {
+                        if (!canProcessChipCallback()) return
+                        val modeLabel = vm.ui.value.modeLabels[value]
+                        Timber.i("CurrentMode read from device: $value label=$modeLabel")
+                        println("EVSE CurrentMode attribute value=$value label=$modeLabel")
+                        vm.updateCurrentModeFromDevice(value)
+                        vm.onDeviceConnected()
+                        if (value != lastLoggedCurrentModeId) {
+                            matterLogListener()?.onMatterEvseCurrentModeReceived(
+                                modeId = value,
+                                modeLabel = modeLabel,
+                                source = if (lastLoggedCurrentModeId == null) "Read" else "Poll",
+                            )
+                            lastLoggedCurrentModeId = value
+                        }
                     }
-                }
-                override fun onError(error: Exception?) {
-                    if (!canProcessChipCallback()) return
-                    Timber.w(error, "Failed to read CurrentMode attribute")
-                }
-            })
+
+                    override fun onError(error: Exception?) {
+                        if (!canProcessChipCallback()) return
+                        Timber.w(error, "Failed to read CurrentMode attribute")
+                    }
+                },
+            )
         } catch (e: Exception) {
             Timber.w(e, "Exception calling readCurrentModeAttribute")
         }
@@ -503,26 +549,29 @@ class EVFragment : Fragment() {
     private fun readVehicleId(cluster: ChipClusters.EnergyEvseCluster) {
         if (!canProcessChipCallback() || isDeviceMarkedOffline) return
         try {
-            cluster.readVehicleIDAttribute(object : ChipClusters.EnergyEvseCluster.VehicleIDAttributeCallback {
-                override fun onSuccess(value: String?) {
-                    if (!canProcessChipCallback()) return
-                    Timber.i("VehicleID attribute read: $value")
-                    println("EVSE VehicleID attribute value=$value")
-                    vm.setVehicleId(value)
-                    vm.onDeviceConnected()
-                    if (value != lastLoggedVehicleId) {
-                        matterLogListener()?.onMatterEvseVehicleIdReceived(
-                            vehicleId = value,
-                            source = if (lastLoggedVehicleId == null) "Read" else "Poll",
-                        )
-                        lastLoggedVehicleId = value
+            cluster.readVehicleIDAttribute(
+                object : ChipClusters.EnergyEvseCluster.VehicleIDAttributeCallback {
+                    override fun onSuccess(value: String?) {
+                        if (!canProcessChipCallback()) return
+                        Timber.i("VehicleID attribute read: $value")
+                        println("EVSE VehicleID attribute value=$value")
+                        vm.setVehicleId(value)
+                        vm.onDeviceConnected()
+                        if (value != lastLoggedVehicleId) {
+                            matterLogListener()?.onMatterEvseVehicleIdReceived(
+                                vehicleId = value,
+                                source = if (lastLoggedVehicleId == null) "Read" else "Poll",
+                            )
+                            lastLoggedVehicleId = value
+                        }
                     }
-                }
-                override fun onError(error: Exception?) {
-                    if (!canProcessChipCallback()) return
-                    Timber.w(error, "Failed to read VehicleID attribute")
-                }
-            })
+
+                    override fun onError(error: Exception?) {
+                        if (!canProcessChipCallback()) return
+                        Timber.w(error, "Failed to read VehicleID attribute")
+                    }
+                },
+            )
         } catch (e: Exception) {
             Timber.w(e, "Exception calling readVehicleIDAttribute")
         }
@@ -534,6 +583,7 @@ class EVFragment : Fragment() {
 
     companion object {
         private val TAG = EVFragment::class.java.simpleName
+
         fun newInstance(): EVFragment = EVFragment()
     }
 }

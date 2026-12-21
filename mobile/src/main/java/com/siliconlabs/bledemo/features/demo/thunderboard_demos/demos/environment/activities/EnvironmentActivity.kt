@@ -51,17 +51,20 @@ import com.siliconlabs.bledemo.utils.AppUtil
 import com.siliconlabs.bledemo.utils.BLEUtils
 import com.siliconlabs.bledemo.utils.Converters
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 import java.util.UUID
+import javax.inject.Inject
 
 @AndroidEntryPoint
-class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
-
+class EnvironmentActivity :
+    ThunderboardActivity(),
+    ActivityLogHost {
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+
     @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
 
     private val controls = mutableMapOf<ThunderboardSensor, EnvironmentControl>()
@@ -100,14 +103,16 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityEnvironmentBinding.inflate(
-            layoutInflater
-        )
+        binding =
+            ActivityEnvironmentBinding.inflate(
+                layoutInflater,
+            )
         mainSection?.addView(binding.root)
-        viewModel = ViewModelProvider(
-            this,
-            EnvironmentViewModel.Factory(this)
-        ).get(EnvironmentViewModel::class.java)
+        viewModel =
+            ViewModelProvider(
+                this,
+                EnvironmentViewModel.Factory(this),
+            ).get(EnvironmentViewModel::class.java)
         setupDataListeners()
         prepareToolBar()
         setupBackNavigation()
@@ -133,19 +138,22 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@EnvironmentActivity,
-                        binding.logFragmentContainer,
-                        this@EnvironmentActivity,
-                    )
-                } else {
-                    exitDemo()
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@EnvironmentActivity,
+                            binding.logFragmentContainer,
+                            this@EnvironmentActivity,
+                        )
+                    } else {
+                        exitDemo()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun exitDemo() {
@@ -184,9 +192,7 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
 
     override fun getLiveLogDeviceAddress(): String? = connectionAddress
 
-    override fun isLogHostDeviceConnected(): Boolean {
-        return service?.isGattConnected(connectionAddress) == true
-    }
+    override fun isLogHostDeviceConnected(): Boolean = service?.isGattConnected(connectionAddress) == true
 
     override fun onDisconnectedExitToDemos() {
         exitToDemosAfterDisconnect()
@@ -247,17 +253,18 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
         val sessionId = currentSessionId ?: return
         val address = connectionAddress ?: return
         activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.ENVIRONMENT,
-            demoName = getString(R.string.environment_demo_title),
-            deviceName = gatt?.device?.name ?: getString(R.string.unknown),
-            deviceAddress = address,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.ENVIRONMENT,
+                demoName = getString(R.string.environment_demo_title),
+                deviceName = gatt?.device?.name ?: getString(R.string.unknown),
+                deviceAddress = address,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
@@ -314,10 +321,12 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
             dialogBinding.btnCancel.setText(R.string.return_to_demos)
             dialogBinding.btnOk.setText(R.string.view_activity_log)
 
-            val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-                .setView(dialogBinding.root)
-                .setCancelable(false)
-                .create()
+            val dialog =
+                androidx.appcompat.app.AlertDialog
+                    .Builder(this)
+                    .setView(dialogBinding.root)
+                    .setCancelable(false)
+                    .create()
 
             dialogBinding.btnOk.setOnClickListener {
                 dialog.dismiss()
@@ -373,10 +382,7 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
         }
     }
 
-    private fun isSettingsDialogVisible(): Boolean {
-        return supportFragmentManager.findFragmentByTag(SETTINGS_DIALOG_FRAGMENT) != null
-    }
-
+    private fun isSettingsDialogVisible(): Boolean = supportFragmentManager.findFragmentByTag(SETTINGS_DIALOG_FRAGMENT) != null
 
     public override fun onResume() {
         super.onResume()
@@ -410,65 +416,106 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
     }
 
     private fun setupDataListeners() {
-        viewModel.controlsRead.observe(this, Observer {
-            if (it != 0 && it == viewModel.activeControls) {
-                viewModel.resetControlsRead()
-                queueReadingEnvironmentalData()
-            }
-        })
-        viewModel.temperature.observe(this, Observer {
-            controls[ThunderboardSensor.Temperature]?.setTemperature(it, viewModel.temperatureScale)
-        })
-        viewModel.humidity.observe(this, Observer {
-            controls[ThunderboardSensor.Humidity]?.setHumidity(it)
-        })
-        viewModel.uvIndex.observe(this, Observer {
-            controls[ThunderboardSensor.UvIndex]?.setUVIndex(it)
-        })
-        viewModel.ambientLight.observe(this, Observer {
-            controls[ThunderboardSensor.AmbientLight]?.setAmbientLight(it)
-        })
-        viewModel.soundLevel.observe(this, Observer {
-            controls[ThunderboardSensor.SoundLevel]?.setSoundLevel(it)
-        })
-        viewModel.pressure.observe(this, Observer {
-            controls[ThunderboardSensor.Pressure]?.setPressure(it)
-        })
-        viewModel.co2Level.observe(this, Observer {
-            controls[ThunderboardSensor.CO2]?.setCO2(it)
-        })
-        viewModel.tvocLevel.observe(this, Observer {
-            controls[ThunderboardSensor.TVOC]?.setVOC(it)
-        })
-        viewModel.hallStrength.observe(this, Observer {
-            controls[ThunderboardSensor.MagneticField]?.setHallStrength(it)
-        })
-        viewModel.hallState.observe(this, Observer {
-          //  hallStateControl?.setHallState(it)
-            controls[ThunderboardSensor.DoorState]?.setHallState(it)
-        })
+        viewModel.controlsRead.observe(
+            this,
+            Observer {
+                if (it != 0 && it == viewModel.activeControls) {
+                    viewModel.resetControlsRead()
+                    queueReadingEnvironmentalData()
+                }
+            },
+        )
+        viewModel.temperature.observe(
+            this,
+            Observer {
+                controls[ThunderboardSensor.Temperature]?.setTemperature(it, viewModel.temperatureScale)
+            },
+        )
+        viewModel.humidity.observe(
+            this,
+            Observer {
+                controls[ThunderboardSensor.Humidity]?.setHumidity(it)
+            },
+        )
+        viewModel.uvIndex.observe(
+            this,
+            Observer {
+                controls[ThunderboardSensor.UvIndex]?.setUVIndex(it)
+            },
+        )
+        viewModel.ambientLight.observe(
+            this,
+            Observer {
+                controls[ThunderboardSensor.AmbientLight]?.setAmbientLight(it)
+            },
+        )
+        viewModel.soundLevel.observe(
+            this,
+            Observer {
+                controls[ThunderboardSensor.SoundLevel]?.setSoundLevel(it)
+            },
+        )
+        viewModel.pressure.observe(
+            this,
+            Observer {
+                controls[ThunderboardSensor.Pressure]?.setPressure(it)
+            },
+        )
+        viewModel.co2Level.observe(
+            this,
+            Observer {
+                controls[ThunderboardSensor.CO2]?.setCO2(it)
+            },
+        )
+        viewModel.tvocLevel.observe(
+            this,
+            Observer {
+                controls[ThunderboardSensor.TVOC]?.setVOC(it)
+            },
+        )
+        viewModel.hallStrength.observe(
+            this,
+            Observer {
+                controls[ThunderboardSensor.MagneticField]?.setHallStrength(it)
+            },
+        )
+        viewModel.hallState.observe(
+            this,
+            Observer {
+                //  hallStateControl?.setHallState(it)
+                controls[ThunderboardSensor.DoorState]?.setHallState(it)
+            },
+        )
     }
 
     private fun showBrokenSensorsMessage(brokenSensors: Set<ThunderboardSensor>) {
-        val isAnySensorWorking = sensorChecker.environmentSensors.filter {
-            it.value == SensorChecker.SensorState.WORKING
-        }.any()
+        val isAnySensorWorking =
+            sensorChecker.environmentSensors
+                .filter {
+                    it.value == SensorChecker.SensorState.WORKING
+                }.any()
         val dialogMessage =
-            if (isAnySensorWorking) getString(
-                R.string.sensor_malfunction_dialog_message,
-                TextUtils.join(", ", brokenSensors)
-            )
-            else getString(
-                R.string.critical_sensor_malfunction_dialog_message,
-                TextUtils.join(", ", brokenSensors)
-            )
+            if (isAnySensorWorking) {
+                getString(
+                    R.string.sensor_malfunction_dialog_message,
+                    TextUtils.join(", ", brokenSensors),
+                )
+            } else {
+                getString(
+                    R.string.critical_sensor_malfunction_dialog_message,
+                    TextUtils.join(", ", brokenSensors),
+                )
+            }
 
         AlertDialog.Builder(this).apply {
             setTitle(getString(R.string.sensor_malfunction_dialog_title))
             setMessage(dialogMessage)
             setPositiveButton(getString(R.string.button_ok)) { _, _ ->
-                if (isAnySensorWorking) startReadings()
-                else finish()
+                if (isAnySensorWorking) {
+                    startReadings()
+                } else {
+                    finish()
+                }
             }
             setCancelable(false)
             runOnUiThread { show() }
@@ -489,24 +536,29 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
     }
 
     @SuppressLint("MissingPermission")
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun showSettings() {
-        SettingsDialog(this, object : SettingsDialog.SettingsHandler {
-            override fun onSettingsSaved(scale: TemperatureScale) {
-                viewModel.temperatureScale = scale.scale
-                gattQueue.clear() // show temperature scale change immediately (it's the first message to queue)
-                queueReadingEnvironmentalData()
-            }
-        }).also {
+        SettingsDialog(
+            this,
+            object : SettingsDialog.SettingsHandler {
+                override fun onSettingsSaved(scale: TemperatureScale) {
+                    viewModel.temperatureScale = scale.scale
+                    gattQueue.clear() // show temperature scale change immediately (it's the first message to queue)
+                    queueReadingEnvironmentalData()
+                }
+            },
+        ).also {
             it.show(supportFragmentManager, SETTINGS_DIALOG_FRAGMENT)
         }
     }
@@ -516,108 +568,114 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
         queueReadingEnvironmentalData()
     }
 
-    private fun isPowerSufficient(): Boolean {
-        return when (statusFragment.viewModel.thunderboardDevice.value?.powerSource) {
+    private fun isPowerSufficient(): Boolean =
+        when (
+            statusFragment.viewModel.thunderboardDevice.value
+                ?.powerSource
+        ) {
             ThunderBoardDevice.PowerSource.USB -> true
             else -> false
         }
-    }
 
     private fun initGrid() {
         binding.envGrid.apply {
-            sensorChecker.environmentSensors.filter {
-                it.value == SensorChecker.SensorState.WORKING
-            }.forEach {
-                if (it.key == ThunderboardSensor.CO2 && !isPowerSufficient()) return@forEach
-                if (it.key == ThunderboardSensor.TVOC && !isPowerSufficient()) return@forEach
+            sensorChecker.environmentSensors
+                .filter {
+                    it.value == SensorChecker.SensorState.WORKING
+                }.forEach {
+                    if (it.key == ThunderboardSensor.CO2 && !isPowerSufficient()) return@forEach
+                    if (it.key == ThunderboardSensor.TVOC && !isPowerSufficient()) return@forEach
 
-                if (it.key != ThunderboardSensor.DoorState) {
-                    controls[it.key] = EnvironmentControl(
-                        this@EnvironmentActivity,
-                        getString(getTileDescription(it.key)),
-                        ContextCompat.getDrawable(this@EnvironmentActivity, getTileIcon(it.key))
-                    ).also {
-                        runOnUiThread { addView(it.tileView?.root) }
-                    }
-                } else {
-
-                    controls[it.key] = EnvironmentControl(
-                        this@EnvironmentActivity,
-                        getString(getTileDescription(it.key)),
-                        ContextCompat.getDrawable(this@EnvironmentActivity, getTileIcon(it.key))
-                    ).also {
-                        runOnUiThread { addView(it.tileView?.root) }
+                    if (it.key != ThunderboardSensor.DoorState) {
+                        controls[it.key] =
+                            EnvironmentControl(
+                                this@EnvironmentActivity,
+                                getString(getTileDescription(it.key)),
+                                ContextCompat.getDrawable(this@EnvironmentActivity, getTileIcon(it.key)),
+                            ).also {
+                                runOnUiThread { addView(it.tileView?.root) }
+                            }
+                    } else {
+                        controls[it.key] =
+                            EnvironmentControl(
+                                this@EnvironmentActivity,
+                                getString(getTileDescription(it.key)),
+                                ContextCompat.getDrawable(this@EnvironmentActivity, getTileIcon(it.key)),
+                            ).also {
+                                runOnUiThread { addView(it.tileView?.root) }
+                            }
                     }
                 }
-            }
         }
-
     }
 
     private fun setupSensorCharacteristics() {
         sensorChecker.let {
             it.setupEnvSensorCharacteristic(
                 ThunderboardSensor.Temperature,
-                getEnvironmentalSensingCharacteristic(GattCharacteristic.EnvironmentTemperature)
+                getEnvironmentalSensingCharacteristic(GattCharacteristic.EnvironmentTemperature),
             )
             it.setupEnvSensorCharacteristic(
                 ThunderboardSensor.Humidity,
-                getEnvironmentalSensingCharacteristic(GattCharacteristic.Humidity)
+                getEnvironmentalSensingCharacteristic(GattCharacteristic.Humidity),
             )
             it.setupEnvSensorCharacteristic(
                 ThunderboardSensor.UvIndex,
-                getEnvironmentalSensingCharacteristic(GattCharacteristic.UvIndex)
+                getEnvironmentalSensingCharacteristic(GattCharacteristic.UvIndex),
             )
             it.setupEnvSensorCharacteristic(
                 ThunderboardSensor.Pressure,
-                getEnvironmentalSensingCharacteristic(GattCharacteristic.Pressure)
+                getEnvironmentalSensingCharacteristic(GattCharacteristic.Pressure),
             )
             it.setupEnvSensorCharacteristic(
                 ThunderboardSensor.SoundLevel,
-                getEnvironmentalSensingCharacteristic(GattCharacteristic.SoundLevel)
+                getEnvironmentalSensingCharacteristic(GattCharacteristic.SoundLevel),
             )
             it.setupEnvSensorCharacteristic(
                 ThunderboardSensor.AmbientLight,
-                getAmbientLightCharacteristic()
+                getAmbientLightCharacteristic(),
             )
             it.setupEnvSensorCharacteristic(
                 ThunderboardSensor.CO2,
-                getAirQualityCharacteristic(GattCharacteristic.CO2Reading)
+                getAirQualityCharacteristic(GattCharacteristic.CO2Reading),
             )
             it.setupEnvSensorCharacteristic(
                 ThunderboardSensor.TVOC,
-                getAirQualityCharacteristic(GattCharacteristic.TVOCReading)
+                getAirQualityCharacteristic(GattCharacteristic.TVOCReading),
             )
             it.setupEnvSensorCharacteristic(
                 ThunderboardSensor.MagneticField,
-                getHallEffectCharacteristic(GattCharacteristic.HallFieldStrength)
+                getHallEffectCharacteristic(GattCharacteristic.HallFieldStrength),
             )
             it.setupEnvSensorCharacteristic(
                 ThunderboardSensor.DoorState,
-                getHallEffectCharacteristic(GattCharacteristic.HallState)
+                getHallEffectCharacteristic(GattCharacteristic.HallState),
             )
         }
     }
 
     private fun queueReadingEnvironmentalData() {
         gattQueue.let {
-            sensorChecker.environmentSensors.filter { entry ->
-                entry.value == SensorChecker.SensorState.WORKING
-            }.forEach { entry ->
-                if (setup && entry.key == ThunderboardSensor.DoorState) {
-                    return@forEach
+            sensorChecker.environmentSensors
+                .filter { entry ->
+                    entry.value == SensorChecker.SensorState.WORKING
+                }.forEach { entry ->
+                    if (setup && entry.key == ThunderboardSensor.DoorState) {
+                        return@forEach
+                    }
+                    entry.key.characteristic?.let { characteristic ->
+                        logRead(characteristic)
+                        it.queueRead(characteristic)
+                    }
                 }
-                entry.key.characteristic?.let { characteristic ->
-                    logRead(characteristic)
-                    it.queueRead(characteristic)
-                }
-            }
         }
     }
 
     override fun queueReadingDeviceCharacteristics() {
         gattQueue.let {
-            if (statusFragment.viewModel.thunderboardDevice.value?.name == null) {
+            if (statusFragment.viewModel.thunderboardDevice.value
+                    ?.name == null
+            ) {
                 getDeviceCharacteristicForLog(GattService.GenericAccess, GattCharacteristic.DeviceName)
                     ?.let { characteristic ->
                         logRead(characteristic)
@@ -655,9 +713,7 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
     private fun getDeviceCharacteristicForLog(
         gattService: GattService,
         characteristic: GattCharacteristic,
-    ): BluetoothGattCharacteristic? {
-        return gatt?.getService(gattService.number)?.getCharacteristic(characteristic.uuid)
-    }
+    ): BluetoothGattCharacteristic? = gatt?.getService(gattService.number)?.getCharacteristic(characteristic.uuid)
 
     private fun logRead(characteristic: BluetoothGattCharacteristic) {
         activityLogGattRequestLogger.logReadRequest(connectionAddress, gatt, characteristic)
@@ -667,29 +723,31 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
         activityLogGattRequestLogger.logEnableNotificationsRequest(connectionAddress, gatt, characteristic)
     }
 
-    private fun getEnvironmentalSensingCharacteristic(characteristic: GattCharacteristic): BluetoothGattCharacteristic? {
-        return gatt?.getService(GattService.EnvironmentalSensing.number)
+    private fun getEnvironmentalSensingCharacteristic(characteristic: GattCharacteristic): BluetoothGattCharacteristic? =
+        gatt
+            ?.getService(GattService.EnvironmentalSensing.number)
             ?.getCharacteristic(characteristic.uuid)
-    }
 
-    private fun getAirQualityCharacteristic(characteristic: GattCharacteristic): BluetoothGattCharacteristic? {
-        return gatt?.getService(GattService.IndoorAirQuality.number)
+    private fun getAirQualityCharacteristic(characteristic: GattCharacteristic): BluetoothGattCharacteristic? =
+        gatt
+            ?.getService(GattService.IndoorAirQuality.number)
             ?.getCharacteristic(characteristic.uuid)
-    }
 
-    private fun getHallEffectCharacteristic(characteristic: GattCharacteristic): BluetoothGattCharacteristic? {
-        return gatt?.getService(GattService.HallEffect.number)
+    private fun getHallEffectCharacteristic(characteristic: GattCharacteristic): BluetoothGattCharacteristic? =
+        gatt
+            ?.getService(GattService.HallEffect.number)
             ?.getCharacteristic(characteristic.uuid)
-    }
 
     private fun getAmbientLightCharacteristic(): BluetoothGattCharacteristic? {
         val lightReact = getEnvironmentalSensingCharacteristic(GattCharacteristic.AmbientLightReact)
         if (lightReact != null) return lightReact
 
-        val lightReact2 = BLEUtils.getCharacteristic(
-            gatt, GattService.AmbientLight,
-            GattCharacteristic.AmbientLightReact
-        )
+        val lightReact2 =
+            BLEUtils.getCharacteristic(
+                gatt,
+                GattService.AmbientLight,
+                GattCharacteristic.AmbientLightReact,
+            )
         if (lightReact2 != null) return lightReact2
 
         val lightSense = getEnvironmentalSensingCharacteristic(GattCharacteristic.AmbientLightSense)
@@ -699,8 +757,8 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
     }
 
     @StringRes
-    private fun getTileDescription(sensor: ThunderboardSensor): Int {
-        return when (sensor) {
+    private fun getTileDescription(sensor: ThunderboardSensor): Int =
+        when (sensor) {
             ThunderboardSensor.Temperature -> R.string.environment_temp
             ThunderboardSensor.Humidity -> R.string.environment_humidity
             ThunderboardSensor.AmbientLight -> R.string.environment_ambient
@@ -713,11 +771,10 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
             ThunderboardSensor.DoorState -> R.string.environment_hall_state
             else -> 0
         }
-    }
 
     @DrawableRes
-    private fun getTileIcon(sensor: ThunderboardSensor): Int {
-        return when (sensor) {
+    private fun getTileIcon(sensor: ThunderboardSensor): Int =
+        when (sensor) {
             ThunderboardSensor.Temperature -> R.drawable.icon_temp
             ThunderboardSensor.Humidity -> R.drawable.icon_environment
             ThunderboardSensor.AmbientLight -> R.drawable.icon_light
@@ -730,224 +787,265 @@ class EnvironmentActivity : ThunderboardActivity(), ActivityLogHost {
             ThunderboardSensor.DoorState -> R.drawable.icon_doorstate
             else -> 0
         }
-    }
 
-    override val gattCallback: TimeoutGattCallback = object : TimeoutGattCallback() {
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            super.onConnectionStateChange(gatt, status, newState)
-            if (newState == BluetoothGatt.STATE_DISCONNECTED) {
-                onDemoDisconnected(status)
+    override val gattCallback: TimeoutGattCallback =
+        object : TimeoutGattCallback() {
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt,
+                status: Int,
+                newState: Int,
+            ) {
+                super.onConnectionStateChange(gatt, status, newState)
+                if (newState == BluetoothGatt.STATE_DISCONNECTED) {
+                    onDemoDisconnected(status)
+                }
             }
-        }
 
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            super.onServicesDiscovered(gatt, status)
-            if (status != BluetoothGatt.GATT_SUCCESS) return
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt,
+                status: Int,
+            ) {
+                super.onServicesDiscovered(gatt, status)
+                if (status != BluetoothGatt.GATT_SUCCESS) return
 
-            queueReadingDeviceCharacteristics()
-            setupSensorCharacteristics()
-            getHallEffectCharacteristic(GattCharacteristic.HallState)?.let { characteristic ->
-                logEnableNotifications(characteristic)
-                gattQueue.queueNotify(characteristic)
+                queueReadingDeviceCharacteristics()
+                setupSensorCharacteristics()
+                getHallEffectCharacteristic(GattCharacteristic.HallState)?.let { characteristic ->
+                    logEnableNotifications(characteristic)
+                    gattQueue.queueNotify(characteristic)
+                }
+                queueReadingEnvironmentalData()
             }
-            queueReadingEnvironmentalData()
-        }
 
-        override fun onCharacteristicRead(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int
-        ) {
-            super.onCharacteristicRead(gatt, characteristic, status)
-            gattQueue.handleCommandProcessed()
-            if (status != BluetoothGatt.GATT_SUCCESS) return
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicRead(gatt, characteristic, status)
+                gattQueue.handleCommandProcessed()
+                if (status != BluetoothGatt.GATT_SUCCESS) return
 
-            val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
+                val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
 
-            when (gattCharacteristic) {
-                GattCharacteristic.DeviceName,
-                GattCharacteristic.ModelNumberString,
-                GattCharacteristic.BatteryLevel,
-                GattCharacteristic.PowerSource,
-                GattCharacteristic.FirmwareRevision -> statusFragment.handleBaseCharacteristic(
-                    characteristic
-                )
-
-                GattCharacteristic.EnvironmentTemperature -> {
-                    val temperature = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    if (setup) {
-                        sensorChecker.checkIfEnvSensorBroken(
-                            ThunderboardSensor.Temperature,
-                            temperature.toLong()
+                when (gattCharacteristic) {
+                    GattCharacteristic.DeviceName,
+                    GattCharacteristic.ModelNumberString,
+                    GattCharacteristic.BatteryLevel,
+                    GattCharacteristic.PowerSource,
+                    GattCharacteristic.FirmwareRevision,
+                    -> {
+                        statusFragment.handleBaseCharacteristic(
+                            characteristic,
                         )
-                    } else viewModel.incrementControlsRead()
-                    viewModel.temperature.postValue(temperature / 100.0f)
-                }
-
-                GattCharacteristic.Humidity -> {
-                    val humidity = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    if (setup) {
-                        sensorChecker.checkIfEnvSensorBroken(
-                            ThunderboardSensor.Humidity,
-                            humidity.toLong()
-                        )
-                    } else viewModel.incrementControlsRead()
-                    viewModel.humidity.postValue(humidity / 100)
-                }
-
-                GattCharacteristic.UvIndex -> {
-                    val uvIndex = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    if (setup) {
-                        sensorChecker.checkIfEnvSensorBroken(
-                            ThunderboardSensor.UvIndex,
-                            uvIndex.toLong()
-                        )
-                    } else viewModel.incrementControlsRead()
-                    viewModel.uvIndex.postValue(uvIndex)
-                }
-
-                GattCharacteristic.SoundLevel -> {
-                    val soundLevel = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    if (setup) {
-                        sensorChecker.checkIfEnvSensorBroken(
-                            ThunderboardSensor.SoundLevel,
-                            soundLevel.toLong()
-                        )
-                    } else viewModel.incrementControlsRead()
-                    viewModel.soundLevel.postValue(soundLevel / 100)
-                }
-
-                GattCharacteristic.Pressure -> {
-                    val pressure = Converters.calculateLongValue(characteristic.value, false)
-                    if (setup) {
-                        sensorChecker.checkIfEnvSensorBroken(ThunderboardSensor.Pressure, pressure)
-                    } else viewModel.incrementControlsRead()
-                    viewModel.pressure.postValue(pressure / 1000)
-                }
-
-                GattCharacteristic.CO2Reading -> {
-                    val co2Level = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    if (setup) {
-                        sensorChecker.checkIfEnvSensorBroken(
-                            ThunderboardSensor.CO2,
-                            co2Level.toLong()
-                        )
-                    } else viewModel.incrementControlsRead()
-                    viewModel.co2Level.postValue(co2Level)
-                }
-
-                GattCharacteristic.TVOCReading -> {
-                    val tvocLevel = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    if (setup) {
-                        sensorChecker.checkIfEnvSensorBroken(
-                            ThunderboardSensor.TVOC,
-                            tvocLevel.toLong()
-                        )
-                    } else viewModel.incrementControlsRead()
-                    viewModel.tvocLevel.postValue(tvocLevel)
-                }
-
-                GattCharacteristic.HallFieldStrength -> {
-                    val hallStrength = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    if (setup) {
-                        sensorChecker.checkIfEnvSensorBroken(
-                            ThunderboardSensor.MagneticField,
-                            hallStrength.toLong()
-                        )
-                        val brokenSensors = sensorChecker.environmentSensors.filter {
-                            it.value == SensorChecker.SensorState.BROKEN
-                        }.keys
-                        setup = false // last sensor to check
-                        viewModel.activeControls = sensorChecker.environmentSensors.filter {
-                            it.value == SensorChecker.SensorState.WORKING
-                        }.size
-                        dismissModalDialog()
-
-                        if (brokenSensors.isNotEmpty()) showBrokenSensorsMessage(brokenSensors)
-                        else startReadings()
-                    } else viewModel.incrementControlsRead()
-                    viewModel.hallStrength.postValue(hallStrength)
-
-                }
-
-                GattCharacteristic.HallState -> {
-                    val hallState = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    viewModel.hallState.postValue(HallState.fromValue(hallState))
-                    viewModel.incrementControlsRead()
-
-                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                        Handler(Looper.getMainLooper()).postDelayed({
-                            queueReadingEnvironmentalData()
-                        }, 50) //last characteristic, so read all again
                     }
-                }
 
-                GattCharacteristic.AmbientLightReact,
-                GattCharacteristic.AmbientLightSense -> {
-                    var ambientLight = Converters.calculateLongValue(characteristic.value, false)
-                    if (setup) {
-                        sensorChecker.checkIfEnvSensorBroken(
-                            ThunderboardSensor.AmbientLight,
-                            ambientLight
+                    GattCharacteristic.EnvironmentTemperature -> {
+                        val temperature = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        if (setup) {
+                            sensorChecker.checkIfEnvSensorBroken(
+                                ThunderboardSensor.Temperature,
+                                temperature.toLong(),
+                            )
+                        } else {
+                            viewModel.incrementControlsRead()
+                        }
+                        viewModel.temperature.postValue(temperature / 100.0f)
+                    }
+
+                    GattCharacteristic.Humidity -> {
+                        val humidity = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        if (setup) {
+                            sensorChecker.checkIfEnvSensorBroken(
+                                ThunderboardSensor.Humidity,
+                                humidity.toLong(),
+                            )
+                        } else {
+                            viewModel.incrementControlsRead()
+                        }
+                        viewModel.humidity.postValue(humidity / 100)
+                    }
+
+                    GattCharacteristic.UvIndex -> {
+                        val uvIndex = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        if (setup) {
+                            sensorChecker.checkIfEnvSensorBroken(
+                                ThunderboardSensor.UvIndex,
+                                uvIndex.toLong(),
+                            )
+                        } else {
+                            viewModel.incrementControlsRead()
+                        }
+                        viewModel.uvIndex.postValue(uvIndex)
+                    }
+
+                    GattCharacteristic.SoundLevel -> {
+                        val soundLevel = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        if (setup) {
+                            sensorChecker.checkIfEnvSensorBroken(
+                                ThunderboardSensor.SoundLevel,
+                                soundLevel.toLong(),
+                            )
+                        } else {
+                            viewModel.incrementControlsRead()
+                        }
+                        viewModel.soundLevel.postValue(soundLevel / 100)
+                    }
+
+                    GattCharacteristic.Pressure -> {
+                        val pressure = Converters.calculateLongValue(characteristic.value, false)
+                        if (setup) {
+                            sensorChecker.checkIfEnvSensorBroken(ThunderboardSensor.Pressure, pressure)
+                        } else {
+                            viewModel.incrementControlsRead()
+                        }
+                        viewModel.pressure.postValue(pressure / 1000)
+                    }
+
+                    GattCharacteristic.CO2Reading -> {
+                        val co2Level = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        if (setup) {
+                            sensorChecker.checkIfEnvSensorBroken(
+                                ThunderboardSensor.CO2,
+                                co2Level.toLong(),
+                            )
+                        } else {
+                            viewModel.incrementControlsRead()
+                        }
+                        viewModel.co2Level.postValue(co2Level)
+                    }
+
+                    GattCharacteristic.TVOCReading -> {
+                        val tvocLevel = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        if (setup) {
+                            sensorChecker.checkIfEnvSensorBroken(
+                                ThunderboardSensor.TVOC,
+                                tvocLevel.toLong(),
+                            )
+                        } else {
+                            viewModel.incrementControlsRead()
+                        }
+                        viewModel.tvocLevel.postValue(tvocLevel)
+                    }
+
+                    GattCharacteristic.HallFieldStrength -> {
+                        val hallStrength = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        if (setup) {
+                            sensorChecker.checkIfEnvSensorBroken(
+                                ThunderboardSensor.MagneticField,
+                                hallStrength.toLong(),
+                            )
+                            val brokenSensors =
+                                sensorChecker.environmentSensors
+                                    .filter {
+                                        it.value == SensorChecker.SensorState.BROKEN
+                                    }.keys
+                            setup = false // last sensor to check
+                            viewModel.activeControls =
+                                sensorChecker.environmentSensors
+                                    .filter {
+                                        it.value == SensorChecker.SensorState.WORKING
+                                    }.size
+                            dismissModalDialog()
+
+                            if (brokenSensors.isNotEmpty()) {
+                                showBrokenSensorsMessage(brokenSensors)
+                            } else {
+                                startReadings()
+                            }
+                        } else {
+                            viewModel.incrementControlsRead()
+                        }
+                        viewModel.hallStrength.postValue(hallStrength)
+                    }
+
+                    GattCharacteristic.HallState -> {
+                        val hallState = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        viewModel.hallState.postValue(HallState.fromValue(hallState))
+                        viewModel.incrementControlsRead()
+
+                        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                            Handler(Looper.getMainLooper()).postDelayed({
+                                queueReadingEnvironmentalData()
+                            }, 50) // last characteristic, so read all again
+                        }
+                    }
+
+                    GattCharacteristic.AmbientLightReact,
+                    GattCharacteristic.AmbientLightSense,
+                    -> {
+                        var ambientLight = Converters.calculateLongValue(characteristic.value, false)
+                        if (setup) {
+                            sensorChecker.checkIfEnvSensorBroken(
+                                ThunderboardSensor.AmbientLight,
+                                ambientLight,
+                            )
+                        } else {
+                            viewModel.incrementControlsRead()
+                        }
+                        ambientLight /= 100
+                        viewModel.ambientLight.postValue(
+                            if (ambientLight > MAX_AMBIENT_LIGHT) {
+                                MAX_AMBIENT_LIGHT.toLong()
+                            } else {
+                                ambientLight
+                            },
                         )
-                    } else viewModel.incrementControlsRead()
-                    ambientLight /= 100
-                    viewModel.ambientLight.postValue(
-                        if (ambientLight > MAX_AMBIENT_LIGHT) MAX_AMBIENT_LIGHT.toLong()
-                        else ambientLight
-                    )
+                    }
+
+                    else -> {}
                 }
-
-                else -> {}
             }
-        }
 
-        override fun onCharacteristicWrite(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int
-        ) {
-            super.onCharacteristicWrite(gatt, characteristic, status)
-            gattQueue.handleCommandProcessed()
-            if (status != BluetoothGatt.GATT_SUCCESS) return
+            override fun onCharacteristicWrite(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicWrite(gatt, characteristic, status)
+                gattQueue.handleCommandProcessed()
+                if (status != BluetoothGatt.GATT_SUCCESS) return
 
-            if (characteristic.uuid == GattCharacteristic.HallControlPoint.uuid) {
-                gattQueue.queueRead(getHallEffectCharacteristic(GattCharacteristic.HallState))
-            }
-        }
-
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic
-        ) {
-            super.onCharacteristicChanged(gatt, characteristic)
-
-            val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
-
-            when (gattCharacteristic) {
-                GattCharacteristic.BatteryLevel,
-                GattCharacteristic.PowerSource -> statusFragment.handleBaseCharacteristic(
-                    characteristic
-                )
-
-                GattCharacteristic.HallState -> {
-                    val hallState = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    viewModel.hallState.postValue(HallState.fromValue(hallState))
+                if (characteristic.uuid == GattCharacteristic.HallControlPoint.uuid) {
+                    gattQueue.queueRead(getHallEffectCharacteristic(GattCharacteristic.HallState))
                 }
+            }
 
-                else -> {}
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                super.onCharacteristicChanged(gatt, characteristic)
+
+                val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
+
+                when (gattCharacteristic) {
+                    GattCharacteristic.BatteryLevel,
+                    GattCharacteristic.PowerSource,
+                    -> {
+                        statusFragment.handleBaseCharacteristic(
+                            characteristic,
+                        )
+                    }
+
+                    GattCharacteristic.HallState -> {
+                        val hallState = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        viewModel.hallState.postValue(HallState.fromValue(hallState))
+                    }
+
+                    else -> {}
+                }
+            }
+
+            override fun onDescriptorWrite(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                super.onDescriptorWrite(gatt, descriptor, status)
+                gattQueue.handleCommandProcessed()
             }
         }
-
-        override fun onDescriptorWrite(
-            gatt: BluetoothGatt,
-            descriptor: BluetoothGattDescriptor,
-            status: Int
-        ) {
-            super.onDescriptorWrite(gatt, descriptor, status)
-            gattQueue.handleCommandProcessed()
-        }
-    }
 
     companion object {
         private const val MAX_AMBIENT_LIGHT = 99999

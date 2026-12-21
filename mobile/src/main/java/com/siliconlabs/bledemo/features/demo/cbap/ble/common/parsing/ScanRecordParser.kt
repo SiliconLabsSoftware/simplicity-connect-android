@@ -77,6 +77,7 @@ object ScanRecordParser {
                     advertisementData.append(parseFlag(data))
                 }
             }
+
             AD_TYPE_0x02 -> {
                 advertisementData = StringBuilder("Incomplete List of 16-bit Service Class UUIDs")
                 advertisementData.append(SPLIT)
@@ -88,6 +89,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x03 -> {
                 advertisementData = StringBuilder("Complete List of 16-bit Service Class UUIDs")
                 advertisementData.append(SPLIT)
@@ -99,6 +101,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x04 -> {
                 advertisementData = StringBuilder("Incomplete List of 32-bit Service Class UUIDs")
                 advertisementData.append(SPLIT)
@@ -110,6 +113,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x05 -> {
                 advertisementData = StringBuilder("Complete List of 32-bit Service Class UUIDs")
                 advertisementData.append(SPLIT)
@@ -121,6 +125,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x06 -> {
                 advertisementData = StringBuilder("Incomplete List of 128-bit Service Class UUIDs")
                 advertisementData.append(SPLIT)
@@ -132,6 +137,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x07 -> {
                 advertisementData = StringBuilder("Complete List of 128-bit Service Class UUIDs")
                 advertisementData.append(SPLIT)
@@ -143,6 +149,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x08 -> {
                 advertisementData = StringBuilder("Shortened Local Name")
                 advertisementData.append(SPLIT)
@@ -152,6 +159,7 @@ object ScanRecordParser {
                     advertisementData.append(Converters.getAsciiValue(data))
                 }
             }
+
             AD_TYPE_0x09 -> {
                 advertisementData = StringBuilder("Complete Local Name")
                 advertisementData.append(SPLIT)
@@ -161,6 +169,7 @@ object ScanRecordParser {
                     advertisementData.append(Converters.getAsciiValue(data))
                 }
             }
+
             AD_TYPE_0x0A -> {
                 advertisementData = StringBuilder("TX Power Level")
                 advertisementData.append(SPLIT)
@@ -172,6 +181,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x0D -> {
                 advertisementData = StringBuilder("Class Of Device")
                 advertisementData.append(SPLIT)
@@ -183,6 +193,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x0E -> {
                 advertisementData = StringBuilder("Simple Pairing Hash C/C-192")
                 advertisementData.append(SPLIT)
@@ -192,6 +203,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x0F -> {
                 advertisementData = StringBuilder("Simple Pairing Randomizer R/R-192")
                 advertisementData.append(SPLIT)
@@ -201,6 +213,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x10 -> {
                 advertisementData = StringBuilder("Device ID / Security Manager TK Value")
                 advertisementData.append(SPLIT)
@@ -210,6 +223,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x11 -> {
                 advertisementData = StringBuilder("Security Manager Out of Band Flags")
                 advertisementData.append(SPLIT)
@@ -219,6 +233,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x12 -> {
                 advertisementData = StringBuilder("Slave Connection Interval Range")
                 advertisementData.append(SPLIT)
@@ -230,6 +245,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x14 -> {
                 advertisementData = StringBuilder("List of 16-bit Service Solicitation UUIDs")
                 advertisementData.append(SPLIT)
@@ -241,6 +257,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x15 -> {
                 advertisementData = StringBuilder("List of 128-bit Service Solicitation UUIDs")
                 advertisementData.append(SPLIT)
@@ -252,6 +269,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x16 -> {
                 advertisementData = StringBuilder("Service Data")
                 advertisementData.append(SPLIT)
@@ -263,6 +281,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0xFF -> {
                 advertisementData = StringBuilder("Manufacturer Specific Data")
                 advertisementData.append(SPLIT)
@@ -274,6 +293,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x17 -> {
                 advertisementData = StringBuilder("Public Target Address")
                 advertisementData.append(SPLIT)
@@ -283,6 +303,7 @@ object ScanRecordParser {
                     advertisementData.append(prepareSixOctetAddresses(data))
                 }
             }
+
             AD_TYPE_0x18 -> {
                 advertisementData = StringBuilder("Random Target Address")
                 advertisementData.append(SPLIT)
@@ -292,6 +313,7 @@ object ScanRecordParser {
                     advertisementData.append(prepareSixOctetAddresses(data))
                 }
             }
+
             AD_TYPE_0x19 -> {
                 advertisementData = StringBuilder("Appearance")
                 advertisementData.append(SPLIT)
@@ -303,6 +325,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x1A -> {
                 advertisementData = StringBuilder("Advertising Interval")
                 advertisementData.append(SPLIT)
@@ -314,6 +337,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x1B -> {
                 advertisementData = StringBuilder("LE Bluetooth Device Address")
                 advertisementData.append(SPLIT)
@@ -325,6 +349,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x1C -> {
                 advertisementData = StringBuilder("LE Role")
                 advertisementData.append(SPLIT)
@@ -336,6 +361,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x1D -> {
                 advertisementData = StringBuilder("Simple Pairing Hash C-256")
                 advertisementData.append(SPLIT)
@@ -347,6 +373,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x1E -> {
                 advertisementData = StringBuilder("Simple Pairing Randomizer R-256")
                 advertisementData.append(SPLIT)
@@ -358,6 +385,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x1F -> {
                 advertisementData = StringBuilder("List of 32-bit Service Solicitation UUIDs")
                 advertisementData.append(SPLIT)
@@ -369,6 +397,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x20 -> {
                 advertisementData = StringBuilder("Service Data - 32-bit UUID")
                 advertisementData.append(SPLIT)
@@ -380,6 +409,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x21 -> {
                 advertisementData = StringBuilder("Service Data - 128-bit UUID")
                 advertisementData.append(SPLIT)
@@ -391,6 +421,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x22 -> {
                 advertisementData = StringBuilder("LE Secure Connections Confirmation Value")
                 advertisementData.append(SPLIT)
@@ -402,6 +433,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x23 -> {
                 advertisementData = StringBuilder("LE Secure Connections Random Value")
                 advertisementData.append(SPLIT)
@@ -413,6 +445,7 @@ object ScanRecordParser {
                     advertisementData.append(getParsingErrorOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x24 -> {
                 advertisementData = StringBuilder("URI")
                 advertisementData.append(SPLIT)
@@ -422,6 +455,7 @@ object ScanRecordParser {
                     advertisementData.append(getUriAsString(data))
                 }
             }
+
             AD_TYPE_0x25 -> {
                 advertisementData = StringBuilder("Indoor Positioning")
                 advertisementData.append(SPLIT)
@@ -431,6 +465,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x26 -> {
                 advertisementData = StringBuilder("Transport Discovery Data")
                 advertisementData.append(SPLIT)
@@ -440,6 +475,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x27 -> {
                 advertisementData = StringBuilder("LE Supported Features")
                 advertisementData.append(SPLIT)
@@ -449,6 +485,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x28 -> {
                 advertisementData = StringBuilder("Channel Map Update Indication")
                 advertisementData.append(SPLIT)
@@ -458,6 +495,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x29 -> {
                 advertisementData = StringBuilder("PB-ADV")
                 advertisementData.append(SPLIT)
@@ -467,6 +505,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x2A -> {
                 advertisementData = StringBuilder("Mesh Message")
                 advertisementData.append(SPLIT)
@@ -476,6 +515,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x2B -> {
                 advertisementData = StringBuilder("Mesh Beacon")
                 advertisementData.append(SPLIT)
@@ -485,6 +525,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x2C -> {
                 advertisementData = StringBuilder("BIGInfo")
                 advertisementData.append(SPLIT)
@@ -494,6 +535,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x2D -> {
                 advertisementData = StringBuilder("Broadcast_Code")
                 advertisementData.append(SPLIT)
@@ -503,6 +545,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             AD_TYPE_0x3D -> {
                 advertisementData = StringBuilder("3D Information Data")
                 advertisementData.append(SPLIT)
@@ -512,6 +555,7 @@ object ScanRecordParser {
                     advertisementData.append(getRawDataOctets0x__AsString(data))
                 }
             }
+
             else -> {
                 advertisementData = StringBuilder("Unknown Type")
                 advertisementData.append(SPLIT)
@@ -525,8 +569,8 @@ object ScanRecordParser {
         return advertisementData.toString()
     }
 
-    private fun getSchemeNameStringFromValue(value: Int): String {
-        return when (value) {
+    private fun getSchemeNameStringFromValue(value: Int): String =
+        when (value) {
             0x01 -> ""
             0x02 -> "aaa:"
             0x03 -> "aaas:"
@@ -715,10 +759,9 @@ object ScanRecordParser {
             0xBA -> "ms-settings-cloudstorage:"
             else -> "[unknown scheme (00" + Converters.getHexValue(value.toByte()) + ")]:"
         }
-    }
 
-    private fun getAppearanceValueDescriptionFromValue(value: Int): String {
-        return when (value) {
+    private fun getAppearanceValueDescriptionFromValue(value: Int): String =
+        when (value) {
             64 -> "Generic Phone (Generic category)"
             128 -> "Generic Computer (Generic category)"
             192 -> "Generic Watch (Generic category)"
@@ -778,10 +821,9 @@ object ScanRecordParser {
             5188 -> "Location and Navigation Pod (Outdoor Sports Activity subtype)"
             else -> "Unknown"
         }
-    }
 
-    private fun get16BitServiceName(value: Int): String {
-        return when (value) {
+    private fun get16BitServiceName(value: Int): String =
+        when (value) {
             0x1800 -> "Generic Access"
             0x1811 -> "Alert Notification Service"
             0x1815 -> "Automation IO"
@@ -826,7 +868,6 @@ object ScanRecordParser {
             0x181D -> "Weight Scale"
             else -> "Unknown Service UUID"
         }
-    }
 
     private fun getRawDataOctets0x__AsString(data: ByteArray): String {
         val builder = StringBuilder()
@@ -862,7 +903,7 @@ object ScanRecordParser {
             }
             val value = valueBuilder.toString().toInt(16)
             builder.append("0x").append(valueBuilder.toString()).append(" - ").append(
-                get16BitServiceName(value)
+                get16BitServiceName(value),
             )
             if (i != addresses) builder.append(", ").append("<br/>")
         }
@@ -1005,8 +1046,13 @@ object ScanRecordParser {
     private fun getManufacturerSpecificData(data: ByteArray): String {
         val builder = StringBuilder()
         if (data.size >= 2) {
-            builder.append("Company Code: 0x").append(Converters.getHexValue(data[1])).append(
-                Converters.getHexValue(data[0])).append("").append("<br/>")
+            builder
+                .append(
+                    "Company Code: 0x",
+                ).append(Converters.getHexValue(data[1]))
+                .append(Converters.getHexValue(data[0]))
+                .append("")
+                .append("<br/>")
             builder.append("Data: ")
             if (data.size > 2) {
                 builder.append("0x")
@@ -1055,7 +1101,12 @@ object ScanRecordParser {
                 min *= TIME_INTERVAL_FACTOR.toFloat()
                 builder.append(min).append("ms").append(" - ")
             } else {
-                builder.append("(0x").append(Converters.getHexValue(data[1])).append(Converters.getHexValue(data[0])).append(") OUT OF RANGE")
+                builder
+                    .append(
+                        "(0x",
+                    ).append(Converters.getHexValue(data[1]))
+                    .append(Converters.getHexValue(data[0]))
+                    .append(") OUT OF RANGE")
                 builder.append(" - ")
             }
             var max = (Converters.getHexValue(data[3]) + Converters.getHexValue(data[2])).toInt(16).toFloat()
@@ -1066,7 +1117,12 @@ object ScanRecordParser {
                 builder.append(max)
                 builder.append("ms")
             } else {
-                builder.append("(0x").append(Converters.getHexValue(data[3])).append(Converters.getHexValue(data[2])).append(") OUT OF RANGE")
+                builder
+                    .append(
+                        "(0x",
+                    ).append(Converters.getHexValue(data[3]))
+                    .append(Converters.getHexValue(data[2]))
+                    .append(") OUT OF RANGE")
             }
         } else {
             return ""
@@ -1086,7 +1142,7 @@ object ScanRecordParser {
             var added = 0
 
             // Check bit 0
-            if (firstByte.toInt() and  1 == 1) {
+            if (firstByte.toInt() and 1 == 1) {
                 builder.append("LE Limited Discoverable Mode, ")
                 added++
             }
@@ -1115,7 +1171,7 @@ object ScanRecordParser {
                 added++
             }
 
-            //Remove ,_ at the end of String Builder
+            // Remove ,_ at the end of String Builder
             if (added > 0 && builder.length >= 2) {
                 builder.deleteCharAt(builder.length - 1)
                 builder.deleteCharAt(builder.length - 1)
@@ -1140,18 +1196,22 @@ object ScanRecordParser {
                     builder.append("0x00")
                     builder.append(" (Only Peripheral Role supported)")
                 }
+
                 0x01 -> {
                     builder.append("0x01")
                     builder.append(" (Only Central Role supported)")
                 }
+
                 0x02 -> {
                     builder.append("0x02")
                     builder.append(" (Peripheral and Central Role supported, Peripheral Role preferred for connection establishment)")
                 }
+
                 0x03 -> {
                     builder.append("0x03")
                     builder.append(" (Peripheral and Central Role supported, Central Role preferred for connection establishment)")
                 }
+
                 else -> {
                     builder.append("0x").append(Converters.getHexValue(data[0]))
                     builder.append(" (Reserved for future use)")
@@ -1218,11 +1278,15 @@ object ScanRecordParser {
             for (i in 0..adData[0]) {
                 val value = Integer.toHexString(adData[i].toInt())
                 when (value.length) {
-                    2 -> stringBuilder.append(value)
+                    2 -> {
+                        stringBuilder.append(value)
+                    }
+
                     1 -> {
                         stringBuilder.append("0")
                         stringBuilder.append(value)
                     }
+
                     else -> {
                         stringBuilder.append(value[value.length - 2])
                         stringBuilder.append(value[value.length - 1])
@@ -1236,13 +1300,17 @@ object ScanRecordParser {
     }
 
     // Gets next advertise data for given start position
-    private fun getNextAdType(data: ByteArray?, startPos: Int): ByteArray? {
-        return if (data == null || startPos >= data.size) null else try {
-            Arrays.copyOfRange(data, startPos, startPos + data[startPos] + 1)
-        } catch (ex: Exception) {
+    private fun getNextAdType(
+        data: ByteArray?,
+        startPos: Int,
+    ): ByteArray? =
+        if (data == null || startPos >= data.size) {
             null
+        } else {
+            try {
+                Arrays.copyOfRange(data, startPos, startPos + data[startPos] + 1)
+            } catch (ex: Exception) {
+                null
+            }
         }
-    }
 }
-
-

@@ -10,7 +10,6 @@ class EslCommandManager(
     private val gatt: BluetoothGatt?,
     private val startTimeoutCount: () -> Unit,
 ) {
-
     private val gattQueue = GattQueue(gatt)
     private val eslControlCharacteristic = getEslControlPointCharacteristic()
     private val eslTransferImageCharacteristic = getEslTransferImageCharacteristic()
@@ -28,36 +27,46 @@ class EslCommandManager(
         sendWriteCommand(qrCodeData.fullCommand)
     }
 
-    fun connectTagById(eslId: Int, groupId: Int? = null) {
-        val message = listOf(
-            EslCommand.CONNECT.message,
-            addressToken(eslId.toString(), groupId),
-        ).joinToString(SPACE_SEPARATOR)
+    fun connectTagById(
+        eslId: Int,
+        groupId: Int? = null,
+    ) {
+        val message =
+            listOf(
+                EslCommand.CONNECT.message,
+                addressToken(eslId.toString(), groupId),
+            ).joinToString(SPACE_SEPARATOR)
         sendWriteCommand(message)
     }
 
     fun configureTag() {
-        val message = buildString {
-            append(EslCommand.CONFIGURE.message).append(SPACE_SEPARATOR)
-            append(CONFIG_COMMAND_PARAMETER)
-        }
+        val message =
+            buildString {
+                append(EslCommand.CONFIGURE.message).append(SPACE_SEPARATOR)
+                append(CONFIG_COMMAND_PARAMETER)
+            }
         sendWriteCommand(message)
     }
 
     /** Assigns ESL ID + group ID on a connected tag (`config -i <id> -g <group>`). */
-    fun assignGroup(eslId: Int, groupId: Int) {
-        val message = buildString {
-            append(EslCommand.CONFIGURE.message).append(SPACE_SEPARATOR)
-            append("-i").append(SPACE_SEPARATOR).append(eslId).append(SPACE_SEPARATOR)
-            append("-g").append(SPACE_SEPARATOR).append(groupId)
-        }
+    fun assignGroup(
+        eslId: Int,
+        groupId: Int,
+    ) {
+        val message =
+            buildString {
+                append(EslCommand.CONFIGURE.message).append(SPACE_SEPARATOR)
+                append("-i").append(SPACE_SEPARATOR).append(eslId).append(SPACE_SEPARATOR)
+                append("-g").append(SPACE_SEPARATOR).append(groupId)
+            }
         sendWriteCommand(message)
     }
 
     fun terminateLoading() {
-        val message = buildString {
-            append("0x01")
-        }
+        val message =
+            buildString {
+                append("0x01")
+            }
         sendWriteCommand(message)
     }
 
@@ -76,18 +85,23 @@ class EslCommandManager(
         sendWriteCommand(message)
     }
 
-    fun pingTag(eslId: Int, groupId: Int? = null) {
-        val message = listOf(
-            EslCommand.PING.message,
-            addressToken(eslId.toString(), groupId),
-        ).joinToString(SPACE_SEPARATOR)
+    fun pingTag(
+        eslId: Int,
+        groupId: Int? = null,
+    ) {
+        val message =
+            listOf(
+                EslCommand.PING.message,
+                addressToken(eslId.toString(), groupId),
+            ).joinToString(SPACE_SEPARATOR)
         sendWriteCommand(message)
     }
 
     fun disconnectTag() {
-        val message = listOf(
-            EslCommand.DISCONNECT.message,
-        ).joinToString(SPACE_SEPARATOR)
+        val message =
+            listOf(
+                EslCommand.DISCONNECT.message,
+            ).joinToString(SPACE_SEPARATOR)
         sendWriteCommand(message)
     }
 
@@ -95,11 +109,15 @@ class EslCommandManager(
      * CLI: `unassociate <esl_id|all> [-g <group>]` — group is required when the tag
      * is not in the default group (0), otherwise the AP cannot address ESL ID in groups 1–2.
      */
-    fun removeTag(eslId: Int, groupId: Int? = null) {
-        val message = listOf(
-            EslCommand.REMOVE.message,
-            addressToken(eslId.toString(), groupId),
-        ).joinToString(SPACE_SEPARATOR)
+    fun removeTag(
+        eslId: Int,
+        groupId: Int? = null,
+    ) {
+        val message =
+            listOf(
+                EslCommand.REMOVE.message,
+                addressToken(eslId.toString(), groupId),
+            ).joinToString(SPACE_SEPARATOR)
         sendWriteCommand(message)
     }
 
@@ -115,15 +133,16 @@ class EslCommandManager(
          */
         clearPendingTimed: Boolean = false,
     ) {
-        val message = buildString {
-            append(EslCommand.TOGGLE_LED.message).append(SPACE_SEPARATOR)
-            append(if (shouldSubmitStateOn) LED_ON_COMMAND_PARAMETER else LED_OFF_COMMAND_PARAMETER)
-                .append(SPACE_SEPARATOR)
-            append(addressToken(eslId.toString(), groupId))
-            append(timeToken(time))
-            append(delayToken(delayMs))
-            append(clearPendingTimedToken(clearPendingTimed))
-        }
+        val message =
+            buildString {
+                append(EslCommand.TOGGLE_LED.message).append(SPACE_SEPARATOR)
+                append(if (shouldSubmitStateOn) LED_ON_COMMAND_PARAMETER else LED_OFF_COMMAND_PARAMETER)
+                    .append(SPACE_SEPARATOR)
+                append(addressToken(eslId.toString(), groupId))
+                append(timeToken(time))
+                append(delayToken(delayMs))
+                append(clearPendingTimedToken(clearPendingTimed))
+            }
         sendWriteCommand(message)
     }
 
@@ -135,24 +154,29 @@ class EslCommandManager(
         /** Same as [toggleLed] — used by Group Reset LED. */
         clearPendingTimed: Boolean = false,
     ) {
-        val message = buildString {
-            append(EslCommand.TOGGLE_LED.message).append(SPACE_SEPARATOR)
-            append(if (shouldSubmitStateOn) LED_ON_COMMAND_PARAMETER else LED_OFF_COMMAND_PARAMETER)
-                .append(SPACE_SEPARATOR)
-            append(addressToken(ALL_COMMAND_PARAMETER, groupId))
-            append(timeToken(time))
-            append(delayToken(delayMs))
-            append(clearPendingTimedToken(clearPendingTimed))
-        }
+        val message =
+            buildString {
+                append(EslCommand.TOGGLE_LED.message).append(SPACE_SEPARATOR)
+                append(if (shouldSubmitStateOn) LED_ON_COMMAND_PARAMETER else LED_OFF_COMMAND_PARAMETER)
+                    .append(SPACE_SEPARATOR)
+                append(addressToken(ALL_COMMAND_PARAMETER, groupId))
+                append(timeToken(time))
+                append(delayToken(delayMs))
+                append(clearPendingTimedToken(clearPendingTimed))
+            }
         sendWriteCommand(message)
     }
 
-    fun updateTagLedImage(imageIndex: Int, imageFilepath: String) {
-        val message = buildString {
-            append(EslCommand.UPDATE_IMAGE.message).append(SPACE_SEPARATOR)
-            append(imageIndex).append(SPACE_SEPARATOR)
-            append(imageFilepath)
-        }
+    fun updateTagLedImage(
+        imageIndex: Int,
+        imageFilepath: String,
+    ) {
+        val message =
+            buildString {
+                append(EslCommand.UPDATE_IMAGE.message).append(SPACE_SEPARATOR)
+                append(imageIndex).append(SPACE_SEPARATOR)
+                append(imageFilepath)
+            }
         sendWriteCommand(message)
     }
 
@@ -164,18 +188,19 @@ class EslCommandManager(
         time: String? = null,
         delayMs: Long? = null,
     ) {
-        val message = buildString {
-            append(
-                listOf(
-                    EslCommand.DISPLAY_IMAGE.message,
-                    addressToken(eslId.toString(), groupId),
-                    imageIndex,
-                    displayIndex,
-                ).joinToString(SPACE_SEPARATOR),
-            )
-            append(timeToken(time))
-            append(delayToken(delayMs))
-        }
+        val message =
+            buildString {
+                append(
+                    listOf(
+                        EslCommand.DISPLAY_IMAGE.message,
+                        addressToken(eslId.toString(), groupId),
+                        imageIndex,
+                        displayIndex,
+                    ).joinToString(SPACE_SEPARATOR),
+                )
+                append(timeToken(time))
+                append(delayToken(delayMs))
+            }
         sendWriteCommand(message)
     }
 
@@ -186,18 +211,19 @@ class EslCommandManager(
         time: String? = null,
         delayMs: Long? = null,
     ) {
-        val message = buildString {
-            append(
-                listOf(
-                    EslCommand.DISPLAY_IMAGE.message,
-                    addressToken(ALL_COMMAND_PARAMETER, groupId),
-                    imageIndex,
-                    displayIndex,
-                ).joinToString(SPACE_SEPARATOR),
-            )
-            append(timeToken(time))
-            append(delayToken(delayMs))
-        }
+        val message =
+            buildString {
+                append(
+                    listOf(
+                        EslCommand.DISPLAY_IMAGE.message,
+                        addressToken(ALL_COMMAND_PARAMETER, groupId),
+                        imageIndex,
+                        displayIndex,
+                    ).joinToString(SPACE_SEPARATOR),
+                )
+                append(timeToken(time))
+                append(delayToken(delayMs))
+            }
         sendWriteCommand(message)
     }
 
@@ -205,22 +231,28 @@ class EslCommandManager(
      * Cancels pending timed LED/display commands.
      * CLI: `delete_timed <esl_id|all> [-g <group>]` — does not accept `-t`.
      */
-    fun deleteTimed(eslIdOrAll: String, groupId: Int? = null) {
-        val message = listOf(
-            EslCommand.DELETE_TIMED.message,
-            addressToken(eslIdOrAll, groupId),
-        ).joinToString(SPACE_SEPARATOR)
+    fun deleteTimed(
+        eslIdOrAll: String,
+        groupId: Int? = null,
+    ) {
+        val message =
+            listOf(
+                EslCommand.DELETE_TIMED.message,
+                addressToken(eslIdOrAll, groupId),
+            ).joinToString(SPACE_SEPARATOR)
         sendWriteCommand(message)
     }
 
     /** Appends ` -g <id>` when a group filter is provided (CLI parity with iOS). */
-    fun addressToken(eslIdOrAll: String, groupId: Int? = null): String {
-        return if (groupId == null) {
+    fun addressToken(
+        eslIdOrAll: String,
+        groupId: Int? = null,
+    ): String =
+        if (groupId == null) {
             eslIdOrAll
         } else {
             "$eslIdOrAll -g $groupId"
         }
-    }
 
     /** Appends ` -t hh:mm:ss[.f]` when a validated time string is provided. */
     fun timeToken(time: String?): String {
@@ -247,7 +279,10 @@ class EslCommandManager(
             ?.also { gattQueue.queueWrite(it) }
     }
 
-    fun sendImageWrite(data: ByteArray, lastChunk: Boolean = false) {
+    fun sendImageWrite(
+        data: ByteArray,
+        lastChunk: Boolean = false,
+    ) {
         val isLastChunkFlag = (if (lastChunk) 1 else 0).toByte()
         startTimeoutCount()
         eslTransferImageCharacteristic
@@ -255,15 +290,15 @@ class EslCommandManager(
             ?.also { gattQueue.queueWrite(it) }
     }
 
-    private fun getEslControlPointCharacteristic(): BluetoothGattCharacteristic? {
-        return gatt?.getService(GattService.EslDemoService.number)
+    private fun getEslControlPointCharacteristic(): BluetoothGattCharacteristic? =
+        gatt
+            ?.getService(GattService.EslDemoService.number)
             ?.getCharacteristic(GattCharacteristic.EslControlPoint.uuid)
-    }
 
-    private fun getEslTransferImageCharacteristic(): BluetoothGattCharacteristic? {
-        return gatt?.getService(GattService.EslDemoService.number)
+    private fun getEslTransferImageCharacteristic(): BluetoothGattCharacteristic? =
+        gatt
+            ?.getService(GattService.EslDemoService.number)
             ?.getCharacteristic(GattCharacteristic.EslTransferImage.uuid)
-    }
 
     companion object {
         private const val SPACE_SEPARATOR = " "

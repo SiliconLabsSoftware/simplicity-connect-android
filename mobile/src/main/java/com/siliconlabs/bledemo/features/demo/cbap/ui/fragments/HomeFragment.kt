@@ -50,15 +50,19 @@ class HomeFragment : Fragment() {
     }
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
     ): View {
         Timber.i("HomeFragment: onCreateView called")
         _binding = FragmentCbapHomeBinding.inflate(inflater, container, false)
         return binding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         Timber.i("HomeFragment: onViewCreated called")
         (activity as CbapDemoActivity).showAddCertificateIcon()
@@ -70,19 +74,21 @@ class HomeFragment : Fragment() {
             adapter = chatAdapter
         }
 
-        connectedDevicesAdapter = ConnectedDevicesAdapter(
-            onDeviceClick = { device ->
-                mainViewModel.sendDigitalCommandToggle(device.macAddress)
-                Timber.i("Connected device chip clicked: toggle ${device.macAddress}")
-            },
-            onDeviceLongClick = { device, anchor -> showDeviceContextMenu(device, anchor) },
-        )
+        connectedDevicesAdapter =
+            ConnectedDevicesAdapter(
+                onDeviceClick = { device ->
+                    mainViewModel.sendDigitalCommandToggle(device.macAddress)
+                    Timber.i("Connected device chip clicked: toggle ${device.macAddress}")
+                },
+                onDeviceLongClick = { device, anchor -> showDeviceContextMenu(device, anchor) },
+            )
         binding.rvConnectedDevices.apply {
-            layoutManager = FlexboxLayoutManager(requireContext()).apply {
-                flexDirection = FlexDirection.ROW
-                flexWrap = FlexWrap.WRAP
-                justifyContent = JustifyContent.FLEX_START
-            }
+            layoutManager =
+                FlexboxLayoutManager(requireContext()).apply {
+                    flexDirection = FlexDirection.ROW
+                    flexWrap = FlexWrap.WRAP
+                    justifyContent = JustifyContent.FLEX_START
+                }
             adapter = connectedDevicesAdapter
         }
 
@@ -159,13 +165,15 @@ class HomeFragment : Fragment() {
                         Timber.i("HomeFragment: start advertising event received")
                         val started = mainViewModel.startPeripheral("CBAP")
                         updateActionButtonsForMode(
-                            if (started) MainViewModel.Mode.ADVERTISING
-                            else mainViewModel.currentMode.value,
+                            if (started) {
+                                MainViewModel.Mode.ADVERTISING
+                            } else {
+                                mainViewModel.currentMode.value
+                            },
                         )
                         updateCentralConnectedPanel(mainViewModel.connectedCentral.value)
                     }
                 }
-
 
                 launch {
                     mainViewModel.connectedCentral.collect { device ->
@@ -174,10 +182,11 @@ class HomeFragment : Fragment() {
                 }
                 launch {
                     mainViewModel.uiLogs.collect { log ->
-                        if (log.isHighlight)
+                        if (log.isHighlight) {
                             messageViewModel.deviceAddMessage(log.message)
-                        else
+                        } else {
                             messageViewModel.appAddMessage(log.message)
+                        }
                     }
                 }
                 launch {
@@ -231,6 +240,7 @@ class HomeFragment : Fragment() {
                 binding.btnScanDevice.isEnabled = false
                 binding.btnScanDevice.setText(R.string.cbap_home_fragment_scan_device)
             }
+
             MainViewModel.Mode.SCANNING -> {
                 binding.btnStartAdv.isEnabled = false
                 binding.btnStartAdv.setText(R.string.cbap_home_fragment_start_adv)
@@ -238,6 +248,7 @@ class HomeFragment : Fragment() {
                 binding.btnScanDevice.isEnabled = true
                 binding.btnScanDevice.setText(R.string.cbap_home_fragment_stop_scan)
             }
+
             MainViewModel.Mode.IDLE -> {
                 binding.btnStartAdv.isEnabled = !hasCentralRolePeers
                 binding.btnStartAdv.setText(R.string.cbap_home_fragment_start_adv)
@@ -249,14 +260,19 @@ class HomeFragment : Fragment() {
 
     /** Stops an ongoing scan: closes the device picker (which stops BLE scanning). */
     private fun stopScan() {
-        val picker = requireActivity().supportFragmentManager
-            .findFragmentByTag(SCAN_DIALOG_TAG) as? DialogFragment
+        val picker =
+            requireActivity()
+                .supportFragmentManager
+                .findFragmentByTag(SCAN_DIALOG_TAG) as? DialogFragment
         picker?.dismissAllowingStateLoss()
         mainViewModel.onScanDialogCancelled()
     }
 
     /** Long-press on a connected device chip: context menu with Disconnect. */
-    private fun showDeviceContextMenu(device: ConnectedDeviceUi, anchor: View) {
+    private fun showDeviceContextMenu(
+        device: ConnectedDeviceUi,
+        anchor: View,
+    ) {
         PopupMenu(requireContext(), anchor).apply {
             menu.add(R.string.cbap_disconnect_device)
             setOnMenuItemClickListener {

@@ -25,25 +25,26 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class TestFragment : Fragment() {
-
     private val binding by viewBinding(FragmentTestBinding::bind)
     private val reliabilityViewModel: StressTestViewModel by activityViewModels()
 
-    private val pageChangeCallback = object : ViewPager2.OnPageChangeCallback() {
-        override fun onPageSelected(position: Int) {
-            reliabilityViewModel.setTestPagerIndex(position)
+    private val pageChangeCallback =
+        object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                reliabilityViewModel.setTestPagerIndex(position)
+            }
         }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?,
-    ): View {
-        return inflater.inflate(R.layout.fragment_test, container, false)
-    }
+    ): View = inflater.inflate(R.layout.fragment_test, container, false)
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         activity?.title = getString(R.string.main_navigation_test_title)
 
@@ -51,11 +52,12 @@ class TestFragment : Fragment() {
         // Tabs switch only via TabLayout click — disable swipe between IOP / Reliability.
         binding.testViewPager2.isUserInputEnabled = false
         TabLayoutMediator(binding.testTabLayout, binding.testViewPager2) { tab, position ->
-            tab.text = when (position) {
-                0 -> getString(R.string.tab_iop_test)
-                1 -> getString(R.string.tab_reliability_test)
-                else -> null
-            }
+            tab.text =
+                when (position) {
+                    0 -> getString(R.string.tab_iop_test)
+                    1 -> getString(R.string.tab_reliability_test)
+                    else -> null
+                }
         }.attach()
 
         binding.testViewPager2.registerOnPageChangeCallback(pageChangeCallback)
@@ -110,12 +112,11 @@ class TestFragment : Fragment() {
     private inner class TestPagerAdapter : FragmentStateAdapter(this) {
         override fun getItemCount() = 2
 
-        override fun createFragment(position: Int): Fragment {
-            return when (position) {
+        override fun createFragment(position: Int): Fragment =
+            when (position) {
                 0 -> IopTestLandingFragment()
                 1 -> ReliabilityTestFragment()
                 else -> IopTestLandingFragment()
             }
-        }
     }
 }

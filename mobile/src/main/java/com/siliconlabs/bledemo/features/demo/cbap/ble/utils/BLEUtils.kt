@@ -15,10 +15,11 @@ import java.util.*
 object BLEUtils {
     val CLIENT_CHARACTERISTIC_CONFIG_DESCRIPTOR: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
-    private fun setNotificationForCharacteristic(gatt: BluetoothGatt,
-                                                 characteristic: BluetoothGattCharacteristic?,
-                                                 gattDescriptor: UUID?,
-                                                 value: Notifications
+    private fun setNotificationForCharacteristic(
+        gatt: BluetoothGatt,
+        characteristic: BluetoothGattCharacteristic?,
+        gattDescriptor: UUID?,
+        value: Notifications,
     ): Boolean {
         var written = false
         if (characteristic != null) {
@@ -27,7 +28,7 @@ object BLEUtils {
             }
             val descriptor = characteristic.getDescriptor(gattDescriptor)
             if (descriptor != null) {
-                //writing this descriptor causes the device to send updates
+                // writing this descriptor causes the device to send updates
                 descriptor.value = value.descriptorValue
                 written = gatt.writeDescriptor(descriptor)
             }
@@ -36,17 +37,17 @@ object BLEUtils {
         return false
     }
 
-    fun setNotificationForCharacteristic(gatt: BluetoothGatt,
-                                         characteristic: BluetoothGattCharacteristic?,
-                                         value: Notifications
-    ): Boolean {
-        return setNotificationForCharacteristic(
+    fun setNotificationForCharacteristic(
+        gatt: BluetoothGatt,
+        characteristic: BluetoothGattCharacteristic?,
+        value: Notifications,
+    ): Boolean =
+        setNotificationForCharacteristic(
             gatt,
             characteristic,
             CLIENT_CHARACTERISTIC_CONFIG_DESCRIPTOR,
-            value
+            value,
         )
-    }
 
     /**
      * Set a Notification Setting for The Matching Characteristic of a Service
@@ -58,11 +59,12 @@ object BLEUtils {
      * @param value              The exact setting we are setting
      * @return Whether the instruction to write passed or failed.
      */
-    fun setNotificationForCharacteristic(gatt: BluetoothGatt,
-                                         gattService: CBAPGattService?,
-                                         gattCharacteristic: CBAPGattCharacteristic?,
-                                         gattDescriptor: UUID?,
-                                         value: Notifications
+    fun setNotificationForCharacteristic(
+        gatt: BluetoothGatt,
+        gattService: CBAPGattService?,
+        gattCharacteristic: CBAPGattCharacteristic?,
+        gattDescriptor: UUID?,
+        value: Notifications,
     ): Boolean {
         var written = false
         val services = gatt.services
@@ -72,7 +74,7 @@ object BLEUtils {
                 gatt.setCharacteristicNotification(characteristic, value.isEnabled)
                 val descriptor = characteristic.getDescriptor(gattDescriptor)
                 if (descriptor != null) {
-                    //writing this descriptor causes the device to send updates
+                    // writing this descriptor causes the device to send updates
                     descriptor.value = value.descriptorValue
                     written = gatt.writeDescriptor(descriptor)
                 }
@@ -91,19 +93,19 @@ object BLEUtils {
      * @param value          The exact setting we are setting
      * @return Whether the instruction to write passed or failed.
      */
-    fun setNotificationForCharacteristic(gatt: BluetoothGatt,
-                                         service: CBAPGattService?,
-                                         characteristic: CBAPGattCharacteristic?,
-                                         value: Notifications
-    ): Boolean {
-        return setNotificationForCharacteristic(
+    fun setNotificationForCharacteristic(
+        gatt: BluetoothGatt,
+        service: CBAPGattService?,
+        characteristic: CBAPGattCharacteristic?,
+        value: Notifications,
+    ): Boolean =
+        setNotificationForCharacteristic(
             gatt,
             service,
             characteristic,
             CLIENT_CHARACTERISTIC_CONFIG_DESCRIPTOR,
-            value
+            value,
         )
-    }
 
     /**
      * Search for a specific characteristic given a BluetoothGattService
@@ -113,9 +115,11 @@ object BLEUtils {
      * @param targetCharacteristic the characteristic you're looking for
      * @return the characteristic, if it's found - null otherwise
      */
-    private fun getCharacteristic(service: BluetoothGattService?,
-                                  targetService: CBAPGattService?,
-                                  targetCharacteristic: CBAPGattCharacteristic?): BluetoothGattCharacteristic? {
+    private fun getCharacteristic(
+        service: BluetoothGattService?,
+        targetService: CBAPGattService?,
+        targetCharacteristic: CBAPGattCharacteristic?,
+    ): BluetoothGattCharacteristic? {
         if (service == null || targetService == null || targetCharacteristic == null) {
             return null
         }
@@ -134,10 +138,12 @@ object BLEUtils {
         return null
     }
 
-    fun writeForCharacteristic(gatt: BluetoothGatt,
-                               gattService: CBAPGattService?,
-                               gattCharacteristic: CBAPGattCharacteristic?,
-                               value: ByteArray?): Boolean {
+    fun writeForCharacteristic(
+        gatt: BluetoothGatt,
+        gattService: CBAPGattService?,
+        gattCharacteristic: CBAPGattCharacteristic?,
+        value: ByteArray?,
+    ): Boolean {
         val services = gatt.services
         for (service in services) {
             val characteristic = getCharacteristic(service, gattService, gattCharacteristic)
@@ -149,10 +155,12 @@ object BLEUtils {
         return false
     }
 
-    fun writeForCharacteristicWithoutResponse(gatt: BluetoothGatt,
-                                              gattService: CBAPGattService?,
-                                              gattCharacteristic: CBAPGattCharacteristic?,
-                                              value: ByteArray?): Boolean {
+    fun writeForCharacteristicWithoutResponse(
+        gatt: BluetoothGatt,
+        gattService: CBAPGattService?,
+        gattCharacteristic: CBAPGattCharacteristic?,
+        value: ByteArray?,
+    ): Boolean {
         val services = gatt.services
         for (service in services) {
             val characteristic = getCharacteristic(service, gattService, gattCharacteristic)
@@ -165,9 +173,11 @@ object BLEUtils {
         return false
     }
 
-    fun readForCharacteristic(gatt: BluetoothGatt,
-                              gattService: CBAPGattService?,
-                              gattCharacteristic: CBAPGattCharacteristic?): Boolean {
+    fun readForCharacteristic(
+        gatt: BluetoothGatt,
+        gattService: CBAPGattService?,
+        gattCharacteristic: CBAPGattCharacteristic?,
+    ): Boolean {
         val services = gatt.services
         for (service in services) {
             val characteristic = getCharacteristic(service, gattService, gattCharacteristic)
@@ -188,10 +198,12 @@ object BLEUtils {
      * @param value          The data to send
      * @return true if indication was queued successfully, false otherwise
      */
-    fun sendIndication(gattServer: BluetoothGattServer,
-                       device: BluetoothDevice,
-                       characteristic: BluetoothGattCharacteristic,
-                       value: ByteArray): Boolean {
+    fun sendIndication(
+        gattServer: BluetoothGattServer,
+        device: BluetoothDevice,
+        characteristic: BluetoothGattCharacteristic,
+        value: ByteArray,
+    ): Boolean {
         characteristic.value = value
         return gattServer.notifyCharacteristicChanged(device, characteristic, true)
     }
@@ -206,10 +218,12 @@ object BLEUtils {
      * @param value          The data to send
      * @return true if notification was queued successfully, false otherwise
      */
-    fun sendNotification(gattServer: BluetoothGattServer,
-                         device: BluetoothDevice,
-                         characteristic: BluetoothGattCharacteristic,
-                         value: ByteArray): Boolean {
+    fun sendNotification(
+        gattServer: BluetoothGattServer,
+        device: BluetoothDevice,
+        characteristic: BluetoothGattCharacteristic,
+        value: ByteArray,
+    ): Boolean {
         characteristic.value = value
         return gattServer.notifyCharacteristicChanged(device, characteristic, false)
     }
@@ -223,10 +237,12 @@ object BLEUtils {
      * @param value          The data to send
      * @return number of devices that indication was successfully queued for
      */
-    fun sendIndicationToAll(gattServer: BluetoothGattServer,
-                            devices: Set<BluetoothDevice>,
-                            characteristic: BluetoothGattCharacteristic,
-                            value: ByteArray): Int {
+    fun sendIndicationToAll(
+        gattServer: BluetoothGattServer,
+        devices: Set<BluetoothDevice>,
+        characteristic: BluetoothGattCharacteristic,
+        value: ByteArray,
+    ): Int {
         characteristic.value = value
         var successCount = 0
         for (device in devices) {
@@ -246,10 +262,12 @@ object BLEUtils {
      * @param value          The data to send
      * @return number of devices that notification was successfully queued for
      */
-    fun sendNotificationToAll(gattServer: BluetoothGattServer,
-                              devices: Set<BluetoothDevice>,
-                              characteristic: BluetoothGattCharacteristic,
-                              value: ByteArray): Int {
+    fun sendNotificationToAll(
+        gattServer: BluetoothGattServer,
+        devices: Set<BluetoothDevice>,
+        characteristic: BluetoothGattCharacteristic,
+        value: ByteArray,
+    ): Int {
         characteristic.value = value
         var successCount = 0
         for (device in devices) {
@@ -266,9 +284,8 @@ object BLEUtils {
      * @param characteristic The characteristic to check
      * @return true if indication is supported
      */
-    fun supportsIndication(characteristic: BluetoothGattCharacteristic): Boolean {
-        return (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0
-    }
+    fun supportsIndication(characteristic: BluetoothGattCharacteristic): Boolean =
+        (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0
 
     /**
      * Check if a characteristic supports notification
@@ -276,9 +293,8 @@ object BLEUtils {
      * @param characteristic The characteristic to check
      * @return true if notification is supported
      */
-    fun supportsNotification(characteristic: BluetoothGattCharacteristic): Boolean {
-        return (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0
-    }
+    fun supportsNotification(characteristic: BluetoothGattCharacteristic): Boolean =
+        (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0
 
     /**
      * Check if CCCD is enabled for indication
@@ -286,9 +302,8 @@ object BLEUtils {
      * @param cccdValue The CCCD descriptor value
      * @return true if indication is enabled
      */
-    fun isIndicationEnabled(cccdValue: ByteArray?): Boolean {
-        return cccdValue?.contentEquals(BluetoothGattDescriptor.ENABLE_INDICATION_VALUE) == true
-    }
+    fun isIndicationEnabled(cccdValue: ByteArray?): Boolean =
+        cccdValue?.contentEquals(BluetoothGattDescriptor.ENABLE_INDICATION_VALUE) == true
 
     /**
      * Check if CCCD is enabled for notification
@@ -296,9 +311,8 @@ object BLEUtils {
      * @param cccdValue The CCCD descriptor value
      * @return true if notification is enabled
      */
-    fun isNotificationEnabled(cccdValue: ByteArray?): Boolean {
-        return cccdValue?.contentEquals(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == true
-    }
+    fun isNotificationEnabled(cccdValue: ByteArray?): Boolean =
+        cccdValue?.contentEquals(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == true
 
     /**
      * Check if CCCD is enabled for either indication or notification
@@ -306,16 +320,12 @@ object BLEUtils {
      * @param cccdValue The CCCD descriptor value
      * @return true if either indication or notification is enabled
      */
-    fun isIndicationOrNotificationEnabled(cccdValue: ByteArray?): Boolean {
-        return isIndicationEnabled(cccdValue) || isNotificationEnabled(cccdValue)
-    }
+    fun isIndicationOrNotificationEnabled(cccdValue: ByteArray?): Boolean =
+        isIndicationEnabled(cccdValue) || isNotificationEnabled(cccdValue)
 
-    fun supportsNotify(characteristic: BluetoothGattCharacteristic): Boolean {
-        return characteristic.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY > 0
-    }
+    fun supportsNotify(characteristic: BluetoothGattCharacteristic): Boolean =
+        characteristic.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY > 0
 
-    fun supportsIndicate(characteristic: BluetoothGattCharacteristic): Boolean {
-        return characteristic.properties and BluetoothGattCharacteristic.PROPERTY_INDICATE > 0
-    }
+    fun supportsIndicate(characteristic: BluetoothGattCharacteristic): Boolean =
+        characteristic.properties and BluetoothGattCharacteristic.PROPERTY_INDICATE > 0
 }
-

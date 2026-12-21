@@ -5,7 +5,7 @@ import java.util.Locale
 data class AdStructureField(
     val typeCode: Int,
     val typeName: String,
-    val dataLength: Int
+    val dataLength: Int,
 )
 
 data class BleAdvertisementStructure(
@@ -14,7 +14,7 @@ data class BleAdvertisementStructure(
     val serviceUuids: List<String>,
     val manufacturerCompanyIds: List<String>,
     val flagsValue: Int?,
-    val txPowerLevel: Int?
+    val txPowerLevel: Int?,
 ) {
     val adTypeSummary: String
         get() = fields.joinToString(", ") { "${it.typeName} (${it.dataLength} B)" }
@@ -37,20 +37,21 @@ data class BleAdvertisementStructure(
         private const val TYPE_SERVICE_DATA = 0x16
         private const val TYPE_MANUFACTURER = 0xFF
 
-        private val TYPE_NAMES = mapOf(
-            TYPE_FLAGS to "Flags",
-            TYPE_UUID16_INCOMPLETE to "Incomplete UUID16",
-            TYPE_UUID16_COMPLETE to "Complete UUID16",
-            TYPE_UUID32_INCOMPLETE to "Incomplete UUID32",
-            TYPE_UUID32_COMPLETE to "Complete UUID32",
-            TYPE_UUID128_INCOMPLETE to "Incomplete UUID128",
-            TYPE_UUID128_COMPLETE to "Complete UUID128",
-            0x08 to "Short Name",
-            0x09 to "Complete Name",
-            TYPE_TX_POWER to "Tx Power",
-            TYPE_SERVICE_DATA to "Service Data",
-            TYPE_MANUFACTURER to "Manufacturer Data"
-        )
+        private val TYPE_NAMES =
+            mapOf(
+                TYPE_FLAGS to "Flags",
+                TYPE_UUID16_INCOMPLETE to "Incomplete UUID16",
+                TYPE_UUID16_COMPLETE to "Complete UUID16",
+                TYPE_UUID32_INCOMPLETE to "Incomplete UUID32",
+                TYPE_UUID32_COMPLETE to "Complete UUID32",
+                TYPE_UUID128_INCOMPLETE to "Incomplete UUID128",
+                TYPE_UUID128_COMPLETE to "Complete UUID128",
+                0x08 to "Short Name",
+                0x09 to "Complete Name",
+                TYPE_TX_POWER to "Tx Power",
+                TYPE_SERVICE_DATA to "Service Data",
+                TYPE_MANUFACTURER to "Manufacturer Data",
+            )
 
         fun from(scanRecord: ByteArray?): BleAdvertisementStructure? {
             if (scanRecord == null || scanRecord.isEmpty()) return null
@@ -75,23 +76,36 @@ data class BleAdvertisementStructure(
                 fields.add(AdStructureField(type, typeName, dataLength))
 
                 when (type) {
-                    TYPE_FLAGS -> if (dataLength >= 1) {
-                        flagsValue = scanRecord[dataStart].toInt() and 0xFF
+                    TYPE_FLAGS -> {
+                        if (dataLength >= 1) {
+                            flagsValue = scanRecord[dataStart].toInt() and 0xFF
+                        }
                     }
+
                     TYPE_UUID16_INCOMPLETE, TYPE_UUID16_COMPLETE -> {
                         parseUuid16List(scanRecord, dataStart, dataLength, serviceUuids)
                     }
-                    TYPE_SERVICE_DATA -> if (dataLength >= 2) {
-                        val uuid = formatUuid16(scanRecord[dataStart], scanRecord[dataStart + 1])
-                        serviceUuids.add(uuid)
+
+                    TYPE_SERVICE_DATA -> {
+                        if (dataLength >= 2) {
+                            val uuid = formatUuid16(scanRecord[dataStart], scanRecord[dataStart + 1])
+                            serviceUuids.add(uuid)
+                        }
                     }
-                    TYPE_MANUFACTURER -> if (dataLength >= 2) {
-                        val companyId = (scanRecord[dataStart + 1].toInt() and 0xFF shl 8) or
-                            (scanRecord[dataStart].toInt() and 0xFF)
-                        manufacturerIds.add(String.format(Locale.US, "0x%04X", companyId))
+
+                    TYPE_MANUFACTURER -> {
+                        if (dataLength >= 2) {
+                            val companyId =
+                                (scanRecord[dataStart + 1].toInt() and 0xFF shl 8) or
+                                    (scanRecord[dataStart].toInt() and 0xFF)
+                            manufacturerIds.add(String.format(Locale.US, "0x%04X", companyId))
+                        }
                     }
-                    TYPE_TX_POWER -> if (dataLength >= 1) {
-                        txPowerLevel = scanRecord[dataStart].toInt()
+
+                    TYPE_TX_POWER -> {
+                        if (dataLength >= 1) {
+                            txPowerLevel = scanRecord[dataStart].toInt()
+                        }
                     }
                 }
 
@@ -104,7 +118,7 @@ data class BleAdvertisementStructure(
                 serviceUuids = serviceUuids.toList(),
                 manufacturerCompanyIds = manufacturerIds.toList(),
                 flagsValue = flagsValue,
-                txPowerLevel = txPowerLevel
+                txPowerLevel = txPowerLevel,
             )
         }
 
@@ -112,7 +126,7 @@ data class BleAdvertisementStructure(
             scanRecord: ByteArray,
             dataStart: Int,
             dataLength: Int,
-            serviceUuids: MutableSet<String>
+            serviceUuids: MutableSet<String>,
         ) {
             var offset = 0
             while (offset + 1 < dataLength) {
@@ -121,13 +135,15 @@ data class BleAdvertisementStructure(
             }
         }
 
-        private fun formatUuid16(lsb: Byte, msb: Byte): String {
-            return String.format(
+        private fun formatUuid16(
+            lsb: Byte,
+            msb: Byte,
+        ): String =
+            String.format(
                 Locale.US,
                 "0x%02X%02X",
                 msb.toInt() and 0xFF,
-                lsb.toInt() and 0xFF
+                lsb.toInt() and 0xFF,
             )
-        }
     }
 }

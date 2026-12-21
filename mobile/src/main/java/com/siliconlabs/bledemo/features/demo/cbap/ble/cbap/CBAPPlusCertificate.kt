@@ -57,7 +57,7 @@ class CBAPPlusCertificate {
                 Timber.i("[CBAP] Optional root check of factory certificate: $rooted")
             }
             Timber.i(
-                "[CBAP] Local materials factory=${factory.size} batch=${batch.size} device=${device.size} root=${root?.size ?: 0}"
+                "[CBAP] Local materials factory=${factory.size} batch=${batch.size} device=${device.size} root=${root?.size ?: 0}",
             )
             true
         }.getOrElse {
@@ -110,9 +110,13 @@ class CBAPPlusCertificate {
         remoteDevicePubKey = null
     }
 
-    private fun readDer(context: Context, uri: android.net.Uri): ByteArray {
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error("Failed to read $uri")
+    private fun readDer(
+        context: Context,
+        uri: android.net.Uri,
+    ): ByteArray {
+        val bytes =
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: error("Failed to read $uri")
         return pemOrDerToDer(bytes)
     }
 
@@ -120,13 +124,18 @@ class CBAPPlusCertificate {
         fun pemOrDerToDer(bytes: ByteArray): ByteArray {
             val text = bytes.toString(Charsets.ISO_8859_1)
             if (!text.contains("BEGIN CERTIFICATE")) return bytes
-            val cleaned = text.replace("-----BEGIN CERTIFICATE-----", "")
-                .replace("-----END CERTIFICATE-----", "")
-                .replace("\\s".toRegex(), "")
+            val cleaned =
+                text
+                    .replace("-----BEGIN CERTIFICATE-----", "")
+                    .replace("-----END CERTIFICATE-----", "")
+                    .replace("\\s".toRegex(), "")
             return Base64.decode(cleaned, Base64.DEFAULT)
         }
 
-        fun issuedBy(childDer: ByteArray, issuerDer: ByteArray) {
+        fun issuedBy(
+            childDer: ByteArray,
+            issuerDer: ByteArray,
+        ) {
             val certificates = CertificateFactory.getInstance("X.509")
             val child = certificates.generateCertificate(ByteArrayInputStream(childDer)) as X509Certificate
             val issuer = certificates.generateCertificate(ByteArrayInputStream(issuerDer)) as X509Certificate

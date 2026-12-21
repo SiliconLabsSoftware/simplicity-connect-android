@@ -54,6 +54,8 @@ import com.siliconlabs.bledemo.features.demo.wifi_commissioning.activities.WifiC
 import com.siliconlabs.bledemo.utils.AppUtil
 import com.siliconlabs.bledemo.utils.CustomToastManager
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.json.JSONException
 import org.json.JSONObject
 import timber.log.Timber
@@ -63,14 +65,14 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-
 
 @AndroidEntryPoint
-class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, ActivityLogHost {
-
+class AWSIOTDemoActivity :
+    AppCompatActivity(),
+    OnMqttGridItemClickListener,
+    ActivityLogHost {
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
     private lateinit var backPressedCallback: OnBackPressedCallback
     private val messageTimeoutMillis: Long = 60000L
@@ -107,35 +109,35 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
     private var isLogVisible = false
     private var sessionDeviceLabel: String? = null
 
-    private val mqttMessagesObserver = Observer<String> { payload ->
-        if (payload.isBlank()) return@Observer
+    private val mqttMessagesObserver =
+        Observer<String> { payload ->
+            if (payload.isBlank()) return@Observer
 
-        timeoutRunnable?.let { runnable -> handler.removeCallbacks(runnable) }
+            timeoutRunnable?.let { runnable -> handler.removeCallbacks(runnable) }
 
-        val logKey = sessionLogKey
-        val topic = subscribeTopic.ifBlank { getString(R.string.unknown) }
-        val payloadSize = payload.toByteArray(Charsets.UTF_8).size
-        logKey?.let { key ->
-            activityLogRepository.addAwsIotMqttMessageReceivedEntry(key, topic, payloadSize)
-        }
-
-        if (!isValidJsonObject(payload)) {
+            val logKey = sessionLogKey
+            val topic = subscribeTopic.ifBlank { getString(R.string.unknown) }
+            val payloadSize = payload.toByteArray(Charsets.UTF_8).size
             logKey?.let { key ->
-                activityLogRepository.addAwsIotMqttDecodeFailedEntry(key)
-                refreshVisibleLogFragment()
+                activityLogRepository.addAwsIotMqttMessageReceivedEntry(key, topic, payloadSize)
             }
-            return@Observer
+
+            if (!isValidJsonObject(payload)) {
+                logKey?.let { key ->
+                    activityLogRepository.addAwsIotMqttDecodeFailedEntry(key)
+                    refreshVisibleLogFragment()
+                }
+                return@Observer
+            }
+
+            removeProgress()
+            Log.e("AWS DEMO ACTIVITY", "AWS IOT MESSAGES$payload")
+            refreshVisibleLogFragment()
+
+            runOnUiThread {
+                updateGrid(JSONObject(payload))
+            }
         }
-
-        removeProgress()
-        Log.e("AWS DEMO ACTIVITY", "AWS IOT MESSAGES$payload")
-        refreshVisibleLogFragment()
-
-        runOnUiThread {
-            updateGrid(JSONObject(payload))
-        }
-    }
-
 
     companion object {
         private const val PREFS_NAME = "MqttPrefs"
@@ -150,14 +152,13 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         const val EXTRA_ACTIVITY_LOG_SESSION_START_TIME = "extra_activity_log_session_start_time"
         const val EXTRA_DEVICE_NAME = "extra_device_name"
 
-        fun isValidJsonObject(jsonString: String): Boolean {
-            return try {
+        fun isValidJsonObject(jsonString: String): Boolean =
+            try {
                 JSONObject(jsonString)
                 true // Parsing succeeded, it's valid JSON
             } catch (e: JSONException) {
                 false // Parsing failed, it's not valid JSON
             }
-        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -171,7 +172,7 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         actionBar.setDisplayHomeAsUpEnabled(true)
         actionBar?.title = getString(R.string.aws_dashboard)
         actionBar?.setBackgroundDrawable(
-            ColorDrawable(ContextCompat.getColor(this, R.color.aws_iot_demo_toolbar))
+            ColorDrawable(ContextCompat.getColor(this, R.color.aws_iot_demo_toolbar)),
         )
         sharedPreferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         beginActivityLogSessionIfNeeded()
@@ -189,19 +190,20 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
     }
 
     private fun setupBackNavigation() {
-        backPressedCallback = object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@AWSIOTDemoActivity,
-                        binding.logFragmentContainer,
-                        this@AWSIOTDemoActivity,
-                    )
-                    return
+        backPressedCallback =
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@AWSIOTDemoActivity,
+                            binding.logFragmentContainer,
+                            this@AWSIOTDemoActivity,
+                        )
+                        return
+                    }
+                    finishDemo(END_REASON_USER_EXIT)
                 }
-                finishDemo(END_REASON_USER_EXIT)
             }
-        }
         onBackPressedDispatcher.addCallback(this, backPressedCallback)
     }
 
@@ -210,10 +212,11 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         if (intent.getBooleanExtra(EXTRA_FROM_WIFI_COMMISSIONING, false)) {
             currentSessionId = intent.getStringExtra(EXTRA_ACTIVITY_LOG_SESSION_ID)
             sessionLogKey = intent.getStringExtra(EXTRA_ACTIVITY_LOG_KEY)
-            sessionStartTime = intent.getLongExtra(
-                EXTRA_ACTIVITY_LOG_SESSION_START_TIME,
-                System.currentTimeMillis(),
-            )
+            sessionStartTime =
+                intent.getLongExtra(
+                    EXTRA_ACTIVITY_LOG_SESSION_START_TIME,
+                    System.currentTimeMillis(),
+                )
             sessionDeviceLabel = intent.getStringExtra(EXTRA_DEVICE_NAME)
             sessionLogKey?.let { key ->
                 activityLogRepository.addAwsIotDashboardReadyEntry(key)
@@ -241,9 +244,7 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         }
     }
 
-    private fun certificateFileName(): String {
-        return AwsIotLogValueFormatter.certificateDisplayName(p12FilePath)
-    }
+    private fun certificateFileName(): String = AwsIotLogValueFormatter.certificateDisplayName(p12FilePath)
 
     private fun showActivityLog() {
         beginActivityLogSessionIfNeeded()
@@ -309,14 +310,17 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
             message.contains("Publish failed", ignoreCase = true) -> {
                 activityLogRepository.addAwsIotPublishFailedEntry(logKey, message)
             }
+
             message.contains("Subscription failed", ignoreCase = true) ||
                 message.contains("subscription", ignoreCase = true) -> {
                 activityLogRepository.addAwsIotSubscribeFailedEntry(logKey, message)
             }
+
             message.contains("Connection lost", ignoreCase = true) ||
                 message.contains("Connection Lost", ignoreCase = true) -> {
                 activityLogRepository.addAwsIotConnectionLostEntry(logKey, message)
             }
+
             else -> {
                 activityLogRepository.addAwsIotConnectionFailedEntry(logKey, message)
             }
@@ -336,27 +340,27 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         if (!activityLogRepository.hasDemoStoppedEntry(logKey)) {
             activityLogRepository.addDemoStoppedEntry(logKey, demoStoppedDescription())
         }
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.AWS_IOT,
-            demoName = awsIotDemoName(),
-            deviceName = sessionDeviceLabel ?: getString(R.string.unknown),
-            deviceAddress = logKey,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.AWS_IOT,
+                demoName = awsIotDemoName(),
+                deviceName = sessionDeviceLabel ?: getString(R.string.unknown),
+                deviceAddress = logKey,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
 
-    private fun demoStoppedDescription(): String {
-        return getString(
+    private fun demoStoppedDescription(): String =
+        getString(
             R.string.activity_log_demo_stopped_description,
             awsIotDemoName(),
         )
-    }
 
     private fun awsIotDemoName(): String = getString(R.string.aws_iot_demo_title)
 
@@ -395,145 +399,145 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
     }
 
     private fun initObservers() {
-
-
-        mqttViewModel.connectionResult.observe(this, Observer { result ->
-            when (result) {
-                is ConnectionResult.Connecting -> {
-                    logMqttConnecting()
-                    startAwsInitialLoadProgress()
-                    showProgressDialog(getString(R.string.connecting_to_aws))
-                }
-
-                is ConnectionResult.Connected -> {
-                    AwsIotSessionState.isMqttConnected = true
-                    startAwsInitialLoadProgress()
-                    removeProgress()
-                    runOnUiThread {
-                        CustomToastManager.show(
-                            this,
-                            getString(R.string.connection_successful), 5000
-                        )
-
+        mqttViewModel.connectionResult.observe(
+            this,
+            Observer { result ->
+                when (result) {
+                    is ConnectionResult.Connecting -> {
+                        logMqttConnecting()
+                        startAwsInitialLoadProgress()
+                        showProgressDialog(getString(R.string.connecting_to_aws))
                     }
 
-
-                }
-
-                is ConnectionResult.Error -> {
-                    AwsIotSessionState.isMqttConnected = false
-                    logConnectionError(result.message)
-                    cancelAwsInitialLoadProgress()
-                    mqttViewModel.mqttMessages.removeObserver(mqttMessagesObserver)
-                    // Handle the error
-                    println("Connection Error: ${result.message}")
-                    result.throwable?.printStackTrace() // Print the stack trace for debugging
-                    DynamicToast.makeError(this, result.message, 5000).show()
-                    runOnUiThread {
-                        if (result.message.contains(
-                                "MqttException",
-                                false
-                            ) or result.message.contains(
-                                getString(
-                                    R.string.subscription_failed
-                                ), false
+                    is ConnectionResult.Connected -> {
+                        AwsIotSessionState.isMqttConnected = true
+                        startAwsInitialLoadProgress()
+                        removeProgress()
+                        runOnUiThread {
+                            CustomToastManager.show(
+                                this,
+                                getString(R.string.connection_successful),
+                                5000,
                             )
-                        ) {
-                            removeProgress()
-                            CustomToastManager.show(this, result.message, 5000)
-                            // showMqttTopicDialog()
-                            initAWSConfigure()
-                        } else {
-                            CustomToastManager.show(this, result.message, 5000)
                         }
+                    }
 
+                    is ConnectionResult.Error -> {
+                        AwsIotSessionState.isMqttConnected = false
+                        logConnectionError(result.message)
+                        cancelAwsInitialLoadProgress()
+                        mqttViewModel.mqttMessages.removeObserver(mqttMessagesObserver)
+                        // Handle the error
+                        println("Connection Error: ${result.message}")
+                        result.throwable?.printStackTrace() // Print the stack trace for debugging
+                        DynamicToast.makeError(this, result.message, 5000).show()
+                        runOnUiThread {
+                            if (result.message.contains(
+                                    "MqttException",
+                                    false,
+                                ) or
+                                result.message.contains(
+                                    getString(
+                                        R.string.subscription_failed,
+                                    ),
+                                    false,
+                                )
+                            ) {
+                                removeProgress()
+                                CustomToastManager.show(this, result.message, 5000)
+                                // showMqttTopicDialog()
+                                initAWSConfigure()
+                            } else {
+                                CustomToastManager.show(this, result.message, 5000)
+                            }
+                        }
+                    }
+
+                    ConnectionResult.SubscribeConnected -> {
+                        AwsIotSessionState.isMqttConnected = true
+                        sessionLogKey?.let { key ->
+                            activityLogRepository.addAwsIotMqttSubscribeEntry(key, subscribeTopic)
+                            refreshVisibleLogFragment()
+                        }
+                        binding.placeholder.visibility = View.GONE
+                        showProgressDialog(getString(R.string.loading_data))
+                        startMessageTimeout()
+
+                        mqttViewModel.prepareMqttObservationForNewSubscription()
+                        mqttViewModel.mqttMessages.removeObserver(mqttMessagesObserver)
+                        mqttViewModel.mqttMessages.observe(this, mqttMessagesObserver)
+                    }
+
+                    ConnectionResult.SubscribeConnecting -> {
+                        CustomToastManager.show(this, getString(R.string.subscribing_to_the_entered_topic), 5000)
+                    }
+
+                    ConnectionResult.Disconnected -> {
+                        AwsIotSessionState.isMqttConnected = false
+                        sessionLogKey?.let { key ->
+                            activityLogRepository.addAwsIotDisconnectedEntry(key)
+                            refreshVisibleLogFragment()
+                        }
+                        cancelAwsInitialLoadProgress()
+                        mqttViewModel.mqttMessages.removeObserver(mqttMessagesObserver)
+                        removeProgress()
+                        // this.finish()
+                    }
+
+                    ConnectionResult.Disconnecting -> {
+                        showProgressDialog(getString(R.string.disconnecting_from_aws_iot))
+                    }
+
+                    ConnectionResult.DisconnectionError -> {
+                        AwsIotSessionState.isMqttConnected = false
+                        cancelAwsInitialLoadProgress()
+                        mqttViewModel.mqttMessages.removeObserver(mqttMessagesObserver)
+                        finishDemo(END_REASON_USER_EXIT)
                     }
                 }
-
-                ConnectionResult.SubscribeConnected -> {
-                    AwsIotSessionState.isMqttConnected = true
-                    sessionLogKey?.let { key ->
-                        activityLogRepository.addAwsIotMqttSubscribeEntry(key, subscribeTopic)
-                        refreshVisibleLogFragment()
-                    }
-                    binding.placeholder.visibility = View.GONE
-                    showProgressDialog(getString(R.string.loading_data))
-                    startMessageTimeout()
-
-                    mqttViewModel.prepareMqttObservationForNewSubscription()
-                    mqttViewModel.mqttMessages.removeObserver(mqttMessagesObserver)
-                    mqttViewModel.mqttMessages.observe(this, mqttMessagesObserver)
-                }
-
-                ConnectionResult.SubscribeConnecting -> {
-                    CustomToastManager.show(this,getString(R.string.subscribing_to_the_entered_topic),5000)
-                }
-
-                ConnectionResult.Disconnected -> {
-                    AwsIotSessionState.isMqttConnected = false
-                    sessionLogKey?.let { key ->
-                        activityLogRepository.addAwsIotDisconnectedEntry(key)
-                        refreshVisibleLogFragment()
-                    }
-                    cancelAwsInitialLoadProgress()
-                    mqttViewModel.mqttMessages.removeObserver(mqttMessagesObserver)
-                    removeProgress()
-                    //this.finish()
-                }
-
-                ConnectionResult.Disconnecting -> {
-                    showProgressDialog(getString(R.string.disconnecting_from_aws_iot))
-                }
-
-                ConnectionResult.DisconnectionError -> {
-                    AwsIotSessionState.isMqttConnected = false
-                    cancelAwsInitialLoadProgress()
-                    mqttViewModel.mqttMessages.removeObserver(mqttMessagesObserver)
-                    finishDemo(END_REASON_USER_EXIT)
-                }
-            }
-        })
+            },
+        )
     }
 
     // Function to start the timeout
     private fun startMessageTimeout() {
         timeoutRunnable?.let { handler.removeCallbacks(it) }
-        timeoutRunnable = Runnable {
-            sessionLogKey?.let { key ->
-                activityLogRepository.addAwsIotMessageTimeoutEntry(key)
-                refreshVisibleLogFragment()
+        timeoutRunnable =
+            Runnable {
+                sessionLogKey?.let { key ->
+                    activityLogRepository.addAwsIotMessageTimeoutEntry(key)
+                    refreshVisibleLogFragment()
+                }
+                cancelAwsInitialLoadProgress()
+                removeProgress()
+                showAlertDialogForRetry()
             }
-            cancelAwsInitialLoadProgress()
-            removeProgress()
-            showAlertDialogForRetry()
-        }
         handler.postDelayed(timeoutRunnable!!, messageTimeoutMillis)
     }
 
-
-
     // Function to show AlertDialog for topic re-entry
     private fun showAlertDialogForRetry() {
-        AlertDialog.Builder(this)
+        AlertDialog
+            .Builder(this)
             .setTitle(getString(R.string.subscription_timeout))
             .setMessage(getString(R.string.no_mess_received_within_thirtysec))
             .setPositiveButton(getString(R.string.retry)) { _, _ ->
                 // Reopen the dialog for topic entry
                 // showMqttTopicDialog()
                 initAWSConfigure()
-            }
-            .setNegativeButton(getString(R.string.cancel)) { _, _ ->
+            }.setNegativeButton(getString(R.string.cancel)) { _, _ ->
                 finishDemo(END_REASON_USER_EXIT)
-            }
-            .show()
+            }.show()
     }
 
     private fun updateGrid(jsonObject: JSONObject) {
-        val orderedKeys = listOf(
-            getString(R.string.aws_temperature),
-            getString(R.string.aws_humidity), getString(R.string.aws_ambient_light),
-            getString(R.string.aws_white_light)
-        )
+        val orderedKeys =
+            listOf(
+                getString(R.string.aws_temperature),
+                getString(R.string.aws_humidity),
+                getString(R.string.aws_ambient_light),
+                getString(R.string.aws_white_light),
+            )
         val newItems = mutableListOf<GridItem>()
         var motionItem: GridItem? = null // Use null to indicate no motion yet
 
@@ -562,11 +566,12 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         // Create Motion item if data is present
         if (accelerometerData.isNotEmpty() && gyroData.isNotEmpty()) {
             val motionData = "$accelerometerData\n$gyroData"
-            motionItem = GridItem(
-                "Motion",
-                motionData,
-                R.drawable.ic_motion_container
-            )
+            motionItem =
+                GridItem(
+                    "Motion",
+                    motionData,
+                    R.drawable.ic_motion_container,
+                )
         }
         // Process other keys according to ordered key
         orderedKeys.forEach { key ->
@@ -577,8 +582,8 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
                         GridItem(
                             key.replaceFirstChar { it.uppercase().replace("_", " ") },
                             value.toString(),
-                            getIconForKey(key)
-                        )
+                            getIconForKey(key),
+                        ),
                     )
                 }
             }
@@ -594,14 +599,17 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
                     itemsToReorder.add(gridItem)
                     itemsToRemove.add(gridItem)
                 }
+
                 "humidity" -> {
                     itemsToReorder.add(gridItem)
                     itemsToRemove.add(gridItem)
                 }
+
                 "ambient light" -> {
                     itemsToReorder.add(gridItem)
                     itemsToRemove.add(gridItem)
                 }
+
                 "white light" -> {
                     itemsToReorder.add(gridItem)
                     itemsToRemove.add(gridItem)
@@ -613,23 +621,26 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         newItems.removeAll(itemsToRemove)
 
         // Add the item into the newItems list according to the index
-        if(itemsToReorder.size > 0){
-            if(itemsToReorder.size > 0)
-                newItems.add(0,itemsToReorder.get(0))
-            if(itemsToReorder.size > 1)
-                newItems.add(1,itemsToReorder.get(1))
-            if(itemsToReorder.size > 2)
-                newItems.add(2,itemsToReorder.get(2))
-            if(itemsToReorder.size > 3)
-                newItems.add(3,itemsToReorder.get(3))
+        if (itemsToReorder.size > 0) {
+            if (itemsToReorder.size > 0) {
+                newItems.add(0, itemsToReorder.get(0))
+            }
+            if (itemsToReorder.size > 1) {
+                newItems.add(1, itemsToReorder.get(1))
+            }
+            if (itemsToReorder.size > 2) {
+                newItems.add(2, itemsToReorder.get(2))
+            }
+            if (itemsToReorder.size > 3) {
+                newItems.add(3, itemsToReorder.get(3))
+            }
         }
-
 
         // Add motion in 5th position if any
         if (motionItem != null) {
             // Ensure there are at least 5 items by adding placeholders if needed
             while (newItems.size < 4) {
-                newItems.add(GridItem("", "", R.drawable.ic_motion_container))//placeholder icon
+                newItems.add(GridItem("", "", R.drawable.ic_motion_container)) // placeholder icon
             }
             newItems.add(motionItem)
         }
@@ -656,17 +667,15 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         }
     }
 
-    private fun getIconForKey(key: String): Int {
-        return when (key.lowercase()) {
+    private fun getIconForKey(key: String): Int =
+        when (key.lowercase()) {
             getString(R.string.aws_temperature) -> R.drawable.icon_temp
             getString(R.string.aws_humidity) -> R.drawable.icon_environment
             getString(R.string.aws_ambient_light) -> R.drawable.icon_light
             getString(R.string.aws_white_light) -> R.drawable.icon_light
             getString(R.string.motion_demo_title) -> R.drawable.ic_motion_container
-
             else -> R.drawable.background_grey_box
         }
-    }
 
     private fun initUI() {
         recyclerView = binding.mqttRv
@@ -678,19 +687,17 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         initAWSConfigure()
     }
 
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
 
-            else -> super.onOptionsItemSelected(item)
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
-
-
 
     private fun removeProgress() {
         runOnUiThread {
@@ -707,7 +714,6 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
             customProgressDialog!!.setMessage(message)
             customProgressDialog!!.show()
         }
-
     }
 
     @SuppressLint("MissingInflatedId")
@@ -737,7 +743,7 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         loadSavedTopics(subscribeEditText, publishEditText)
 
         filePath.setOnClickListener {
-           // pickfile()
+            // pickfile()
         }
 
         submitButton.setOnClickListener { _ ->
@@ -752,7 +758,7 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
                     CustomToastManager.show(
                         this,
                         getString(R.string.smart_lock_config_alert_end_point_message),
-                        5000
+                        5000,
                     )
                 }
 
@@ -760,7 +766,7 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
                     CustomToastManager.show(
                         this,
                         getString(R.string.smart_lock_config_alert_password_message),
-                        5000
+                        5000,
                     )
                 }
 
@@ -769,7 +775,7 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
                     CustomToastManager.show(
                         this,
                         getString(R.string.subscribe_and_publish_topics_should_not_be_empty),
-                        5000
+                        5000,
                     )
                 }
 
@@ -778,7 +784,7 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
                     CustomToastManager.show(
                         this,
                         getString(R.string.subscribe_topic_should_not_be_empty),
-                        5000
+                        5000,
                     )
                 }
 
@@ -787,16 +793,16 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
                     CustomToastManager.show(
                         this,
                         getString(R.string.publish_topic_should_not_be_empty),
-                        5000
+                        5000,
                     )
                 }
 
-
                 else -> {
                     // Both are valid
-                    cleanEndPointUrl = SmartLockConfigurationDialog.removeProtocols(
-                        p12EndPointURL
-                    )
+                    cleanEndPointUrl =
+                        SmartLockConfigurationDialog.removeProtocols(
+                            p12EndPointURL,
+                        )
                     filePath.text = p12FilePathUri?.path ?: ""
                     if (areMqttTopicsValid(publishTopic, subscribeTopic)) {
                         processP12File(p12FilePathUri, cleanEndPointUrl, p12FilePassword)
@@ -818,7 +824,7 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
     private fun processP12File(
         fileUri: Uri?,
         endPoint: String,
-        certificatePassword: String?
+        certificatePassword: String?,
     ): SSLContext? {
         sessionLogKey?.let { key ->
             activityLogRepository.addAwsIotCertificateImportStartedEntry(key, certificateFileName())
@@ -842,24 +848,24 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
 
                 val sslContext = SSLContext.getInstance("TLS")
                 sslContext.init(keyManagerFactory.keyManagers, null, null)
-                println("SSLContext ${sslContext.toString()}")
-                if(isNetworkAvailable(this)) {
+                println("SSLContext $sslContext")
+                if (isNetworkAvailable(this)) {
                     runOnUiThread {
                         startAwsInitialLoadProgress()
                         DynamicToast.makeSuccess(
                             this,
                             getString(R.string.smart_lock_device_connected),
-                            5000
+                            5000,
                         )
                         mqttViewModel.connect(subscribeTopic, endPoint, sslContext)
                     }
                     sslContext
-                }else{
+                } else {
                     runOnUiThread {
                         DynamicToast.makeError(
                             this,
                             getString(R.string.smart_lock_internet_not_available),
-                            5000
+                            5000,
                         )
                     }
                     null
@@ -898,8 +904,11 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         return false
     }
 
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, intent: Intent?) {
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        intent: Intent?,
+    ) {
         super.onActivityResult(requestCode, resultCode, intent)
         when (requestCode) {
             PICK_P12_FILE_REQUEST_CODE -> {
@@ -912,7 +921,7 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
                         p12FilePath = awsConfigDialog?.readFilename(it)
                         awsConfigDialog?.uriSelected(it)
                         awsConfigDialog?.changeFileName(
-                            p12FilePath
+                            p12FilePath,
                         )
                         sessionLogKey?.let { key ->
                             activityLogRepository.addAwsIotCertificateSelectedEntry(
@@ -922,7 +931,6 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
                             refreshVisibleLogFragment()
                         }
                         loadSubPubSavedTopics()
-
                     } else {
                         runOnUiThread {
                             // DynamicToast.make(this, getString(R.string.file_selection_cancelled), Toast.LENGTH_SHORT).show()
@@ -933,19 +941,19 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         }
     }
 
-
-    fun areMqttTopicsValid(publishTopic: String, subscribeTopic: String): Boolean {
+    fun areMqttTopicsValid(
+        publishTopic: String,
+        subscribeTopic: String,
+    ): Boolean {
         // Common Validation for both topics (Non-empty, no leading/trailing slashes)
         fun isValidCommonTopic(topic: String): Boolean {
             if (topic.isBlank() || topic.startsWith("/") || topic.endsWith("/")) return false
-            if (topic.split("/").any { it.isEmpty() }) return false  // No empty levels
+            if (topic.split("/").any { it.isEmpty() }) return false // No empty levels
             return true
         }
 
         // Validate Publish Topic (No wildcards)
-        fun isValidPublishTopic(topic: String): Boolean {
-            return isValidCommonTopic(topic) && !topic.contains("+") && !topic.contains("#")
-        }
+        fun isValidPublishTopic(topic: String): Boolean = isValidCommonTopic(topic) && !topic.contains("+") && !topic.contains("#")
 
         // Validate Subscribe Topic (Allow wildcards with correct usage)
         fun isValidSubscribeTopic(topic: String): Boolean {
@@ -962,16 +970,20 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         val isPublishValid = isValidPublishTopic(publishTopic)
         val isSubscribeValid = isValidSubscribeTopic(subscribeTopic)
 
-        if (!isPublishValid) CustomToastManager.show(
-            this,
-            "Invalid Publish Topic: $publishTopic",
-            5000
-        )
-        if (!isSubscribeValid) CustomToastManager.show(
-            this,
-            "Invalid Subscribe Topic: $subscribeTopic",
-            5000
-        )
+        if (!isPublishValid) {
+            CustomToastManager.show(
+                this,
+                "Invalid Publish Topic: $publishTopic",
+                5000,
+            )
+        }
+        if (!isSubscribeValid) {
+            CustomToastManager.show(
+                this,
+                "Invalid Subscribe Topic: $subscribeTopic",
+                5000,
+            )
+        }
 
         return isPublishValid && isSubscribeValid
     }
@@ -991,7 +1003,7 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
 
     private fun loadSavedTopics(
         subscribeEditText: TextInputEditText,
-        publishEditText: TextInputEditText
+        publishEditText: TextInputEditText,
     ) {
         val savedSubscribeTopic = sharedPreferences.getString(KEY_SUBSCRIBE_TOPIC, "")
         val savedPublishTopic = sharedPreferences.getString(KEY_PUBLISH_TOPIC, "")
@@ -1000,37 +1012,40 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         publishEditText.setText(savedPublishTopic)
     }
 
-    private fun saveTopics(subscribeTopic: String, publishTopic: String) {
+    private fun saveTopics(
+        subscribeTopic: String,
+        publishTopic: String,
+    ) {
         val editor = sharedPreferences.edit()
         editor.putString(KEY_SUBSCRIBE_TOPIC, subscribeTopic)
         editor.putString(KEY_PUBLISH_TOPIC, publishTopic)
         editor.apply()
     }
 
-
     override fun onItemClick(
         ledRedButtonControlStatus: Boolean,
         ledGreenButtonControlStatus: Boolean,
-        ledBlueButtonControlStatus: Boolean
+        ledBlueButtonControlStatus: Boolean,
     ) {
         var mqttMessage: String? = null
 
         // Handle Red Button
         if (ledRedButtonControlStatus) {
             isRedOn = !isRedOn
-            mqttMessage = if (isRedOn) {
-                "{\n" +
+            mqttMessage =
+                if (isRedOn) {
+                    "{\n" +
                         "  \"red\": \"on\",\n" +
                         "  \"green\": \"off\",\n" +
                         "  \"blue\": \"off\"\n" +
                         "}"
-            } else {
-                "{\n" +
+                } else {
+                    "{\n" +
                         "  \"red\": \"off\",\n" +
                         "  \"green\": \"off\",\n" +
                         "  \"blue\": \"off\"\n" +
                         "}"
-            }
+                }
             // Turn off other colors when Red is toggled
             isGreenOn = false
             isBlueOn = false
@@ -1039,19 +1054,20 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         // Handle Green Button
         else if (ledGreenButtonControlStatus) {
             isGreenOn = !isGreenOn
-            mqttMessage = if (isGreenOn) {
-                "{\n" +
+            mqttMessage =
+                if (isGreenOn) {
+                    "{\n" +
                         "  \"red\": \"off\",\n" +
                         "  \"green\": \"on\",\n" +
                         "  \"blue\": \"off\"\n" +
                         "}"
-            } else {
-                "{\n" +
+                } else {
+                    "{\n" +
                         "  \"red\": \"off\",\n" +
                         "  \"green\": \"off\",\n" +
                         "  \"blue\": \"off\"\n" +
                         "}"
-            }
+                }
             // Turn off other colors when Green is toggled
             isRedOn = false
             isBlueOn = false
@@ -1060,19 +1076,20 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         // Handle Blue Button
         else if (ledBlueButtonControlStatus) {
             isBlueOn = !isBlueOn
-            mqttMessage = if (isBlueOn) {
-                "{\n" +
+            mqttMessage =
+                if (isBlueOn) {
+                    "{\n" +
                         "  \"red\": \"off\",\n" +
                         "  \"green\": \"off\",\n" +
                         "  \"blue\": \"on\"\n" +
                         "}"
-            } else {
-                "{\n" +
+                } else {
+                    "{\n" +
                         "  \"red\": \"off\",\n" +
                         "  \"green\": \"off\",\n" +
                         "  \"blue\": \"off\"\n" +
                         "}"
-            }
+                }
             // Turn off other colors when Blue is toggled
             isRedOn = false
             isGreenOn = false
@@ -1089,7 +1106,8 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
         isGreenOn = false
         isBlueOn = false
         logMqttPublishLed()
-        val mqttMessage = "{\n" +
+        val mqttMessage =
+            "{\n" +
                 "  \"red\": \"off\",\n" +
                 "  \"green\": \"off\",\n" +
                 "  \"blue\": \"off\"\n" +
@@ -1153,12 +1171,14 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
     }
 
     private fun initAWSConfigure() {
-        awsConfigDialog = SmartLockConfigurationDialog(
-            this, getString(R.string.aws_iot_mqtt_dialog_title),
-            listener = fileSelectionListener
-        ).also {
-            it.show(supportFragmentManager, "SmartLockConfigurationDialog")
-        }
+        awsConfigDialog =
+            SmartLockConfigurationDialog(
+                this,
+                getString(R.string.aws_iot_mqtt_dialog_title),
+                listener = fileSelectionListener,
+            ).also {
+                it.show(supportFragmentManager, "SmartLockConfigurationDialog")
+            }
     }
 
     private fun closeApp() {
@@ -1176,8 +1196,9 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
                         startActivityForResult(
                             Intent.createChooser(
                                 it,
-                                getString(R.string.ota_choose_file)
-                            ), SmartLockConfigurationDialog.PICK_P12_FILE_REQUEST_CODE
+                                getString(R.string.ota_choose_file),
+                            ),
+                            SmartLockConfigurationDialog.PICK_P12_FILE_REQUEST_CODE,
                         )
                     }
             }
@@ -1195,9 +1216,8 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
                 password: String?,
                 endPoint: String,
                 subcribeTopic: String,
-                pubTopic: String
+                pubTopic: String,
             ) {
-
                 subscribeTopic = subcribeTopic
                 publishTopic = pubTopic
                 if (uriPath != null) {
@@ -1224,17 +1244,17 @@ class AWSIOTDemoActivity : AppCompatActivity(), OnMqttGridItemClickListener, Act
                     }
                     saveTopics(subscribeTopic, publishTopic)
                     processP12File(p12FilePathUri, p12EndPointURL, p12FilePassword)
-
                 }
                 if (awsConfigDialog != null && awsConfigDialog?.isShowing() == true) {
                     awsConfigDialog?.dismiss()
                 }
             }
-
         }
 }
 
-class MqttViewModelFactory(private val context: Context) : ViewModelProvider.Factory {
+class MqttViewModelFactory(
+    private val context: Context,
+) : ViewModelProvider.Factory {
     override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(MqttViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
@@ -1242,6 +1262,4 @@ class MqttViewModelFactory(private val context: Context) : ViewModelProvider.Fac
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
-
-
 }

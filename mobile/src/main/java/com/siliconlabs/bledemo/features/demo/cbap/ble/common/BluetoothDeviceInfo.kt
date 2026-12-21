@@ -25,14 +25,9 @@ open class BluetoothDeviceInfo : Cloneable {
     var count = 0
     var timestampLast: Long = 0
 
+    fun hasUnknownStatus(): Boolean = !serviceDiscoveryFailed && !isNotOfInterest && !isOfInterest
 
-    fun hasUnknownStatus(): Boolean {
-        return !serviceDiscoveryFailed && !isNotOfInterest && !isOfInterest
-    }
-
-    fun isUnDiscovered(): Boolean {
-        return gattHandle == null && hasUnknownStatus()
-    }
+    fun isUnDiscovered(): Boolean = gattHandle == null && hasUnknownStatus()
 
     fun discover(bluetoothLEGatt: BluetoothLEGatt?) {
         isOfInterest = false
@@ -67,23 +62,21 @@ open class BluetoothDeviceInfo : Cloneable {
         if (other !is BluetoothDeviceInfo) {
             return false
         }
-        return device == other.device && isOfInterest == other.isOfInterest && isNotOfInterest == other.isNotOfInterest && serviceDiscoveryFailed == other.serviceDiscoveryFailed
+        return device == other.device && isOfInterest == other.isOfInterest && isNotOfInterest == other.isNotOfInterest &&
+            serviceDiscoveryFailed == other.serviceDiscoveryFailed
     }
 
-    override fun hashCode(): Int {
-        return device.hashCode()
-    }
+    override fun hashCode(): Int = device.hashCode()
 
-    override fun toString(): String {
-        return scanInfo.toString()
-    }
+    override fun toString(): String = scanInfo.toString()
 
     fun setIntervalIfLower(intervalNanos: Long) {
         if (intervalNanos <= 0L) return
-        if (this.intervalNanos == 0L) this.intervalNanos = intervalNanos
-        else if (intervalNanos < this.intervalNanos * 0.7 && count < 10)
+        if (this.intervalNanos == 0L) {
             this.intervalNanos = intervalNanos
-        else if (intervalNanos < this.intervalNanos + 3000000) {
+        } else if (intervalNanos < this.intervalNanos * 0.7 && count < 10) {
+            this.intervalNanos = intervalNanos
+        } else if (intervalNanos < this.intervalNanos + 3000000) {
             val limitedCount = min(count, 10)
             this.intervalNanos = (this.intervalNanos * (limitedCount - 1) + intervalNanos) / limitedCount
         } else if (intervalNanos < this.intervalNanos * 1.4) {
@@ -91,11 +84,13 @@ open class BluetoothDeviceInfo : Cloneable {
         }
     }
 
-
     val advertData: ArrayList<String?>
-        get() = if (scanInfo != null) {
-            scanInfo?.advertData!!
-        } else ArrayList()
+        get() =
+            if (scanInfo != null) {
+                scanInfo?.advertData!!
+            } else {
+                ArrayList()
+            }
 
     fun setConnected(connected: Boolean) {
         this.connected = connected
@@ -113,6 +108,4 @@ open class BluetoothDeviceInfo : Cloneable {
 
     val address: String?
         get() = device.address
-
 }
-

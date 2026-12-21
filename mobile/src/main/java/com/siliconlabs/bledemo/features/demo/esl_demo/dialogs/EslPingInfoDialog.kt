@@ -15,10 +15,12 @@ class EslPingInfoDialog(
     private val pingInfo: PingInfo,
     private val onDeleteTimed: (() -> Unit)? = null,
 ) : DialogFragment(R.layout.dialog_esl_ping_info) {
-
     private val binding by viewBinding(DialogEslPingInfoBinding::bind)
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         showBasicStateText()
         setupButtons()
@@ -32,15 +34,16 @@ class EslPingInfoDialog(
         binding.pingMessage.text = getBasicStateText()
     }
 
-    private fun getBasicStateText() = buildList {
-        addIf(pingInfo.serviceNeeded) { getString(R.string.ping_dialog_service_needed) }
-        addIf(pingInfo.synchronized) { getString(R.string.ping_dialog_synchronized) }
-        addIf(pingInfo.activeLed) { getString(R.string.ping_dialog_active_led, pingInfo.ledIndex) }
-        addIf(pingInfo.pendingLedUpdate) { getString(R.string.ping_dialog_pending_led_update) }
-        addIf(pingInfo.pendingDisplayUpdate) { getString(R.string.ping_dialog_pending_display_update) }
+    private fun getBasicStateText() =
+        buildList {
+            addIf(pingInfo.serviceNeeded) { getString(R.string.ping_dialog_service_needed) }
+            addIf(pingInfo.synchronized) { getString(R.string.ping_dialog_synchronized) }
+            addIf(pingInfo.activeLed) { getString(R.string.ping_dialog_active_led, pingInfo.ledIndex) }
+            addIf(pingInfo.pendingLedUpdate) { getString(R.string.ping_dialog_pending_led_update) }
+            addIf(pingInfo.pendingDisplayUpdate) { getString(R.string.ping_dialog_pending_display_update) }
 
-        addIf(isEmpty()) { getString(R.string.ping_dialog_reserved_for_future_use) }
-    }.joinToString(NEWLINE_SEPARATOR)
+            addIf(isEmpty()) { getString(R.string.ping_dialog_reserved_for_future_use) }
+        }.joinToString(NEWLINE_SEPARATOR)
 
     private fun setupButtons() {
         binding.okButton.setOnClickListener { dismiss() }

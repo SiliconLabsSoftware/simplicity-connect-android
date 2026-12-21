@@ -20,7 +20,10 @@ object CBAPPlusPasskey {
     const val IO_KEYBOARD_DISPLAY = 4
     const val PASSKEY_LIMIT = 1_000_000
 
-    data class Plaintext(val passkey: Int, val ioCapability: Int)
+    data class Plaintext(
+        val passkey: Int,
+        val ioCapability: Int,
+    )
 
     init {
         if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
@@ -30,7 +33,12 @@ object CBAPPlusPasskey {
 
     fun generatePasskey(): Int = SecureRandom().nextInt(PASSKEY_LIMIT)
 
-    fun encrypt(passkey: Int, ioCapability: Int, aesKey: ByteArray, nonce: ByteArray): ByteArray {
+    fun encrypt(
+        passkey: Int,
+        ioCapability: Int,
+        aesKey: ByteArray,
+        nonce: ByteArray,
+    ): ByteArray {
         val plain = plaintext(passkey, ioCapability)
         return try {
             val cipher = cipher()
@@ -41,7 +49,11 @@ object CBAPPlusPasskey {
         }
     }
 
-    fun decrypt(message: ByteArray, aesKey: ByteArray, nonce: ByteArray): Plaintext? {
+    fun decrypt(
+        message: ByteArray,
+        aesKey: ByteArray,
+        nonce: ByteArray,
+    ): Plaintext? {
         if (message.size != MESSAGE_SIZE || aesKey.size != 16 || nonce.size != 12) return null
         return try {
             val cipher = cipher()
@@ -51,10 +63,11 @@ object CBAPPlusPasskey {
                 plain.fill(0)
                 return null
             }
-            val passkey = ((plain[0].toInt() and 0xFF) shl 24) or
-                ((plain[1].toInt() and 0xFF) shl 16) or
-                ((plain[2].toInt() and 0xFF) shl 8) or
-                (plain[3].toInt() and 0xFF)
+            val passkey =
+                ((plain[0].toInt() and 0xFF) shl 24) or
+                    ((plain[1].toInt() and 0xFF) shl 16) or
+                    ((plain[2].toInt() and 0xFF) shl 8) or
+                    (plain[3].toInt() and 0xFF)
             val io = plain[4].toInt() and 0xFF
             plain.fill(0)
             Plaintext(passkey, io)
@@ -63,14 +76,17 @@ object CBAPPlusPasskey {
         }
     }
 
-    fun plaintext(passkey: Int, ioCapability: Int): ByteArray = byteArrayOf(
-        (passkey ushr 24).toByte(),
-        (passkey ushr 16).toByte(),
-        (passkey ushr 8).toByte(),
-        passkey.toByte(),
-        ioCapability.toByte()
-    )
+    fun plaintext(
+        passkey: Int,
+        ioCapability: Int,
+    ): ByteArray =
+        byteArrayOf(
+            (passkey ushr 24).toByte(),
+            (passkey ushr 16).toByte(),
+            (passkey ushr 8).toByte(),
+            passkey.toByte(),
+            ioCapability.toByte(),
+        )
 
-    private fun cipher(): Cipher =
-        Cipher.getInstance("AES/CCM/NoPadding", BouncyCastleProvider.PROVIDER_NAME)
+    private fun cipher(): Cipher = Cipher.getInstance("AES/CCM/NoPadding", BouncyCastleProvider.PROVIDER_NAME)
 }

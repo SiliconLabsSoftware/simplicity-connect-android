@@ -17,10 +17,9 @@ import com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.utils.Senso
 import com.siliconlabs.bledemo.home_screen.dialogs.SelectDeviceDialog
 import com.siliconlabs.bledemo.utils.GattQueue
 
-//import kotlinx.android.synthetic.main.activity_thunderboard_base.*
+// import kotlinx.android.synthetic.main.activity_thunderboard_base.*
 
 abstract class ThunderboardActivity : BaseDemoActivity() {
-
     protected lateinit var gattQueue: GattQueue
     protected val sensorChecker = SensorChecker()
     protected var setup = true
@@ -57,53 +56,52 @@ abstract class ThunderboardActivity : BaseDemoActivity() {
 
     protected open fun queueReadingDeviceCharacteristics() {
         gattQueue.let {
-            if (statusFragment.viewModel.thunderboardDevice.value?.name == null) {
+            if (statusFragment.viewModel.thunderboardDevice.value
+                    ?.name == null
+            ) {
                 it.queueRead(
                     getDeviceCharacteristic(
                         GattService.GenericAccess,
-                        GattCharacteristic.DeviceName
-                    )
+                        GattCharacteristic.DeviceName,
+                    ),
                 )
             }
             it.queueRead(
                 getDeviceCharacteristic(
                     GattService.DeviceInformation,
-                    GattCharacteristic.ModelNumberString
-                )
+                    GattCharacteristic.ModelNumberString,
+                ),
             )
             it.queueRead(
                 getDeviceCharacteristic(
                     GattService.BatteryService,
-                    GattCharacteristic.BatteryLevel
-                )
+                    GattCharacteristic.BatteryLevel,
+                ),
             )
             it.queueRead(
                 getDeviceCharacteristic(
                     GattService.PowerSource,
-                    GattCharacteristic.PowerSource
-                )
+                    GattCharacteristic.PowerSource,
+                ),
             )
             it.queueRead(
                 getDeviceCharacteristic(
                     GattService.DeviceInformation,
-                    GattCharacteristic.FirmwareRevision
-                )
+                    GattCharacteristic.FirmwareRevision,
+                ),
             )
 
             it.queueNotify(
                 getDeviceCharacteristic(
                     GattService.BatteryService,
-                    GattCharacteristic.BatteryLevel
-                )
+                    GattCharacteristic.BatteryLevel,
+                ),
             )
         }
     }
 
     private fun getDeviceCharacteristic(
         gattService: GattService,
-        characteristic: GattCharacteristic
-    ): BluetoothGattCharacteristic? {
-        return gatt?.getService(gattService.number)?.getCharacteristic(characteristic.uuid)
-    }
-
+        characteristic: GattCharacteristic,
+    ): BluetoothGattCharacteristic? = gatt?.getService(gattService.number)?.getCharacteristic(characteristic.uuid)
 }

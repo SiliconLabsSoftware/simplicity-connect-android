@@ -53,12 +53,16 @@ import kotlin.random.Random
  * Native Kotlin port of SimpleLink Connect StressTestScenario.
  * Runs on a background thread; UI receives callbacks on the main thread.
  */
-class BleStressEngine(private val context: Context) {
-
+class BleStressEngine(
+    private val context: Context,
+) {
     interface Listener {
         fun onLog(entry: LogEntry)
+
         fun onStatus(status: String)
+
         fun onStepsChanged(steps: List<TestStep>)
+
         fun onProgress(
             deviceName: String,
             deviceIndex: Int,
@@ -66,9 +70,15 @@ class BleStressEngine(private val context: Context) {
             mainLoop: Int,
             mainLoopTotal: Int,
         )
+
         fun onResultAdded(result: TestResult)
+
         fun onRunningChanged(running: Boolean)
-        fun onFinished(data: TestData, logs: List<LogEntry>)
+
+        fun onFinished(
+            data: TestData,
+            logs: List<LogEntry>,
+        )
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -77,9 +87,12 @@ class BleStressEngine(private val context: Context) {
     private val adapter: BluetoothAdapter? = bluetoothManager.adapter
 
     @Volatile private var listener: Listener? = null
+
     @Volatile private var stopRequested = false
     private val stopSignal = StopSignal()
+
     @Volatile private var worker: Thread? = null
+
     @Volatile private var activeScanCallback: ScanCallback? = null
 
     private val logs = mutableListOf<LogEntry>()
@@ -120,6 +133,7 @@ class BleStressEngine(private val context: Context) {
     private val waitingFirstNotify = AtomicBoolean(false)
     private val waitingPayloadNotify = AtomicBoolean(false)
     private var consecutiveFails = 0
+
     /** Seeded RNG for [PayloadMode.RANDOM_WITH_FIXED_SEED]; otherwise unused. */
     private var writePayloadRandom: Random = Random.Default
 
@@ -129,33 +143,40 @@ class BleStressEngine(private val context: Context) {
 
     fun isRunning(): Boolean = worker?.isAlive == true
 
-    fun start(params: TestParams, deviceModel: String, osVersion: String, appVersion: String) {
+    fun start(
+        params: TestParams,
+        deviceModel: String,
+        osVersion: String,
+        appVersion: String,
+    ) {
         if (isRunning()) return
         this.params = params
         stopRequested = false
         stopSignal.reset()
         logs.clear()
         steps.clear()
-        writePayloadRandom = when (params.payloadMode) {
-            PayloadMode.RANDOM_WITH_FIXED_SEED -> Random(params.payloadSeed)
-            else -> Random.Default
-        }
+        writePayloadRandom =
+            when (params.payloadMode) {
+                PayloadMode.RANDOM_WITH_FIXED_SEED -> Random(params.payloadSeed)
+                else -> Random.Default
+            }
 
-        worker = thread(name = "BleStressEngine", start = true) {
-            try {
-                runScenario(deviceModel, osVersion, appVersion)
-            } catch (t: Throwable) {
-                addLog("Fatal error: ${t.message}", LogLevel.ERROR)
-                Log.e(TAG, "Fatal", t)
-            } finally {
-                cleanupGatt()
-                mainHandler.post { listener?.onRunningChanged(false) }
-                val data = testData
-                if (data != null) {
-                    mainHandler.post { listener?.onFinished(data, logs.toList()) }
+        worker =
+            thread(name = "BleStressEngine", start = true) {
+                try {
+                    runScenario(deviceModel, osVersion, appVersion)
+                } catch (t: Throwable) {
+                    addLog("Fatal error: ${t.message}", LogLevel.ERROR)
+                    Log.e(TAG, "Fatal", t)
+                } finally {
+                    cleanupGatt()
+                    mainHandler.post { listener?.onRunningChanged(false) }
+                    val data = testData
+                    if (data != null) {
+                        mainHandler.post { listener?.onFinished(data, logs.toList()) }
+                    }
                 }
             }
-        }
         mainHandler.post { listener?.onRunningChanged(true) }
     }
 
@@ -185,7 +206,11 @@ class BleStressEngine(private val context: Context) {
         addLog("Test stopped!", LogLevel.INFO)
     }
 
-    private fun runScenario(deviceModel: String, osVersion: String, appVersion: String) {
+    private fun runScenario(
+        deviceModel: String,
+        osVersion: String,
+        appVersion: String,
+    ) {
         if (adapter == null || !adapter.isEnabled) {
             addLog("Bluetooth adapter unavailable or disabled", LogLevel.ERROR)
             return
@@ -198,24 +223,27 @@ class BleStressEngine(private val context: Context) {
         resolveUuids()
         consecutiveFails = 0
         val startTime = System.nanoTime()
-        testData = TestData(
-            info = TestInfo(
-                date = TestUtils.currentDateTimeString(),
-                deviceModel = deviceModel,
-                osVersion = osVersion,
-                appVersion = appVersion,
-            ),
-            testParameters = TestParametersSnapshot(
-                devicesList = params.devicesNameList,
-                numOfDevices = params.devices.size,
-                numOfMainLoops = params.mainLoopNumber,
-                gattTestingSelected = params.gattDataTesting,
-                testCase = params.testCase.label,
-                supportedProfile = params.supportedService.label,
-                numOfGattLoops = params.numLoopsGattTest,
-                pairAndBond = params.pairAndBond,
-            ),
-        )
+        testData =
+            TestData(
+                info =
+                    TestInfo(
+                        date = TestUtils.currentDateTimeString(),
+                        deviceModel = deviceModel,
+                        osVersion = osVersion,
+                        appVersion = appVersion,
+                    ),
+                testParameters =
+                    TestParametersSnapshot(
+                        devicesList = params.devicesNameList,
+                        numOfDevices = params.devices.size,
+                        numOfMainLoops = params.mainLoopNumber,
+                        gattTestingSelected = params.gattDataTesting,
+                        testCase = params.testCase.label,
+                        supportedProfile = params.supportedService.label,
+                        numOfGattLoops = params.numLoopsGattTest,
+                        pairAndBond = params.pairAndBond,
+                    ),
+            )
 
         addLog(
             "Start Running Test Scenario on ${params.devices.size} device(s), " +
@@ -273,12 +301,14 @@ class BleStressEngine(private val context: Context) {
                 notifyCharUuid = TestUtils.toUuid(Uuids.SimplePeripheral.CHAR4)
                 readWriteCharUuid = TestUtils.toUuid(Uuids.SimplePeripheral.CHAR1)
             }
+
             GattServiceOption.DATA_STREAM -> {
                 serviceUuid = TestUtils.toUuid(Uuids.Terminal.SERVICE)
                 writeCharUuid = TestUtils.toUuid(Uuids.Terminal.DATA_IN)
                 notifyCharUuid = TestUtils.toUuid(Uuids.Terminal.DATA_OUT)
                 readWriteCharUuid = writeCharUuid
             }
+
             GattServiceOption.CUSTOM -> {
                 serviceUuid = TestUtils.toUuid(params.customServiceUuid)
                 writeCharUuid = TestUtils.toUuid(params.customWriteCharUuid)
@@ -301,81 +331,93 @@ class BleStressEngine(private val context: Context) {
     }
 
     private fun buildSteps(deviceName: String) {
-        val list = mutableListOf(
-            TestStep(
-                id = StepIds.SCAN,
-                title = "Scan and Discover Device",
-                desc = "Start scanning and look for $deviceName device",
-                totalRounds = params.mainLoopNumber,
-            ),
-        )
+        val list =
+            mutableListOf(
+                TestStep(
+                    id = StepIds.SCAN,
+                    title = "Scan and Discover Device",
+                    desc = "Start scanning and look for $deviceName device",
+                    totalRounds = params.mainLoopNumber,
+                ),
+            )
         if (params.pairAndBond) {
-            list += TestStep(
-                id = StepIds.PAIR_AND_BOND,
-                title = "Pair and Bond",
-                desc = "Create bond with discovered device",
+            list +=
+                TestStep(
+                    id = StepIds.PAIR_AND_BOND,
+                    title = "Pair and Bond",
+                    desc = "Create bond with discovered device",
+                    totalRounds = params.mainLoopNumber,
+                )
+        }
+        list +=
+            TestStep(
+                id = StepIds.CONNECT,
+                title = "Connect to the Device",
+                desc = "Establish connection, set PHY and exchange MTU",
                 totalRounds = params.mainLoopNumber,
             )
-        }
-        list += TestStep(
-            id = StepIds.CONNECT,
-            title = "Connect to the Device",
-            desc = "Establish connection, set PHY and exchange MTU",
-            totalRounds = params.mainLoopNumber,
-        )
         if (params.gattDataTesting) {
-            val writeTarget = if (params.testCase == TestCase.WRITE_READ &&
-                params.supportedService == GattServiceOption.SIMPLE_PERIPHERAL
-            ) {
-                Uuids.SimplePeripheral.CHAR1
-            } else {
-                baseWriteCharUuid.toString()
-            }
+            val writeTarget =
+                if (params.testCase == TestCase.WRITE_READ &&
+                    params.supportedService == GattServiceOption.SIMPLE_PERIPHERAL
+                ) {
+                    Uuids.SimplePeripheral.CHAR1
+                } else {
+                    baseWriteCharUuid.toString()
+                }
             val payloadDesc = advancedPayloadDesc()
-            val desc = if (params.hasAdvancedOperation) {
-                val advancedDesc = advancedOperationStepDesc(payloadDesc)
-                "$advancedDesc Also write $payloadDesc to $writeTarget" +
-                    if (params.testCase == TestCase.WRITE_READ) " and read it back." else "."
-            } else if (params.testCase == TestCase.WRITE_NOTIFY) {
-                "Write $payloadDesc to $writeTarget and wait for notification " +
-                    "of size ${params.expectedNotificationsSize}, ${params.numLoopsGattTest} times."
-            } else {
-                "Write $payloadDesc to $writeTarget and read its value, " +
-                    "${params.numLoopsGattTest} times."
-            }
-            list += TestStep(
-                id = StepIds.GATT_TESTING,
-                title = "Execute GATT Testing",
-                desc = desc,
-                totalRounds = params.mainLoopNumber * params.numLoopsGattTest,
-            )
+            val desc =
+                if (params.hasAdvancedOperation) {
+                    val advancedDesc = advancedOperationStepDesc(payloadDesc)
+                    "$advancedDesc Also write $payloadDesc to $writeTarget" +
+                        if (params.testCase == TestCase.WRITE_READ) " and read it back." else "."
+                } else if (params.testCase == TestCase.WRITE_NOTIFY) {
+                    "Write $payloadDesc to $writeTarget and wait for notification " +
+                        "of size ${params.expectedNotificationsSize}, ${params.numLoopsGattTest} times."
+                } else {
+                    "Write $payloadDesc to $writeTarget and read its value, " +
+                        "${params.numLoopsGattTest} times."
+                }
+            list +=
+                TestStep(
+                    id = StepIds.GATT_TESTING,
+                    title = "Execute GATT Testing",
+                    desc = desc,
+                    totalRounds = params.mainLoopNumber * params.numLoopsGattTest,
+                )
         } else if (params.hasAdvancedOperation) {
             // Advanced-only: GATT data testing off, but Extras operation still runs.
-            list += TestStep(
-                id = StepIds.GATT_TESTING,
-                title = "Execute Advanced GATT Operation",
-                desc = advancedOperationStepDesc(advancedPayloadDesc()),
+            list +=
+                TestStep(
+                    id = StepIds.GATT_TESTING,
+                    title = "Execute Advanced GATT Operation",
+                    desc = advancedOperationStepDesc(advancedPayloadDesc()),
+                    totalRounds = params.mainLoopNumber,
+                )
+        }
+        list +=
+            TestStep(
+                id = StepIds.DISCONNECT,
+                title = "Disconnect",
+                desc = "Disconnecting from $deviceName",
                 totalRounds = params.mainLoopNumber,
             )
-        }
-        list += TestStep(
-            id = StepIds.DISCONNECT,
-            title = "Disconnect",
-            desc = "Disconnecting from $deviceName",
-            totalRounds = params.mainLoopNumber,
-        )
         steps = list
         publishSteps()
     }
 
     /** @return true if this main-loop iteration passed overall. */
-    private fun executeMainLoop(target: TargetDevice, mainLoop: Int): Boolean {
+    private fun executeMainLoop(
+        target: TargetDevice,
+        mainLoop: Int,
+    ): Boolean {
         val deviceName = target.name
-        val result = TestResult(
-            mainLoopNumber = mainLoop,
-            deviceName = deviceName,
-            testPass = true,
-        )
+        val result =
+            TestResult(
+                mainLoopNumber = mainLoop,
+                deviceName = deviceName,
+                testPass = true,
+            )
         val resultsBefore = testData?.results?.size ?: 0
 
         bumpRound(StepIds.SCAN)
@@ -422,7 +464,10 @@ class BleStressEngine(private val context: Context) {
         setProgress(StepIds.CONNECT, 1f)
 
         when {
-            params.gattDataTesting -> runGattLoops(result)
+            params.gattDataTesting -> {
+                runGattLoops(result)
+            }
+
             params.hasAdvancedOperation -> {
                 // New mode: Advanced Write/Read/Notify without base GATT data-testing write.
                 runAdvancedOnly(result)
@@ -433,6 +478,7 @@ class BleStressEngine(private val context: Context) {
                 )
                 if (!waitMs(params.connectionDuration)) return true
             }
+
             else -> {
                 addLog(
                     "Sleeping before disconnect for ${params.connectionDuration} ms",
@@ -450,16 +496,18 @@ class BleStressEngine(private val context: Context) {
         setProgress(StepIds.DISCONNECT, 0.3f)
         val disconnected = disconnect()
         val connectionDuration = (System.nanoTime() - connectionStart) / 1_000_000.0
-        testData?.results?.lastOrNull {
-            it.deviceName == deviceName && it.mainLoopNumber == mainLoop
-        }?.let {
-            it.connectionDurationMs = connectionDuration
-            it.disconnected = disconnected
-            if (!disconnected) {
-                it.testPass = false
-                it.errorMessage = (it.errorMessage ?: "") + " Disconnect failed"
+        testData
+            ?.results
+            ?.lastOrNull {
+                it.deviceName == deviceName && it.mainLoopNumber == mainLoop
+            }?.let {
+                it.connectionDurationMs = connectionDuration
+                it.disconnected = disconnected
+                if (!disconnected) {
+                    it.testPass = false
+                    it.errorMessage = (it.errorMessage ?: "") + " Disconnect failed"
+                }
             }
-        }
         setProgress(StepIds.DISCONNECT, 1f)
         settleAfterDisconnect()
 
@@ -474,14 +522,24 @@ class BleStressEngine(private val context: Context) {
         }
         consecutiveFails += 1
         return when (params.stopCondition) {
-            StopCondition.CONTINUE_ON_FAIL -> false
-            StopCondition.STOP_ON_FIRST_FAIL -> true
-            StopCondition.STOP_AFTER_CONSECUTIVE_FAILS ->
+            StopCondition.CONTINUE_ON_FAIL -> {
+                false
+            }
+
+            StopCondition.STOP_ON_FIRST_FAIL -> {
+                true
+            }
+
+            StopCondition.STOP_AFTER_CONSECUTIVE_FAILS -> {
                 consecutiveFails >= params.consecutiveFailLimit.coerceAtLeast(1)
+            }
         }
     }
 
-    private fun connectWithRetry(device: BluetoothDevice, result: TestResult): Boolean {
+    private fun connectWithRetry(
+        device: BluetoothDevice,
+        result: TestResult,
+    ): Boolean {
         val totalAttempts = 1 + params.connectRetryCount.coerceAtLeast(0)
         for (attempt in 1..totalAttempts) {
             if (stopRequested) return false
@@ -554,42 +612,50 @@ class BleStressEngine(private val context: Context) {
         val targetName = target.name.lowercase()
         val targetAddress = target.address?.uppercase()
 
-        val callback = object : ScanCallback() {
-            override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val addressMatch = targetAddress != null &&
-                    result.device.address.equals(targetAddress, ignoreCase = true)
-                val name = result.device.name ?: result.scanRecord?.deviceName
-                val nameMatch = name != null && name.lowercase() == targetName
-                if (addressMatch || nameMatch) {
-                    if (found.compareAndSet(false, true)) {
-                        device = result.device
-                        addLog("Found requested peripheral!", LogLevel.SUCCESS)
-                        try {
-                            scanner.stopScan(this)
-                        } catch (_: Exception) {
-                        } finally {
-                            activeScanCallback = null
+        val callback =
+            object : ScanCallback() {
+                override fun onScanResult(
+                    callbackType: Int,
+                    result: ScanResult,
+                ) {
+                    val addressMatch =
+                        targetAddress != null &&
+                            result.device.address.equals(targetAddress, ignoreCase = true)
+                    val name = result.device.name ?: result.scanRecord?.deviceName
+                    val nameMatch = name != null && name.lowercase() == targetName
+                    if (addressMatch || nameMatch) {
+                        if (found.compareAndSet(false, true)) {
+                            device = result.device
+                            addLog("Found requested peripheral!", LogLevel.SUCCESS)
+                            try {
+                                scanner.stopScan(this)
+                            } catch (_: Exception) {
+                            } finally {
+                                activeScanCallback = null
+                            }
+                            latch.countDown()
                         }
-                        latch.countDown()
                     }
+                }
+
+                override fun onScanFailed(errorCode: Int) {
+                    addLog("Failed Scanning errorCode=$errorCode", LogLevel.ERROR)
+                    latch.countDown()
                 }
             }
 
-            override fun onScanFailed(errorCode: Int) {
-                addLog("Failed Scanning errorCode=$errorCode", LogLevel.ERROR)
-                latch.countDown()
+        val settings =
+            ScanSettings
+                .Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .build()
+
+        val label =
+            if (target.address != null) {
+                "${target.name} (${target.address})"
+            } else {
+                target.name
             }
-        }
-
-        val settings = ScanSettings.Builder()
-            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-            .build()
-
-        val label = if (target.address != null) {
-            "${target.name} (${target.address})"
-        } else {
-            target.name
-        }
         addLog("Scanning... search for peripheral $label", LogLevel.INFO)
         activeScanCallback = callback
         try {
@@ -617,7 +683,10 @@ class BleStressEngine(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun ensureBonded(device: BluetoothDevice, result: TestResult): Boolean {
+    private fun ensureBonded(
+        device: BluetoothDevice,
+        result: TestResult,
+    ): Boolean {
         if (device.bondState == BluetoothDevice.BOND_BONDED) {
             result.bonded = true
             addLog("Peripheral already bond.", LogLevel.INFO)
@@ -657,22 +726,27 @@ class BleStressEngine(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun connect(device: BluetoothDevice, result: TestResult): Boolean {
+    private fun connect(
+        device: BluetoothDevice,
+        result: TestResult,
+    ): Boolean {
         addLog("Trying connect to peripheral ${device.address}", LogLevel.INFO)
         connectLatch = CountDownLatch(1)
         servicesLatch = CountDownLatch(1)
 
-        val phy = when (PhyOption.fromValue(params.connectionPhy)) {
-            PhyOption.LE_2M -> BluetoothDevice.PHY_LE_2M_MASK
-            PhyOption.LE_CODED -> BluetoothDevice.PHY_LE_CODED_MASK
-            PhyOption.LE_1M, PhyOption.NO_PREFERENCE -> BluetoothDevice.PHY_LE_1M_MASK
-        }
+        val phy =
+            when (PhyOption.fromValue(params.connectionPhy)) {
+                PhyOption.LE_2M -> BluetoothDevice.PHY_LE_2M_MASK
+                PhyOption.LE_CODED -> BluetoothDevice.PHY_LE_CODED_MASK
+                PhyOption.LE_1M, PhyOption.NO_PREFERENCE -> BluetoothDevice.PHY_LE_1M_MASK
+            }
 
-        gatt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE, phy)
-        } else {
-            device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
-        }
+        gatt =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE, phy)
+            } else {
+                device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+            }
 
         val connected =
             connectLatch?.await(params.connectTimeoutMs, TimeUnit.MILLISECONDS) == true
@@ -717,18 +791,24 @@ class BleStressEngine(private val context: Context) {
         return true
     }
 
-    private fun advancedPayloadDesc(): String = when (params.payloadMode) {
-        PayloadMode.FIXED_HEX ->
-            "fixed hex payload (${params.fixedHexPayload})"
-        PayloadMode.RANDOM_WITH_FIXED_SEED ->
-            "${params.writeDataSize} seeded-random bytes (seed=${params.payloadSeed})"
-        PayloadMode.RANDOM ->
-            "${params.writeDataSize} random bytes"
-    }
+    private fun advancedPayloadDesc(): String =
+        when (params.payloadMode) {
+            PayloadMode.FIXED_HEX -> {
+                "fixed hex payload (${params.fixedHexPayload})"
+            }
+
+            PayloadMode.RANDOM_WITH_FIXED_SEED -> {
+                "${params.writeDataSize} seeded-random bytes (seed=${params.payloadSeed})"
+            }
+
+            PayloadMode.RANDOM -> {
+                "${params.writeDataSize} random bytes"
+            }
+        }
 
     private fun advancedOperationStepDesc(payloadDesc: String): String =
         when (params.selectedOperation) {
-            GattOperationChoice.WRITE ->
+            GattOperationChoice.WRITE -> {
                 "Write $payloadDesc (${params.writeMethod.label.lowercase()}) to " +
                     "${params.operationCharUuid}" +
                     if (params.gattDataTesting) {
@@ -736,14 +816,18 @@ class BleStressEngine(private val context: Context) {
                     } else {
                         " (Advanced-only)."
                     }
-            GattOperationChoice.READ ->
+            }
+
+            GattOperationChoice.READ -> {
                 "Read ${params.operationCharUuid}" +
                     if (params.gattDataTesting) {
                         ", ${params.numLoopsGattTest} times."
                     } else {
                         " (Advanced-only)."
                     }
-            GattOperationChoice.NOTIFY ->
+            }
+
+            GattOperationChoice.NOTIFY -> {
                 "Enable notifications on ${params.operationCharUuid} and wait for a " +
                     "notification" +
                     if (params.gattDataTesting) {
@@ -751,6 +835,7 @@ class BleStressEngine(private val context: Context) {
                     } else {
                         " (Advanced-only)."
                     }
+            }
         }
 
     private fun exchangeMtuForGattTesting() {
@@ -768,11 +853,12 @@ class BleStressEngine(private val context: Context) {
         setProgress(StepIds.GATT_TESTING, 0.2f)
 
         val advanced = if (params.hasAdvancedOperation) params.selectedOperation else null
-        val usesNotifications = if (advanced != null) {
-            advanced == GattOperationChoice.NOTIFY
-        } else {
-            params.testCase == TestCase.WRITE_NOTIFY
-        }
+        val usesNotifications =
+            if (advanced != null) {
+                advanced == GattOperationChoice.NOTIFY
+            } else {
+                params.testCase == TestCase.WRITE_NOTIFY
+            }
 
         if (usesNotifications) {
             if (!enableNotifications(waitForFirstSimplePeripheral = advanced == null)) {
@@ -798,23 +884,35 @@ class BleStressEngine(private val context: Context) {
             bumpRound(StepIds.GATT_TESTING)
             addLog("GATT Loop $gattLoop / ${params.numLoopsGattTest}", LogLevel.INFO)
 
-            val loopResult = TestResult(
-                mainLoopNumber = connectionResult.mainLoopNumber,
-                deviceName = connectionResult.deviceName,
-                gattTestLoopNumber = gattLoop,
-                connection = true,
-                bonded = connectionResult.bonded,
-                testPass = true,
-            )
+            val loopResult =
+                TestResult(
+                    mainLoopNumber = connectionResult.mainLoopNumber,
+                    deviceName = connectionResult.deviceName,
+                    gattTestLoopNumber = gattLoop,
+                    connection = true,
+                    bonded = connectionResult.bonded,
+                    testPass = true,
+                )
 
             when (advanced) {
-                GattOperationChoice.WRITE -> executeAdvancedWrite(loopResult)
-                GattOperationChoice.READ -> executeAdvancedRead(loopResult)
-                GattOperationChoice.NOTIFY -> executeAdvancedNotify(loopResult)
-                null -> if (params.testCase == TestCase.WRITE_NOTIFY) {
-                    executeWriteNotify(loopResult)
-                } else {
-                    executeWriteRead(loopResult)
+                GattOperationChoice.WRITE -> {
+                    executeAdvancedWrite(loopResult)
+                }
+
+                GattOperationChoice.READ -> {
+                    executeAdvancedRead(loopResult)
+                }
+
+                GattOperationChoice.NOTIFY -> {
+                    executeAdvancedNotify(loopResult)
+                }
+
+                null -> {
+                    if (params.testCase == TestCase.WRITE_NOTIFY) {
+                        executeWriteNotify(loopResult)
+                    } else {
+                        executeWriteRead(loopResult)
+                    }
                 }
             }
             // Base GATT write only when Perform GATT Data Testing is on (this method).
@@ -861,14 +959,15 @@ class BleStressEngine(private val context: Context) {
             LogLevel.INFO,
         )
 
-        val loopResult = TestResult(
-            mainLoopNumber = connectionResult.mainLoopNumber,
-            deviceName = connectionResult.deviceName,
-            gattTestLoopNumber = 1,
-            connection = true,
-            bonded = connectionResult.bonded,
-            testPass = true,
-        )
+        val loopResult =
+            TestResult(
+                mainLoopNumber = connectionResult.mainLoopNumber,
+                deviceName = connectionResult.deviceName,
+                gattTestLoopNumber = 1,
+                connection = true,
+                bonded = connectionResult.bonded,
+                testPass = true,
+            )
         when (operation) {
             GattOperationChoice.WRITE -> executeAdvancedWrite(loopResult)
             GattOperationChoice.READ -> executeAdvancedRead(loopResult)
@@ -956,10 +1055,11 @@ class BleStressEngine(private val context: Context) {
         waitingPayloadNotify.set(true)
         notifyPayloadLatch = CountDownLatch(1)
 
-        val payload = buildWritePayload(result) ?: run {
-            waitingPayloadNotify.set(false)
-            return
-        }
+        val payload =
+            buildWritePayload(result) ?: run {
+                waitingPayloadNotify.set(false)
+                return
+            }
         val ok = writeCharacteristic(writeCharUuid, payload, result)
         if (!ok) {
             waitingPayloadNotify.set(false)
@@ -981,11 +1081,13 @@ class BleStressEngine(private val context: Context) {
             size == params.expectedNotificationsSize -> {
                 result.gotExpectedNotification = true
             }
+
             size > params.expectedNotificationsSize -> {
                 result.gotExpectedNotification = false
                 result.testPass = false
                 result.errorMessage = "Notification size does not match to expected size"
             }
+
             else -> {
                 result.gotExpectedNotification = false
                 result.testPass = false
@@ -1000,11 +1102,12 @@ class BleStressEngine(private val context: Context) {
         val withResponse = params.writeMethod == WriteMethod.WITH_RESPONSE
         val characteristic = gatt?.getService(serviceUuid)?.getCharacteristic(writeCharUuid)
         val props = characteristic?.properties ?: 0
-        val supported = if (withResponse) {
-            props and BluetoothGattCharacteristic.PROPERTY_WRITE != 0
-        } else {
-            props and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0
-        }
+        val supported =
+            if (withResponse) {
+                props and BluetoothGattCharacteristic.PROPERTY_WRITE != 0
+            } else {
+                props and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0
+            }
         if (characteristic != null && !supported) {
             result.write = false
             result.testPass = false
@@ -1013,11 +1116,12 @@ class BleStressEngine(private val context: Context) {
             return
         }
         val payload = buildWritePayload(result) ?: return
-        val writeType = if (withResponse) {
-            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-        } else {
-            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-        }
+        val writeType =
+            if (withResponse) {
+                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            } else {
+                BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            }
         writeCharacteristic(writeCharUuid, payload, result, writeType)
     }
 
@@ -1052,14 +1156,19 @@ class BleStressEngine(private val context: Context) {
         val charUuid =
             if (params.supportedService == GattServiceOption.SIMPLE_PERIPHERAL &&
                 params.testCase == TestCase.WRITE_READ
-            ) baseReadWriteCharUuid else baseWriteCharUuid
+            ) {
+                baseReadWriteCharUuid
+            } else {
+                baseWriteCharUuid
+            }
         // Even when this is the same characteristic as the advanced one, write it again so the
         // peripheral sees one write per selection (two per loop).
         addLog("Writing to GATT data testing characteristic: $charUuid", LogLevel.INFO)
 
         // If the advanced operation is a Write on this same characteristic, reuse its write type.
-        val sameAsAdvancedWrite = params.selectedOperation == GattOperationChoice.WRITE &&
-            baseServiceUuid == serviceUuid && charUuid == writeCharUuid
+        val sameAsAdvancedWrite =
+            params.selectedOperation == GattOperationChoice.WRITE &&
+                baseServiceUuid == serviceUuid && charUuid == writeCharUuid
         val writeType =
             if (sameAsAdvancedWrite && params.writeMethod == WriteMethod.WITHOUT_RESPONSE) {
                 BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
@@ -1067,22 +1176,24 @@ class BleStressEngine(private val context: Context) {
                 BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
             }
 
-        val scratch = TestResult(
-            mainLoopNumber = result.mainLoopNumber,
-            deviceName = result.deviceName,
-            gattTestLoopNumber = result.gattTestLoopNumber,
-            connection = true,
-            testPass = true,
-        )
-        val payload = buildWritePayload(scratch)
-        var ok = payload != null &&
-            writeCharacteristic(
-                charUuid,
-                payload,
-                scratch,
-                writeType,
-                serviceUuid = baseServiceUuid,
+        val scratch =
+            TestResult(
+                mainLoopNumber = result.mainLoopNumber,
+                deviceName = result.deviceName,
+                gattTestLoopNumber = result.gattTestLoopNumber,
+                connection = true,
+                testPass = true,
             )
+        val payload = buildWritePayload(scratch)
+        var ok =
+            payload != null &&
+                writeCharacteristic(
+                    charUuid,
+                    payload,
+                    scratch,
+                    writeType,
+                    serviceUuid = baseServiceUuid,
+                )
         if (ok && params.testCase == TestCase.WRITE_READ && payload != null) {
             val data = readCharacteristic(charUuid, scratch, baseServiceUuid)
             ok = data != null && TestUtils.bytesEqual(data, payload)
@@ -1094,10 +1205,11 @@ class BleStressEngine(private val context: Context) {
             result.testPass = false
             result.write = false
             val msg = "GATT data testing characteristic $charUuid: ${scratch.errorMessage ?: "write failed"}"
-            result.errorMessage = listOfNotNull(
-                result.errorMessage?.takeIf { it.isNotEmpty() },
-                msg,
-            ).joinToString("; ")
+            result.errorMessage =
+                listOfNotNull(
+                    result.errorMessage?.takeIf { it.isNotEmpty() },
+                    msg,
+                ).joinToString("; ")
         }
     }
 
@@ -1131,11 +1243,16 @@ class BleStressEngine(private val context: Context) {
      * Builds the next GATT write payload from Advanced Controls payload mode.
      * Default [PayloadMode.RANDOM] preserves prior random-byte behavior.
      */
-    private fun buildWritePayload(result: TestResult): ByteArray? {
-        return when (params.payloadMode) {
-            PayloadMode.RANDOM -> TestUtils.generateRandomBytes(params.writeDataSize)
-            PayloadMode.RANDOM_WITH_FIXED_SEED ->
+    private fun buildWritePayload(result: TestResult): ByteArray? =
+        when (params.payloadMode) {
+            PayloadMode.RANDOM -> {
+                TestUtils.generateRandomBytes(params.writeDataSize)
+            }
+
+            PayloadMode.RANDOM_WITH_FIXED_SEED -> {
                 TestUtils.generateRandomBytes(params.writeDataSize, writePayloadRandom)
+            }
+
             PayloadMode.FIXED_HEX -> {
                 val parsed = TestUtils.parseHexPayload(params.fixedHexPayload)
                 if (parsed == null) {
@@ -1149,7 +1266,6 @@ class BleStressEngine(private val context: Context) {
                 }
             }
         }
-    }
 
     @SuppressLint("MissingPermission")
     private fun writeCharacteristic(
@@ -1305,92 +1421,112 @@ class BleStressEngine(private val context: Context) {
         }
     }
 
-    private val gattCallback = object : BluetoothGattCallback() {
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            if (newState == BluetoothProfile.STATE_CONNECTED) {
-                connectLatch?.countDown()
-            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                disconnectLatch?.countDown()
-                connectLatch?.countDown()
+    private val gattCallback =
+        object : BluetoothGattCallback() {
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt,
+                status: Int,
+                newState: Int,
+            ) {
+                if (newState == BluetoothProfile.STATE_CONNECTED) {
+                    connectLatch?.countDown()
+                } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    disconnectLatch?.countDown()
+                    connectLatch?.countDown()
+                }
+            }
+
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt,
+                status: Int,
+            ) {
+                servicesLatch?.countDown()
+            }
+
+            override fun onMtuChanged(
+                gatt: BluetoothGatt,
+                mtu: Int,
+                status: Int,
+            ) {
+                negotiatedMtu = mtu
+                mtuLatch?.countDown()
+            }
+
+            override fun onPhyUpdate(
+                gatt: BluetoothGatt,
+                txPhy: Int,
+                rxPhy: Int,
+                status: Int,
+            ) {
+                val level = if (status == BluetoothGatt.GATT_SUCCESS) LogLevel.SUCCESS else LogLevel.WARNING
+                addLog(
+                    "onPhyUpdate status=$status txPhy=$txPhy rxPhy=$rxPhy",
+                    level,
+                )
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onCharacteristicWrite(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                writeSuccess = status == BluetoothGatt.GATT_SUCCESS
+                writeLatch?.countDown()
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                @Suppress("DEPRECATION")
+                readValue = if (status == BluetoothGatt.GATT_SUCCESS) characteristic.value else null
+                readLatch?.countDown()
+            }
+
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                value: ByteArray,
+                status: Int,
+            ) {
+                readValue = if (status == BluetoothGatt.GATT_SUCCESS) value else null
+                readLatch?.countDown()
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                @Suppress("DEPRECATION")
+                handleNotification(characteristic.uuid, characteristic.value ?: ByteArray(0))
+            }
+
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                value: ByteArray,
+            ) {
+                handleNotification(characteristic.uuid, value)
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onDescriptorWrite(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                notifyEnableLatch?.countDown()
             }
         }
 
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            servicesLatch?.countDown()
-        }
-
-        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
-            negotiatedMtu = mtu
-            mtuLatch?.countDown()
-        }
-
-        override fun onPhyUpdate(gatt: BluetoothGatt, txPhy: Int, rxPhy: Int, status: Int) {
-            val level = if (status == BluetoothGatt.GATT_SUCCESS) LogLevel.SUCCESS else LogLevel.WARNING
-            addLog(
-                "onPhyUpdate status=$status txPhy=$txPhy rxPhy=$rxPhy",
-                level,
-            )
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onCharacteristicWrite(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int,
-        ) {
-            writeSuccess = status == BluetoothGatt.GATT_SUCCESS
-            writeLatch?.countDown()
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onCharacteristicRead(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int,
-        ) {
-            @Suppress("DEPRECATION")
-            readValue = if (status == BluetoothGatt.GATT_SUCCESS) characteristic.value else null
-            readLatch?.countDown()
-        }
-
-        override fun onCharacteristicRead(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            value: ByteArray,
-            status: Int,
-        ) {
-            readValue = if (status == BluetoothGatt.GATT_SUCCESS) value else null
-            readLatch?.countDown()
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-        ) {
-            @Suppress("DEPRECATION")
-            handleNotification(characteristic.uuid, characteristic.value ?: ByteArray(0))
-        }
-
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            value: ByteArray,
-        ) {
-            handleNotification(characteristic.uuid, value)
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onDescriptorWrite(
-            gatt: BluetoothGatt,
-            descriptor: BluetoothGattDescriptor,
-            status: Int,
-        ) {
-            notifyEnableLatch?.countDown()
-        }
-    }
-
-    private fun handleNotification(charUuid: UUID, value: ByteArray) {
+    private fun handleNotification(
+        charUuid: UUID,
+        value: ByteArray,
+    ) {
         if (!charUuid.toString().equals(notifyCharUuid.toString(), ignoreCase = true) &&
             !charUuid.toString().contains(notifyCharUuid.toString().takeLast(4), ignoreCase = true)
         ) {
@@ -1415,6 +1551,7 @@ class BleStressEngine(private val context: Context) {
                     waitingPayloadNotify.set(false)
                     notifyPayloadLatch?.countDown()
                 }
+
                 else -> {
                     addLog(
                         "Waiting for notification size ${params.expectedNotificationsSize - total}",
@@ -1433,7 +1570,10 @@ class BleStressEngine(private val context: Context) {
         mainHandler.post { listener?.onResultAdded(snapshot) }
     }
 
-    private fun addLog(message: String, level: LogLevel) {
+    private fun addLog(
+        message: String,
+        level: LogLevel,
+    ) {
         val entry = LogEntry("[${TestUtils.timeStamp()}] $message", level)
         synchronized(logs) { logs += entry }
         Log.d(TAG, message)
@@ -1465,7 +1605,10 @@ class BleStressEngine(private val context: Context) {
         }
     }
 
-    private fun setProgress(stepId: String, progress: Float) {
+    private fun setProgress(
+        stepId: String,
+        progress: Float,
+    ) {
         steps.find { it.id == stepId }?.progress = progress.coerceIn(0f, 1f)
         publishSteps()
     }

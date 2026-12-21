@@ -5,16 +5,21 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.os.Handler
 import android.os.Looper
-import com.siliconlabs.bledemo.features.demo.cbap.ble.common.ScanResultCompat.Companion.from
-import com.siliconlabs.bledemo.features.demo.cbap.ble.common.ScanRecordCompat
 import com.siliconlabs.bledemo.features.demo.cbap.ble.common.CBAPGattService
+import com.siliconlabs.bledemo.features.demo.cbap.ble.common.ScanRecordCompat
+import com.siliconlabs.bledemo.features.demo.cbap.ble.common.ScanResultCompat.Companion.from
 import timber.log.Timber
 
-class BLEScanCallbackLollipop(private val service: BluetoothService) : ScanCallback() {
+class BLEScanCallbackLollipop(
+    private val service: BluetoothService,
+) : ScanCallback() {
     private val handler: Handler = Handler(Looper.getMainLooper())
 
     @SuppressLint("MissingPermission")
-    override fun onScanResult(callbackType: Int, result: ScanResult) {
+    override fun onScanResult(
+        callbackType: Int,
+        result: ScanResult,
+    ) {
         // Verbose logging of advertisement for analysis
         val sr = result.scanRecord
         val compat = ScanRecordCompat.from(sr)
@@ -62,4 +67,3 @@ class BLEScanCallbackLollipop(private val service: BluetoothService) : ScanCallb
         }
     }
 }
-

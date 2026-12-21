@@ -21,17 +21,36 @@ import java.util.UUID
 
 /** Peripheral Full role. The EFR central drives each step; this side answers it. */
 @SuppressLint("MissingPermission")
-class PeripheralBleManager(private val context: Context) {
+class PeripheralBleManager(
+    private val context: Context,
+) {
     interface PeripheralBleManagerListener {
         fun onAdvertisingStarted()
+
         fun onConnected(device: BluetoothDevice)
+
         fun onDisconnected(device: BluetoothDevice)
-        fun onCertificateReceived(kind: String, length: Int)
+
+        fun onCertificateReceived(
+            kind: String,
+            length: Int,
+        )
+
         fun onCertificateVerifyResult(status: Boolean)
+
         fun onSessionVerified()
-        fun onPasskeyReady(device: BluetoothDevice, passkey: Int)
+
+        fun onPasskeyReady(
+            device: BluetoothDevice,
+            passkey: Int,
+        )
+
         fun onError(message: String)
-        fun onLog(isFromDevice: Boolean, message: String)
+
+        fun onLog(
+            isFromDevice: Boolean,
+            message: String,
+        )
     }
 
     var listener: PeripheralBleManagerListener? = null
@@ -54,116 +73,143 @@ class PeripheralBleManager(private val context: Context) {
     private var inFlight: ByteArray? = null
     private var indicateFailures = 0
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val procedureTimeout = Runnable {
-        listener?.onLog(false, "[CBAP] Procedure timed out after 30 s")
-        blePeripheral?.disconnectConnected()
-    }
-
-    private val peripheralListener = object : PeripheralGattListener {
-        override fun onConnectionStatusChanged(isConnected: Boolean, device: BluetoothDevice) {
-            if (isConnected) {
-                resetConnection()
-                activeDevice = device
-                armTimeout()
-                listener?.onConnected(device)
-                if (device.bondState == BluetoothDevice.BOND_BONDED) {
-                    listener?.onLog(
-                        false,
-                        "[CBAP] Local bond exists for ${device.address}. CBAP runs only if the central subscribes."
-                    )
-                }
-            } else {
-                cancelTimeout()
-                wipeConnectionSecrets()
-                passkeyFor = null
-                activeDevice = null
-                listener?.onDisconnected(device)
-            }
+    private val procedureTimeout =
+        Runnable {
+            listener?.onLog(false, "[CBAP] Procedure timed out after 30 s")
+            blePeripheral?.disconnectConnected()
         }
 
-        override fun onMtuChanged(mtu: Int) {
-            listener?.onLog(false, "[CBAP] Peripheral MTU=$mtu, indication limit=${mtu - 3}")
-        }
-
-        override fun onBatchCertClientWritten(value: ByteArray): Int =
-            acceptCertificate("batch", value) { der ->
-                certManager.storeRemoteBatch(der)
-                listener?.onCertificateReceived("batch", der.size)
-                listener?.onLog(true, "[CBAP] batch_cert_client complete ${der.size} B")
-            }
-
-        override fun onDeviceCertClientWritten(value: ByteArray): Int =
-            acceptCertificate("device", value) { der ->
-                certManager.storeRemoteDevice(der)
-                listener?.onCertificateReceived("device", der.size)
-                listener?.onLog(true, "[CBAP] device_cert_client complete ${der.size} B")
-            }
-
-        override fun onSessionKeyClientWritten(value: ByteArray): Int {
-            when (val result = sessionAssembler.accept(value)) {
-                is AssembleResult.Invalid -> {
-                    listener?.onError("session_key_client: ${result.reason}")
-                    disconnectSoon()
-                    return BluetoothGatt.GATT_INVALID_ATTRIBUTE_LENGTH
-                }
-                is AssembleResult.NeedMore -> {
-                    listener?.onLog(
-                        false,
-                        "[CBAP] session_key_client fragment ${value.size} B, assembled ${result.assembled}"
-                    )
-                    return GATT_SUCCESS
-                }
-                is AssembleResult.Complete -> {
-                    listener?.onLog(false, "[CBAP] session_key_client complete ${result.value.size} B")
-                    return finishRemoteSession(result.value)
+    private val peripheralListener =
+        object : PeripheralGattListener {
+            override fun onConnectionStatusChanged(
+                isConnected: Boolean,
+                device: BluetoothDevice,
+            ) {
+                if (isConnected) {
+                    resetConnection()
+                    activeDevice = device
+                    armTimeout()
+                    listener?.onConnected(device)
+                    if (device.bondState == BluetoothDevice.BOND_BONDED) {
+                        listener?.onLog(
+                            false,
+                            "[CBAP] Local bond exists for ${device.address}. CBAP runs only if the central subscribes.",
+                        )
+                    }
+                } else {
+                    cancelTimeout()
+                    wipeConnectionSecrets()
+                    passkeyFor = null
+                    activeDevice = null
+                    listener?.onDisconnected(device)
                 }
             }
-        }
 
-        override fun onCentralSubscribed(characteristic: CBAPGattCharacteristic) {
-            clearStaleBondIfNeeded()
-            if (inFlight != null || indicateQueue.isNotEmpty()) {
-                listener?.onError("Overlapping indication requested for ${characteristic.name}")
-                return
+            override fun onMtuChanged(mtu: Int) {
+                listener?.onLog(false, "[CBAP] Peripheral MTU=$mtu, indication limit=${mtu - 3}")
             }
-            when (characteristic) {
-                CBAPGattCharacteristic.BatchCertServer -> indicateLocal(
-                    certManager.localBatchDer,
-                    characteristic,
-                    "batch_cert_server"
-                )
-                CBAPGattCharacteristic.DeviceCertServer -> indicateLocal(
-                    certManager.localDeviceDer,
-                    characteristic,
-                    "device_cert_server"
-                )
-                CBAPGattCharacteristic.session_key_server -> indicateLocalSession()
-                CBAPGattCharacteristic.pairing_parameters_server -> indicatePairingParameters()
-                else -> listener?.onLog(false, "[CBAP] Ignoring subscription to ${characteristic.name}")
-            }
-        }
 
-        override fun onNotificationSent(device: BluetoothDevice, status: Int) {
-            if (status == GATT_SUCCESS) {
-                inFlight = null
-                indicateFailures = 0
-                sendNextIndicate()
-            } else {
-                val again = inFlight
-                inFlight = null
-                if (again != null) indicateQueue.addFirst(again)
-                indicateFailures++
-                listener?.onLog(false, "[CBAP] Indication status=$status, resending ${indicateLabel ?: "value"}")
-                if (indicateFailures <= 3) sendNextIndicate()
-                else listener?.onError("Indication failed for ${indicateLabel ?: "value"}")
+            override fun onBatchCertClientWritten(value: ByteArray): Int =
+                acceptCertificate("batch", value) { der ->
+                    certManager.storeRemoteBatch(der)
+                    listener?.onCertificateReceived("batch", der.size)
+                    listener?.onLog(true, "[CBAP] batch_cert_client complete ${der.size} B")
+                }
+
+            override fun onDeviceCertClientWritten(value: ByteArray): Int =
+                acceptCertificate("device", value) { der ->
+                    certManager.storeRemoteDevice(der)
+                    listener?.onCertificateReceived("device", der.size)
+                    listener?.onLog(true, "[CBAP] device_cert_client complete ${der.size} B")
+                }
+
+            override fun onSessionKeyClientWritten(value: ByteArray): Int {
+                when (val result = sessionAssembler.accept(value)) {
+                    is AssembleResult.Invalid -> {
+                        listener?.onError("session_key_client: ${result.reason}")
+                        disconnectSoon()
+                        return BluetoothGatt.GATT_INVALID_ATTRIBUTE_LENGTH
+                    }
+
+                    is AssembleResult.NeedMore -> {
+                        listener?.onLog(
+                            false,
+                            "[CBAP] session_key_client fragment ${value.size} B, assembled ${result.assembled}",
+                        )
+                        return GATT_SUCCESS
+                    }
+
+                    is AssembleResult.Complete -> {
+                        listener?.onLog(false, "[CBAP] session_key_client complete ${result.value.size} B")
+                        return finishRemoteSession(result.value)
+                    }
+                }
+            }
+
+            override fun onCentralSubscribed(characteristic: CBAPGattCharacteristic) {
+                clearStaleBondIfNeeded()
+                if (inFlight != null || indicateQueue.isNotEmpty()) {
+                    listener?.onError("Overlapping indication requested for ${characteristic.name}")
+                    return
+                }
+                when (characteristic) {
+                    CBAPGattCharacteristic.BatchCertServer -> {
+                        indicateLocal(
+                            certManager.localBatchDer,
+                            characteristic,
+                            "batch_cert_server",
+                        )
+                    }
+
+                    CBAPGattCharacteristic.DeviceCertServer -> {
+                        indicateLocal(
+                            certManager.localDeviceDer,
+                            characteristic,
+                            "device_cert_server",
+                        )
+                    }
+
+                    CBAPGattCharacteristic.session_key_server -> {
+                        indicateLocalSession()
+                    }
+
+                    CBAPGattCharacteristic.pairing_parameters_server -> {
+                        indicatePairingParameters()
+                    }
+
+                    else -> {
+                        listener?.onLog(false, "[CBAP] Ignoring subscription to ${characteristic.name}")
+                    }
+                }
+            }
+
+            override fun onNotificationSent(
+                device: BluetoothDevice,
+                status: Int,
+            ) {
+                if (status == GATT_SUCCESS) {
+                    inFlight = null
+                    indicateFailures = 0
+                    sendNextIndicate()
+                } else {
+                    val again = inFlight
+                    inFlight = null
+                    if (again != null) indicateQueue.addFirst(again)
+                    indicateFailures++
+                    listener?.onLog(false, "[CBAP] Indication status=$status, resending ${indicateLabel ?: "value"}")
+                    if (indicateFailures <= 3) {
+                        sendNextIndicate()
+                    } else {
+                        listener?.onError("Indication failed for ${indicateLabel ?: "value"}")
+                    }
+                }
+            }
+
+            override fun onCentralDigitalWrite(value: ByteArray) {
+                val on = value.isNotEmpty() && value[0] != 0.toByte()
+                listener?.onLog(true, "[CBAP] Digital ${if (on) "ON" else "OFF"} (${value.size} B)")
             }
         }
-
-        override fun onCentralDigitalWrite(value: ByteArray) {
-            val on = value.isNotEmpty() && value[0] != 0.toByte()
-            listener?.onLog(true, "[CBAP] Digital ${if (on) "ON" else "OFF"} (${value.size} B)")
-        }
-    }
 
     suspend fun startAdv(deviceName: String = "CBAP"): Boolean {
         if (isRunning) {
@@ -173,7 +219,7 @@ class PeripheralBleManager(private val context: Context) {
         if (!CertificateStore.hasAllDefaults) {
             listener?.onLog(
                 false,
-                "[CBAP ERROR] Select default FACTORY, BATCH, DEVICE, and private key"
+                "[CBAP ERROR] Select default FACTORY, BATCH, DEVICE, and private key",
             )
             return false
         }
@@ -199,7 +245,7 @@ class PeripheralBleManager(private val context: Context) {
             listener?.onAdvertisingStarted()
             listener?.onLog(
                 false,
-                "[CBAP] Legacy connectable advertising. CBAP UUID is in the advertising data."
+                "[CBAP] Legacy connectable advertising. CBAP UUID is in the advertising data.",
             )
         }
         blePeripheral = peripheral
@@ -221,8 +267,7 @@ class PeripheralBleManager(private val context: Context) {
 
     fun isRunning(): Boolean = isRunning
 
-    fun pendingPasskey(address: String): Int? =
-        passkeyFor?.takeIf { it.first == address }?.second
+    fun pendingPasskey(address: String): Int? = passkeyFor?.takeIf { it.first == address }?.second
 
     fun onBonded(address: String) {
         if (passkeyFor?.first == address) passkeyFor = null
@@ -230,7 +275,11 @@ class PeripheralBleManager(private val context: Context) {
         sessionKeys = null
     }
 
-    private fun indicateLocal(der: ByteArray?, characteristic: CBAPGattCharacteristic, label: String) {
+    private fun indicateLocal(
+        der: ByteArray?,
+        characteristic: CBAPGattCharacteristic,
+        label: String,
+    ) {
         if (der == null) {
             listener?.onError("$label is not loaded")
             disconnectSoon()
@@ -286,10 +335,11 @@ class PeripheralBleManager(private val context: Context) {
             disconnectSoon()
             return BluetoothGatt.GATT_FAILURE
         }
-        sessionKeys = CBAPPlusECDH.deriveSessionKeys(
-            local.keyPair.private,
-            value.copyOfRange(0, CBAPPlusECDH.PUBLIC_KEY_LENGTH)
-        )
+        sessionKeys =
+            CBAPPlusECDH.deriveSessionKeys(
+                local.keyPair.private,
+                value.copyOfRange(0, CBAPPlusECDH.PUBLIC_KEY_LENGTH),
+            )
         CBAPPlusECDH.wipe(local)
         ephemeral = null
         if (sessionKeys == null) {
@@ -313,27 +363,32 @@ class PeripheralBleManager(private val context: Context) {
         val passkey = CBAPPlusPasskey.generatePasskey()
         passkeyFor = device.address to passkey
         listener?.onPasskeyReady(device, passkey)
-        val ciphertext = CBAPPlusPasskey.encrypt(
-            passkey,
-            CBAPPlusPasskey.IO_KEYBOARD_DISPLAY,
-            keys.aesKey,
-            keys.nonce
-        )
+        val ciphertext =
+            CBAPPlusPasskey.encrypt(
+                passkey,
+                CBAPPlusPasskey.IO_KEYBOARD_DISPLAY,
+                keys.aesKey,
+                keys.nonce,
+            )
         keys.wipe()
         sessionKeys = null
         cancelTimeout()
         listener?.onLog(
             false,
-            "[CBAP] pairing_parameters_server plaintext io=${CBAPPlusPasskey.IO_KEYBOARD_DISPLAY}, ciphertext ${ciphertext.size} B"
+            "[CBAP] pairing_parameters_server plaintext io=${CBAPPlusPasskey.IO_KEYBOARD_DISPLAY}, ciphertext ${ciphertext.size} B",
         )
         beginIndicate(
             ciphertext,
             CBAPGattCharacteristic.pairing_parameters_server.uuid,
-            "pairing_parameters_server"
+            "pairing_parameters_server",
         )
     }
 
-    private fun beginIndicate(payload: ByteArray, uuid: UUID, label: String) {
+    private fun beginIndicate(
+        payload: ByteArray,
+        uuid: UUID,
+        label: String,
+    ) {
         val mtu = blePeripheral?.currentMtu() ?: 23
         val frames = CBAPFraming.frame(payload, CBAPFraming.payloadLimit(mtu))
         val limit = CBAPFraming.attValueLimit(mtu)
@@ -350,7 +405,7 @@ class PeripheralBleManager(private val context: Context) {
         indicateFailures = 0
         listener?.onLog(
             false,
-            "[CBAP] $label indicate ${payload.size} B in ${frames.size} fragment(s), MTU=$mtu"
+            "[CBAP] $label indicate ${payload.size} B in ${frames.size} fragment(s), MTU=$mtu",
         )
         sendNextIndicate()
     }
@@ -382,7 +437,11 @@ class PeripheralBleManager(private val context: Context) {
         }
     }
 
-    private fun acceptCertificate(kind: String, value: ByteArray, onComplete: (ByteArray) -> Unit): Int {
+    private fun acceptCertificate(
+        kind: String,
+        value: ByteArray,
+        onComplete: (ByteArray) -> Unit,
+    ): Int {
         if (certificateKind != kind) {
             certificateAssembler.reset()
             certificateKind = kind
@@ -393,13 +452,15 @@ class PeripheralBleManager(private val context: Context) {
                 disconnectSoon()
                 BluetoothGatt.GATT_INVALID_ATTRIBUTE_LENGTH
             }
+
             is AssembleResult.NeedMore -> {
                 listener?.onLog(
                     false,
-                    "[CBAP] ${kind}_cert_client fragment ${value.size} B, assembled ${result.assembled}"
+                    "[CBAP] ${kind}_cert_client fragment ${value.size} B, assembled ${result.assembled}",
                 )
                 GATT_SUCCESS
             }
+
             is AssembleResult.Complete -> {
                 if (result.value.size > CBAPFraming.CERTIFICATE_MAX_SIZE) {
                     listener?.onError("${kind}_cert_client is ${result.value.size} B")
@@ -420,7 +481,7 @@ class PeripheralBleManager(private val context: Context) {
         clearedStaleBond = true
         listener?.onLog(
             false,
-            "[CBAP] Central started CBAP while this phone still has a bond. Removing the stale bond."
+            "[CBAP] Central started CBAP while this phone still has a bond. Removing the stale bond.",
         )
         BondCompat.remove(device)
     }

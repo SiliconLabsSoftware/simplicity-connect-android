@@ -9,56 +9,71 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 object WifiCommissioningLogValueDecoder {
-
     enum class ReadContext {
         SINGLE_AFTER_WRITE,
         POLLING_JOIN,
     }
 
-    private val wifiCharacteristicUuids = setOf(
-        GattCharacteristic.WifiCommissioningWrite.uuid,
-        GattCharacteristic.WifiCommissioningRead.uuid,
-        GattCharacteristic.WifiCommissioningNotify.uuid,
-    )
+    private val wifiCharacteristicUuids =
+        setOf(
+            GattCharacteristic.WifiCommissioningWrite.uuid,
+            GattCharacteristic.WifiCommissioningRead.uuid,
+            GattCharacteristic.WifiCommissioningNotify.uuid,
+        )
 
     private val selectedNetworkByDevice = ConcurrentHashMap<String, String>()
     private val readContextByDevice = ConcurrentHashMap<String, ReadContext>()
 
-    fun isWifiCommissioningCharacteristic(uuid: UUID): Boolean {
-        return uuid in wifiCharacteristicUuids
-    }
+    fun isWifiCommissioningCharacteristic(uuid: UUID): Boolean = uuid in wifiCharacteristicUuids
 
-    fun characteristicShortUuid(uuid: UUID): String {
-        return when (GattCharacteristic.fromUuid(uuid)) {
+    fun characteristicShortUuid(uuid: UUID): String =
+        when (GattCharacteristic.fromUuid(uuid)) {
             GattCharacteristic.WifiCommissioningWrite -> "1AA1"
             GattCharacteristic.WifiCommissioningRead -> "1BB1"
             GattCharacteristic.WifiCommissioningNotify -> "1CC1"
             else -> uuid.toString().uppercase(Locale.US)
         }
-    }
 
-    fun characteristicRoleLabel(context: Context, uuid: UUID): String? {
-        return when (GattCharacteristic.fromUuid(uuid)) {
-            GattCharacteristic.WifiCommissioningWrite ->
+    fun characteristicRoleLabel(
+        context: Context,
+        uuid: UUID,
+    ): String? =
+        when (GattCharacteristic.fromUuid(uuid)) {
+            GattCharacteristic.WifiCommissioningWrite -> {
                 context.getString(R.string.activity_log_wifi_role_write)
-            GattCharacteristic.WifiCommissioningRead ->
+            }
+
+            GattCharacteristic.WifiCommissioningRead -> {
                 context.getString(R.string.activity_log_wifi_role_read)
-            GattCharacteristic.WifiCommissioningNotify ->
+            }
+
+            GattCharacteristic.WifiCommissioningNotify -> {
                 context.getString(R.string.activity_log_wifi_role_notify)
-            else -> null
-        }
-    }
+            }
 
-    fun readContextLabel(context: Context, readContext: ReadContext): String {
-        return when (readContext) {
-            ReadContext.SINGLE_AFTER_WRITE ->
+            else -> {
+                null
+            }
+        }
+
+    fun readContextLabel(
+        context: Context,
+        readContext: ReadContext,
+    ): String =
+        when (readContext) {
+            ReadContext.SINGLE_AFTER_WRITE -> {
                 context.getString(R.string.activity_log_wifi_read_context_single)
-            ReadContext.POLLING_JOIN ->
-                context.getString(R.string.activity_log_wifi_read_context_polling)
-        }
-    }
+            }
 
-    fun setSelectedNetwork(deviceAddress: String, network: String?) {
+            ReadContext.POLLING_JOIN -> {
+                context.getString(R.string.activity_log_wifi_read_context_polling)
+            }
+        }
+
+    fun setSelectedNetwork(
+        deviceAddress: String,
+        network: String?,
+    ) {
         if (network.isNullOrBlank()) {
             selectedNetworkByDevice.remove(deviceAddress)
         } else {
@@ -68,7 +83,10 @@ object WifiCommissioningLogValueDecoder {
 
     fun getSelectedNetwork(deviceAddress: String): String? = selectedNetworkByDevice[deviceAddress]
 
-    fun setReadContext(deviceAddress: String?, readContext: ReadContext?) {
+    fun setReadContext(
+        deviceAddress: String?,
+        readContext: ReadContext?,
+    ) {
         if (deviceAddress.isNullOrBlank() || readContext == null) return
         readContextByDevice[deviceAddress] = readContext
     }
@@ -78,8 +96,8 @@ object WifiCommissioningLogValueDecoder {
         return readContextByDevice.remove(deviceAddress)
     }
 
-    fun securityModeLabel(mode: SecurityMode): String {
-        return when (mode) {
+    fun securityModeLabel(mode: SecurityMode): String =
+        when (mode) {
             SecurityMode.OPEN -> "Open"
             SecurityMode.WPA -> "WPA"
             SecurityMode.WPA2 -> "WPA2"
@@ -97,7 +115,6 @@ object WifiCommissioningLogValueDecoder {
             SecurityMode.WPA3_SAE_EXT -> "WPA3 SAE Ext"
             SecurityMode.UNKNOWN -> "Unknown"
         }
-    }
 
     fun formatWriteDetailLines(
         context: Context,
@@ -107,16 +124,17 @@ object WifiCommissioningLogValueDecoder {
         if (value == null || value.isEmpty()) return emptyList()
         val command = parseSendCommand(value) ?: return emptyList()
         val lines = mutableListOf<String>()
-        val commandLabelRes = when (command) {
-            BoardCommand.Send.SCAN -> R.string.activity_log_wifi_command_scan
-            BoardCommand.Send.GET_FIRMWARE_VERSION -> R.string.activity_log_wifi_command_firmware
-            BoardCommand.Send.SSID -> R.string.activity_log_wifi_command_join
-            BoardCommand.Send.SECURITY_TYPE -> R.string.activity_log_wifi_command_set_security
-            BoardCommand.Send.PASSWORD -> R.string.activity_log_wifi_command_set_password
-            BoardCommand.Send.CHECK_CONNECTION -> R.string.activity_log_wifi_command_connection_status
-            BoardCommand.Send.DISCONNECTION -> R.string.activity_log_wifi_command_disconnect
-            BoardCommand.Send.UNKNOWN -> return emptyList()
-        }
+        val commandLabelRes =
+            when (command) {
+                BoardCommand.Send.SCAN -> R.string.activity_log_wifi_command_scan
+                BoardCommand.Send.GET_FIRMWARE_VERSION -> R.string.activity_log_wifi_command_firmware
+                BoardCommand.Send.SSID -> R.string.activity_log_wifi_command_join
+                BoardCommand.Send.SECURITY_TYPE -> R.string.activity_log_wifi_command_set_security
+                BoardCommand.Send.PASSWORD -> R.string.activity_log_wifi_command_set_password
+                BoardCommand.Send.CHECK_CONNECTION -> R.string.activity_log_wifi_command_connection_status
+                BoardCommand.Send.DISCONNECTION -> R.string.activity_log_wifi_command_disconnect
+                BoardCommand.Send.UNKNOWN -> return emptyList()
+            }
         lines.add(
             context.getString(
                 R.string.activity_log_wifi_command_label,
@@ -132,12 +150,14 @@ object WifiCommissioningLogValueDecoder {
                     lines.add(context.getString(R.string.activity_log_wifi_network_label, network))
                 }
             }
+
             BoardCommand.Send.SECURITY_TYPE -> {
                 parsePayloadFromWrite(value)?.toIntOrNull()?.let { securityCode ->
                     val mode = SecurityMode.fromInt(securityCode)
                     lines.add(context.getString(R.string.activity_log_wifi_type_label, securityModeLabel(mode)))
                 }
             }
+
             BoardCommand.Send.PASSWORD -> {
                 parsePayloadFromWrite(value)?.let { password ->
                     lines.add(
@@ -148,6 +168,7 @@ object WifiCommissioningLogValueDecoder {
                     )
                 }
             }
+
             else -> {}
         }
         return lines
@@ -197,22 +218,27 @@ object WifiCommissioningLogValueDecoder {
                     )
                 }
             }
+
             BoardCommand.Response.DISCONNECTION -> {
-                val label = if (status == 1) {
-                    context.getString(R.string.activity_log_wifi_value_disconnected)
-                } else {
-                    context.getString(R.string.activity_log_wifi_value_failed)
-                }
+                val label =
+                    if (status == 1) {
+                        context.getString(R.string.activity_log_wifi_value_disconnected)
+                    } else {
+                        context.getString(R.string.activity_log_wifi_value_failed)
+                    }
                 lines.add(context.getString(R.string.activity_log_value_label, label))
             }
+
             BoardCommand.Response.CHECK_CONNECTION -> {
-                val label = if (status == 1) {
-                    context.getString(R.string.activity_log_wifi_value_connected)
-                } else {
-                    context.getString(R.string.activity_log_wifi_value_not_connected)
-                }
+                val label =
+                    if (status == 1) {
+                        context.getString(R.string.activity_log_wifi_value_connected)
+                    } else {
+                        context.getString(R.string.activity_log_wifi_value_not_connected)
+                    }
                 lines.add(context.getString(R.string.activity_log_value_label, label))
             }
+
             BoardCommand.Response.FIRMWARE_VERSION -> {
                 if (status > 0) {
                     formatFirmwareVersion(value)?.let { version ->
@@ -220,12 +246,16 @@ object WifiCommissioningLogValueDecoder {
                     }
                 }
             }
+
             BoardCommand.Response.UNKNOWN -> {}
         }
         return lines
     }
 
-    fun formatNotificationValue(context: Context, value: ByteArray?): String? {
+    fun formatNotificationValue(
+        context: Context,
+        value: ByteArray?,
+    ): String? {
         if (value == null || value.size < 3) return null
         val securityMode = SecurityMode.fromInt(value[0].toInt() and 0xFF)
         val ssid = parseSsid(value) ?: return null
@@ -263,8 +293,8 @@ object WifiCommissioningLogValueDecoder {
             .ifBlank { null }
     }
 
-    private fun formatMacAddress(rawData: ByteArray): String {
-        return buildString {
+    private fun formatMacAddress(rawData: ByteArray): String =
+        buildString {
             rawData.forEachIndexed { index, byte ->
                 val hexValue = Integer.toHexString(Converters.getIntFromTwosComplement(byte))
                 append(hexValue)
@@ -272,16 +302,14 @@ object WifiCommissioningLogValueDecoder {
                 if (index != rawData.size - 1) append(':')
             }
         }
-    }
 
-    private fun formatIpAddress(rawData: ByteArray): String {
-        return buildString {
+    private fun formatIpAddress(rawData: ByteArray): String =
+        buildString {
             rawData.forEachIndexed { index, byte ->
                 append(Converters.getIntFromTwosComplement(byte))
                 if (index != rawData.size - 1) append('.')
             }
         }
-    }
 
     private fun formatFirmwareVersion(value: ByteArray): String? {
         if (value.size < 9) return null
@@ -289,8 +317,14 @@ object WifiCommissioningLogValueDecoder {
             for (index in 2 until minOf(9, value.size)) {
                 val byte = value[index]
                 when (index) {
-                    2, 3 -> append(byte.toUByte().toString(16).padStart(2, '0'))
-                    in 4..7 -> append(".${byte.toUByte()}")
+                    2, 3 -> {
+                        append(byte.toUByte().toString(16).padStart(2, '0'))
+                    }
+
+                    in 4..7 -> {
+                        append(".${byte.toUByte()}")
+                    }
+
                     else -> {}
                 }
             }

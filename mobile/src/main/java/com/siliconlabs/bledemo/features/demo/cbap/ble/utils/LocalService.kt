@@ -18,26 +18,29 @@ open class LocalService<S : LocalService<S>> : Service() {
      * and to receive an instance of the LocalService when it is created and connected/bound.
      *
      * @param <S>
-    </S> */
-    abstract class Binding<S : LocalService<S>> protected constructor(val context: Context) {
-
+     </S> */
+    abstract class Binding<S : LocalService<S>> protected constructor(
+        val context: Context,
+    ) {
         @Volatile
         var boundOK = false
 
-        val connection: ServiceConnection = object : ServiceConnection {
-            override fun onServiceConnected(className: ComponentName, serviceBinder: IBinder) {
-                val binder = serviceBinder as LocalService<S>.LocalBinder
-                onBound(binder.getService())
-            }
+        val connection: ServiceConnection =
+            object : ServiceConnection {
+                override fun onServiceConnected(
+                    className: ComponentName,
+                    serviceBinder: IBinder,
+                ) {
+                    val binder = serviceBinder as LocalService<S>.LocalBinder
+                    onBound(binder.getService())
+                }
 
-            override fun onServiceDisconnected(className: ComponentName) {
-                onBound(null)
-            }
+                override fun onServiceDisconnected(className: ComponentName) {
+                    onBound(null)
+                }
 
-            override fun toString(): String {
-                return this@Binding.toString()
+                override fun toString(): String = this@Binding.toString()
             }
-        }
 
         fun unbind() {
             if (boundOK) {
@@ -71,21 +74,13 @@ open class LocalService<S : LocalService<S>> : Service() {
          */
         protected abstract fun onBound(service: S?)
 
-        override fun toString(): String {
-            return "Binding[${getServiceClass()}]"
-        }
-
+        override fun toString(): String = "Binding[${getServiceClass()}]"
     }
 
-    override fun onBind(intent: Intent): IBinder? {
-        return LocalBinder()
-    }
-
+    override fun onBind(intent: Intent): IBinder? = LocalBinder()
 
     inner class LocalBinder : Binder() {
-        fun getService(): S {
-            return this@LocalService as S
-        }
+        fun getService(): S = this@LocalService as S
     }
 
     companion object {
@@ -94,10 +89,7 @@ open class LocalService<S : LocalService<S>> : Service() {
          *
          * @param binding
          * @param <T>
-        </T> */
-        fun <T : LocalService<T>> bind(binding: Binding<T>): Boolean {
-            return binding.bind()
-        }
+         </T> */
+        fun <T : LocalService<T>> bind(binding: Binding<T>): Boolean = binding.bind()
     }
 }
-

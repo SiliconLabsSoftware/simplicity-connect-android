@@ -25,8 +25,8 @@ import chip.devicecontroller.ChipDeviceController
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.databinding.FragmentMatterDishwasherBinding
 import com.siliconlabs.bledemo.features.demo.matter_demo.activities.MatterDemoActivity
-import com.siliconlabs.bledemo.features.demo.matter_demo.dishwasher_demo.utils.DishWasherEnumConstants
 import com.siliconlabs.bledemo.features.demo.matter_demo.dishwasher_demo.model.DishWasherModel
+import com.siliconlabs.bledemo.features.demo.matter_demo.dishwasher_demo.utils.DishWasherEnumConstants
 import com.siliconlabs.bledemo.features.demo.matter_demo.dishwasher_demo.viewmodel.DishwasherViewModel
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment.Companion.ARG_DEVICE_MODEL
@@ -36,12 +36,12 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResu
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
-import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterLogValueFormatter
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.utils.CustomToastManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -87,12 +87,16 @@ class MatterDishwasherFragment : Fragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mPrefs = requireContext().getSharedPreferences(
-            MatterDemoActivity.MATTER_PREF, AppCompatActivity.MODE_PRIVATE
-        )
-        dishwasherPref = requireContext().getSharedPreferences(
-            DISHWASHER_PREF, AppCompatActivity.MODE_PRIVATE
-        )
+        mPrefs =
+            requireContext().getSharedPreferences(
+                MatterDemoActivity.MATTER_PREF,
+                AppCompatActivity.MODE_PRIVATE,
+            )
+        dishwasherPref =
+            requireContext().getSharedPreferences(
+                DISHWASHER_PREF,
+                AppCompatActivity.MODE_PRIVATE,
+            )
         model = requireArguments().getParcelable(ARG_DEVICE_MODEL)!!
         deviceId = model.deviceId
         Timber.tag(TAG).e("deviceID: $model")
@@ -119,22 +123,25 @@ class MatterDishwasherFragment : Fragment() {
 
     private fun startOfflineWatcher() {
         offlineWatcher?.cancel()
-        offlineWatcher = MatterOfflineWatcher(
-            scope = viewLifecycleOwner.lifecycleScope,
-            context = requireContext(),
-            nodeId = deviceId,
-            isActive = { isAdded && operationsActive },
-            onOffline = {
-                model.isDeviceOnline = false
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                removeProgress()
-                showMessageDialog()
-            },
-        ).also { it.start() }
+        offlineWatcher =
+            MatterOfflineWatcher(
+                scope = viewLifecycleOwner.lifecycleScope,
+                context = requireContext(),
+                nodeId = deviceId,
+                isActive = { isAdded && operationsActive },
+                onOffline = {
+                    model.isDeviceOnline = false
+                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+                    removeProgress()
+                    showMessageDialog()
+                },
+            ).also { it.start() }
     }
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
     ): View {
         super.onCreateView(inflater, container, savedInstanceState)
         binding = FragmentMatterDishwasherBinding.inflate(inflater, container, false)
@@ -150,7 +157,6 @@ class MatterDishwasherFragment : Fragment() {
     }
 
     private fun showMessageDialog() {
-
         try {
             if (isAdded && !requireActivity().isFinishing) {
                 requireActivity().runOnUiThread {
@@ -162,9 +168,11 @@ class MatterDishwasherFragment : Fragment() {
                             if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
                                 requireActivity().supportFragmentManager.popBackStack()
                             } else {
-                                FragmentUtils.getHost(
-                                    this@MatterDishwasherFragment, CallBackHandler::class.java
-                                ).onBackHandler()
+                                FragmentUtils
+                                    .getHost(
+                                        this@MatterDishwasherFragment,
+                                        CallBackHandler::class.java,
+                                    ).onBackHandler()
                             }
                         }
                         val transaction: FragmentTransaction =
@@ -179,7 +187,6 @@ class MatterDishwasherFragment : Fragment() {
         } catch (e: Exception) {
             Timber.tag(TAG).e("device offline device offline ${e.message}")
         }
-
     }
 
     private fun removeProgress() {
@@ -196,7 +203,10 @@ class MatterDishwasherFragment : Fragment() {
         customProgressDialog!!.show()
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         operationsActive = true
         scope = viewLifecycleOwner.lifecycleScope
@@ -231,7 +241,7 @@ class MatterDishwasherFragment : Fragment() {
             binding.btnPause.isEnabled = true
             binding.btnOn.isEnabled = false
             viewModel.readEnergy(context)
-            viewModel.turnOnDishwasher(requireContext(),endpointId)
+            viewModel.turnOnDishwasher(requireContext(), endpointId)
             scope.launch {
                 startDishwasherTimer()
             }
@@ -251,7 +261,7 @@ class MatterDishwasherFragment : Fragment() {
             binding.btnPause.isEnabled = false
             mCurrentCycleState = false
             viewModel.readEnergy(context)
-            viewModel.turnOffDishwasher(requireContext(),endpointId)
+            viewModel.turnOffDishwasher(requireContext(), endpointId)
             scope.launch {
                 stopDishwasherTimer()
             }
@@ -261,28 +271,26 @@ class MatterDishwasherFragment : Fragment() {
             }
         }
         binding.btnPause.setOnClickListener {
-            println("btnPauseClickLisnetState${isPaused}")
+            println("btnPauseClickLisnetState$isPaused")
             binding.btnOn.isEnabled = false
             binding.btnOff.isEnabled = true
             binding.btnPause.isEnabled = true
             if (isPaused) {
                 val resumeCommand = getString(R.string.matter_resume)
                 matterLogListener()?.onMatterDishwasherCommandSent(resumeCommand)
-                //resume dishwasher operations
-                viewModel.resumeDishwasher(requireContext(),endpointId)
+                // resume dishwasher operations
+                viewModel.resumeDishwasher(requireContext(), endpointId)
                 scope.launch {
                     resumeDishwasherTimer()
                 }
-
             } else {
                 val pauseCommand = getString(R.string.matter_dishwasher_pause)
                 matterLogListener()?.onMatterDishwasherCommandSent(pauseCommand)
-                //pause dishwasher operations
-                viewModel.pauseDishwasher(requireContext(),endpointId)
+                // pause dishwasher operations
+                viewModel.pauseDishwasher(requireContext(), endpointId)
                 scope.launch {
                     pauseDishwasherTimer()
                 }
-
             }
             isPaused = !isPaused
             if (isPaused) {
@@ -292,15 +300,14 @@ class MatterDishwasherFragment : Fragment() {
                 DishWasherModel.dishwasherCurrentRunningState = DishWasherEnumConstants.RESUMED
                 viewModel.saveAppliedCycleStates(DishWasherEnumConstants.RESUMED)
             }
-
-
         }
         updateCountDownTimerText()
         binding.matterProgressBar.max = 100
         binding.matterProgressBar.rotation = 180F
-        //back handling
+        // back handling
         requireActivity().onBackPressedDispatcher.addCallback(
-            requireActivity(), onBackPressedCallback
+            requireActivity(),
+            onBackPressedCallback,
         )
         consumeDishwasherViewModelObserverValues()
     }
@@ -309,62 +316,63 @@ class MatterDishwasherFragment : Fragment() {
     private fun consumeDishwasherViewModelObserverValues() {
         try {
             if (isAdded) {
-                viewModel.getCompletedCycleCount().observe(viewLifecycleOwner, Observer {
-                    if (-1 != it) {
-                        cycleCounter =
-                            it
-                        updateCompletedCycleTextCounter()
-                    }
-                })
-                println("timeLeftInMillSecOnResume ${timeLeftInMillis}")
+                viewModel.getCompletedCycleCount().observe(
+                    viewLifecycleOwner,
+                    Observer {
+                        if (-1 != it) {
+                            cycleCounter =
+                                it
+                            updateCompletedCycleTextCounter()
+                        }
+                    },
+                )
+                println("timeLeftInMillSecOnResume $timeLeftInMillis")
 
-                viewModel.getAppliedCycleStates().observe(viewLifecycleOwner, Observer {
-                    if (it != null) {
-
-                        println("consumedState ${it}")
-                        when (it) {
-
-                            DishWasherEnumConstants.STARTED -> {
-                                dishwasherStartCycle()
-                            }
-
-                            DishWasherEnumConstants.STOPPED -> {
-                                dishwasherStopCycle()
-                            }
-
-                            DishWasherEnumConstants.RESUMED -> {
-                                dishwasherResumeCycle()
-                            }
-
-                            DishWasherEnumConstants.PAUSED -> {
-                                dishwasherPauseCycle()
-
-                            }
-
-                            else -> {
-
-                                binding.btnOn.isEnabled = true
-                                binding.btnOff.isEnabled = false
-                                binding.btnPause.isEnabled = false
-                                requireActivity().runOnUiThread {
-                                    imageDishwasherOff()
+                viewModel.getAppliedCycleStates().observe(
+                    viewLifecycleOwner,
+                    Observer {
+                        if (it != null) {
+                            println("consumedState $it")
+                            when (it) {
+                                DishWasherEnumConstants.STARTED -> {
+                                    dishwasherStartCycle()
                                 }
 
+                                DishWasherEnumConstants.STOPPED -> {
+                                    dishwasherStopCycle()
+                                }
 
+                                DishWasherEnumConstants.RESUMED -> {
+                                    dishwasherResumeCycle()
+                                }
+
+                                DishWasherEnumConstants.PAUSED -> {
+                                    dishwasherPauseCycle()
+                                }
+
+                                else -> {
+                                    binding.btnOn.isEnabled = true
+                                    binding.btnOff.isEnabled = false
+                                    binding.btnPause.isEnabled = false
+                                    requireActivity().runOnUiThread {
+                                        imageDishwasherOff()
+                                    }
+                                }
                             }
-
                         }
-                    }
-                })
+                    },
+                )
             }
         } catch (e: Exception) {
             println("MatterDishwasherFragment ${e.message}")
-            Timber.tag(TAG).e("Error :${e}")
+            Timber.tag(TAG).e("Error :$e")
         }
 
-        //read energyValue from Dishwasher for Success State
-        viewModel.energyMeasurement.observe(viewLifecycleOwner, Observer { dishWasherEnergyValue->
-            if (isAdded) {
+        // read energyValue from Dishwasher for Success State
+        viewModel.energyMeasurement.observe(
+            viewLifecycleOwner,
+            Observer { dishWasherEnergyValue ->
+                if (isAdded) {
                     val energyValue = dishWasherEnergyValue?.energy
                     if (null != energyValue) {
                         val str = (energyValue?.toDouble())?.div(MEGAWATTS_TO_KILOWATTS_FACTOR)
@@ -374,42 +382,37 @@ class MatterDishwasherFragment : Fragment() {
                             if (mInCurrentCycleGlobalState == DISHWASHER_ZERO_ENERGY_KWH) {
                                 mInCurrentCycleGlobalState = formattedEnergyValue.toFloat()
                             }
-                            //currentInCycleEnergy = currentTotalEnergy - currentInCycleEnergy
-                            if(cycleCounter!! <= 0){
+                            // currentInCycleEnergy = currentTotalEnergy - currentInCycleEnergy
+                            if (cycleCounter!! <= 0) {
                                 currentInCycleEnergy =
                                     currentTotalEnergy
-                            }else{
+                            } else {
                                 currentInCycleEnergy =
                                     currentTotalEnergy - mInCurrentCycleGlobalState
                             }
 
-                            //in current cycle
+                            // in current cycle
                             if (mCurrentCycleState) {
                                 mCurrentCycleState = false
                                 binding.tvCurrentCycleEnergyComp.text = "${String.format("%.3f", currentInCycleEnergy)} kWh"
                             } else {
                                 if (cycleCounter!! <= 0) {
                                     // when the completed cycle is zero that is during the first cycle, in current cycle
-                                    //will be the Total energy coming from the firmware
+                                    // will be the Total energy coming from the firmware
                                     binding.tvCurrentCycleEnergyComp.text = "${String.format("%.3f", currentTotalEnergy)} kWh"
 
                                     viewModel.saveInCurrentCycleEnergyConsumed(String.format("%.3f", currentTotalEnergy).toFloat())
                                 } else {
-
-                                    if(DishWasherModel.dishwasherCurrentRunningState != DishWasherEnumConstants.STOPPED) {
+                                    if (DishWasherModel.dishwasherCurrentRunningState != DishWasherEnumConstants.STOPPED) {
                                         binding.tvCurrentCycleEnergyComp.text = "${String.format("%.3f", currentInCycleEnergy)} kWh"
 
                                         viewModel.saveInCurrentCycleEnergyConsumed(String.format("%.3f", currentInCycleEnergy).toFloat())
                                     }
-
                                 }
-                                if(DishWasherModel.dishwasherCurrentRunningState == DishWasherEnumConstants.STOPPED) {
+                                if (DishWasherModel.dishwasherCurrentRunningState == DishWasherEnumConstants.STOPPED) {
                                     binding.tvCurrentCycleEnergyComp.text = DISHWASHER_ZERO_ENERGY_DISPLAY
-
-
                                 }
                             }
-
 
                             // in Total
                             if (cycleCounter!! <= 0) {
@@ -430,11 +433,12 @@ class MatterDishwasherFragment : Fragment() {
                                 binding.tvAverageEnergyPerCycle.text = "$formattedEnergyValue kWh"
                                 viewModel.saveAverageEnergyPerCycle(formattedEnergyValue.toFloat())
                             } else {
-
                                 binding.tvAverageEnergyPerCycle.text = "${String.format("%.3f", averageCurrentEnergyPerCycle)} kWh"
-                                viewModel.saveAverageEnergyPerCycle(String.format("%.3f", averageCurrentEnergyPerCycle)
-                                    .toFloat())
-
+                                viewModel.saveAverageEnergyPerCycle(
+                                    String
+                                        .format("%.3f", averageCurrentEnergyPerCycle)
+                                        .toFloat(),
+                                )
                             }
                         } else {
                             resetDishwasherToZeroState()
@@ -442,302 +446,343 @@ class MatterDishwasherFragment : Fragment() {
                     } else {
                         resetDishwasherToZeroState()
                     }
-
                 }
-
-
-        })
-        //read energyValue from Dishwasher for Error State
-        viewModel.error.observe(viewLifecycleOwner, Observer { error->
-            if (error != null) {
-                println("Error :${error.message}")
-                Timber.tag(TAG).e("Error :${error.message}")
-                if (isAdded) {
-                    requireActivity().runOnUiThread {
+            },
+        )
+        // read energyValue from Dishwasher for Error State
+        viewModel.error.observe(
+            viewLifecycleOwner,
+            Observer { error ->
+                if (error != null) {
+                    println("Error :${error.message}")
+                    Timber.tag(TAG).e("Error :${error.message}")
+                    if (isAdded) {
+                        requireActivity().runOnUiThread {
                         /*Toast.makeText(
                             requireContext(),
                             "Error Occurred:${error.message}",
                             Toast.LENGTH_SHORT
                         ).show()*/
-                        CustomToastManager.show(
-                            requireContext(),
-                            "Error Occurred:${error.message}",
-                            5000
-                        )
+                            CustomToastManager.show(
+                                requireContext(),
+                                "Error Occurred:${error.message}",
+                                5000,
+                            )
+                        }
                     }
                 }
+            },
+        )
 
-            }
-        })
-
-        viewModel.energyMeasurementInResumeOrPauseState.observe(viewLifecycleOwner, Observer {
-            if (isAdded && !requireActivity().isFinishing) {
-                println("insideOnReadEnergy")
-                val energyValue = it?.energy
-                println("energyValue ${energyValue}")
-                if (null != energyValue) {
-                    val str = (energyValue?.toDouble())?.div(MEGAWATTS_TO_KILOWATTS_FACTOR)
-                    val formattedEnergyValue = String.format("%.3f", str)
-                    if (formattedEnergyValue.isNotEmpty() || formattedEnergyValue.isNotBlank()) {
-                        var previousCycle = DISHWASHER_ZERO_ENERGY_KWH
-                        viewModel.getInCurrentCycleEnergyConsumed().observe(viewLifecycleOwner,
-                            Observer {
-                                previousCycle =
-                                    it
-                            })
-                        viewModel.getTotalEnergyConsumption()
-                            .observe(viewLifecycleOwner) { totalEnergy ->
-                                currentTotalEnergy = totalEnergy
-                            }
-                        currentInCycleEnergy =
-                            (formattedEnergyValue.toFloat() - currentTotalEnergy) + previousCycle
-
-                        //in current cycle
-                        var completedCount = 0
-                        viewModel.getCompletedCycleCount().observe(viewLifecycleOwner,
-                            Observer {
-                                completedCount = it
-                            })
-                        if (completedCount <= 0) {
-                            // when the completed cycle is zero that is during the first cycle, in current cycle
-                            //will be the Total energy coming from the firmware
-                            println("completed 1st Cycle ${currentTotalEnergy}")
-                            binding.tvCurrentCycleEnergyComp.text = "${String.format("%.3f", currentTotalEnergy)} kWh"
-                            println("currentInCycleEnergyInDishWasher2 ${currentInCycleEnergy}")
-
-                            viewModel.saveInCurrentCycleEnergyConsumed(
-                                String.format(
-                                    "%.3f",
-                                    currentTotalEnergy
-                                ).toFloat()
+        viewModel.energyMeasurementInResumeOrPauseState.observe(
+            viewLifecycleOwner,
+            Observer {
+                if (isAdded && !requireActivity().isFinishing) {
+                    println("insideOnReadEnergy")
+                    val energyValue = it?.energy
+                    println("energyValue $energyValue")
+                    if (null != energyValue) {
+                        val str = (energyValue?.toDouble())?.div(MEGAWATTS_TO_KILOWATTS_FACTOR)
+                        val formattedEnergyValue = String.format("%.3f", str)
+                        if (formattedEnergyValue.isNotEmpty() || formattedEnergyValue.isNotBlank()) {
+                            var previousCycle = DISHWASHER_ZERO_ENERGY_KWH
+                            viewModel.getInCurrentCycleEnergyConsumed().observe(
+                                viewLifecycleOwner,
+                                Observer {
+                                    previousCycle =
+                                        it
+                                },
                             )
-                        } else {
-                            println("currentInCycleEnergyInDishWasher3 ${currentInCycleEnergy}")
-                            if(DishWasherModel.dishwasherCurrentRunningState != DishWasherEnumConstants.STOPPED){
-                                binding.tvCurrentCycleEnergyComp.text = "${String.format("%.3f", currentInCycleEnergy)} kWh"
+                            viewModel
+                                .getTotalEnergyConsumption()
+                                .observe(viewLifecycleOwner) { totalEnergy ->
+                                    currentTotalEnergy = totalEnergy
+                                }
+                            currentInCycleEnergy =
+                                (formattedEnergyValue.toFloat() - currentTotalEnergy) + previousCycle
+
+                            // in current cycle
+                            var completedCount = 0
+                            viewModel.getCompletedCycleCount().observe(
+                                viewLifecycleOwner,
+                                Observer {
+                                    completedCount = it
+                                },
+                            )
+                            if (completedCount <= 0) {
+                                // when the completed cycle is zero that is during the first cycle, in current cycle
+                                // will be the Total energy coming from the firmware
+                                println("completed 1st Cycle $currentTotalEnergy")
+                                binding.tvCurrentCycleEnergyComp.text = "${String.format("%.3f", currentTotalEnergy)} kWh"
+                                println("currentInCycleEnergyInDishWasher2 $currentInCycleEnergy")
 
                                 viewModel.saveInCurrentCycleEnergyConsumed(
-                                    String.format(
-                                        "%.3f",
-                                        currentInCycleEnergy
-                                    ).toFloat()
+                                    String
+                                        .format(
+                                            "%.3f",
+                                            currentTotalEnergy,
+                                        ).toFloat(),
+                                )
+                            } else {
+                                println("currentInCycleEnergyInDishWasher3 $currentInCycleEnergy")
+                                if (DishWasherModel.dishwasherCurrentRunningState != DishWasherEnumConstants.STOPPED) {
+                                    binding.tvCurrentCycleEnergyComp.text = "${String.format("%.3f", currentInCycleEnergy)} kWh"
+
+                                    viewModel.saveInCurrentCycleEnergyConsumed(
+                                        String
+                                            .format(
+                                                "%.3f",
+                                                currentInCycleEnergy,
+                                            ).toFloat(),
+                                    )
+                                }
+
+                                if (DishWasherModel.dishwasherCurrentRunningState == DishWasherEnumConstants.STOPPED) {
+                                    binding.tvCurrentCycleEnergyComp.text = DISHWASHER_ZERO_ENERGY_DISPLAY
+                                }
+                            }
+
+                            // in Total
+                            if (cycleCounter!! <= 0) {
+                                binding.tvTotalEnergyConsumption.text = "$formattedEnergyValue kWh"
+
+                                viewModel.saveTotalEnergyConsumption(formattedEnergyValue.toFloat())
+                            } else {
+                                binding.tvTotalEnergyConsumption.text = "$formattedEnergyValue kWh"
+
+                                binding.tvAverageEnergyPerCycle.text =
+                                    "${String.format("%.3f", formattedEnergyValue.toFloat().div(cycleCounter!!))} kWh"
+
+                                viewModel.saveTotalEnergyConsumption(formattedEnergyValue.toFloat())
+                            }
+                            // average energy per cycle
+                            val averageCurrentEnergyPerCycle =
+                                currentTotalEnergy.div(cycleCounter!!)
+                            if (averageCurrentEnergyPerCycle.isInfinite()) {
+                                binding.tvAverageEnergyPerCycle.text = DISHWASHER_ZERO_ENERGY_DISPLAY
+                            }
+                            if (cycleCounter!! <= 0) {
+                                binding.tvAverageEnergyPerCycle.text = "$formattedEnergyValue kWh"
+
+                                viewModel.saveAverageEnergyPerCycle(formattedEnergyValue.toFloat())
+                            } else {
+                                binding.tvAverageEnergyPerCycle.text = "${String.format("%.3f", averageCurrentEnergyPerCycle)} kWh"
+
+                                viewModel.saveAverageEnergyPerCycle(
+                                    String
+                                        .format("%.3f", averageCurrentEnergyPerCycle)
+                                        .toFloat(),
                                 )
                             }
-
-                            if(DishWasherModel.dishwasherCurrentRunningState == DishWasherEnumConstants.STOPPED) {
-                                binding.tvCurrentCycleEnergyComp.text = DISHWASHER_ZERO_ENERGY_DISPLAY
-                            }
-
-                        }
-
-                        // in Total
-                        if (cycleCounter!! <= 0) {
-                            binding.tvTotalEnergyConsumption.text = "$formattedEnergyValue kWh"
-
-                            viewModel.saveTotalEnergyConsumption(formattedEnergyValue.toFloat())
                         } else {
-                            binding.tvTotalEnergyConsumption.text = "$formattedEnergyValue kWh"
-
-                            binding.tvAverageEnergyPerCycle.text = "${String.format("%.3f", formattedEnergyValue.toFloat().div(cycleCounter!!))} kWh"
-
-                            viewModel.saveTotalEnergyConsumption(formattedEnergyValue.toFloat())
-                        }
-                        // average energy per cycle
-                        val averageCurrentEnergyPerCycle =
-                            currentTotalEnergy.div(cycleCounter!!)
-                        if (averageCurrentEnergyPerCycle.isInfinite()) {
-                            binding.tvAverageEnergyPerCycle.text = DISHWASHER_ZERO_ENERGY_DISPLAY
-                        }
-                        if (cycleCounter!! <= 0) {
-                            binding.tvAverageEnergyPerCycle.text = "$formattedEnergyValue kWh"
-
-                            viewModel.saveAverageEnergyPerCycle(formattedEnergyValue.toFloat())
-                        } else {
-                            binding.tvAverageEnergyPerCycle.text = "${String.format("%.3f", averageCurrentEnergyPerCycle)} kWh"
-
-
-
-                            viewModel.saveAverageEnergyPerCycle(
-                                String.format("%.3f", averageCurrentEnergyPerCycle)
-                                    .toFloat()
-                            )
+                            resetDishwasherToZeroState()
                         }
                     } else {
                         resetDishwasherToZeroState()
                     }
-                } else {
-                    resetDishwasherToZeroState()
                 }
-
-            }
-
-        })
-        viewModel.errorInResumeOrPauseState.observe(viewLifecycleOwner, Observer {
-            if (it != null) {
-                println("Error :${it.message}")
-                Timber.tag(TAG).e("Error :${it.message}")
-                if (isAdded && !requireActivity().isFinishing) {
+            },
+        )
+        viewModel.errorInResumeOrPauseState.observe(
+            viewLifecycleOwner,
+            Observer {
+                if (it != null) {
+                    println("Error :${it.message}")
+                    Timber.tag(TAG).e("Error :${it.message}")
+                    if (isAdded && !requireActivity().isFinishing) {
                     /*Toast.makeText(
                         requireContext(),
                         "Error Occurred:${it.message}",
                         Toast.LENGTH_SHORT
                     ).show()*/
-                    CustomToastManager.show(
-                        requireContext(),
-                        "Error Occurred:${it.message}",
-                        5000
-                    )
+                        CustomToastManager.show(
+                            requireContext(),
+                            "Error Occurred:${it.message}",
+                            5000,
+                        )
+                    }
                 }
+            },
+        )
 
-
-            }
-        })
-
-        //Pause DishwasherSuccess
-        viewModel.pauseDishwasherSuccess.observe(viewLifecycleOwner, Observer {
-            imageDishwasherPause()
-            logDishwasherCommandResponse(
-                command = getString(R.string.matter_dishwasher_pause),
-                success = true,
-                stateCode = 2,
-            )
-        })
-        //Pause DishwasherError
-        viewModel.pauseDishwasherError.observe(viewLifecycleOwner, Observer {
-            Timber.tag(TAG).e("onError : $it")
-            logDishwasherCommandResponse(
-                command = getString(R.string.matter_dishwasher_pause),
-                success = false,
-                stateCode = null,
-            )
-        })
-
-
-        //resume Dishwasher Success
-        viewModel.resumeDishwasherSuccess.observe(viewLifecycleOwner, Observer {
-            if (isAdded) {
-                imageDishwasherResume()
+        // Pause DishwasherSuccess
+        viewModel.pauseDishwasherSuccess.observe(
+            viewLifecycleOwner,
+            Observer {
+                imageDishwasherPause()
                 logDishwasherCommandResponse(
-                    command = getString(R.string.matter_resume),
+                    command = getString(R.string.matter_dishwasher_pause),
                     success = true,
-                    stateCode = 1,
+                    stateCode = 2,
                 )
-                    var state : DishWasherEnumConstants = DishWasherEnumConstants.EMPTY
-                    viewModel.getAppliedCycleStates().observe(viewLifecycleOwner, Observer {
-                        if (it != null) {
-                            state = it
-                        }
-                    })
+            },
+        )
+        // Pause DishwasherError
+        viewModel.pauseDishwasherError.observe(
+            viewLifecycleOwner,
+            Observer {
+                Timber.tag(TAG).e("onError : $it")
+                logDishwasherCommandResponse(
+                    command = getString(R.string.matter_dishwasher_pause),
+                    success = false,
+                    stateCode = null,
+                )
+            },
+        )
+
+        // resume Dishwasher Success
+        viewModel.resumeDishwasherSuccess.observe(
+            viewLifecycleOwner,
+            Observer {
+                if (isAdded) {
+                    imageDishwasherResume()
+                    logDishwasherCommandResponse(
+                        command = getString(R.string.matter_resume),
+                        success = true,
+                        stateCode = 1,
+                    )
+                    var state: DishWasherEnumConstants = DishWasherEnumConstants.EMPTY
+                    viewModel.getAppliedCycleStates().observe(
+                        viewLifecycleOwner,
+                        Observer {
+                            if (it != null) {
+                                state = it
+                            }
+                        },
+                    )
                     if (state == DishWasherEnumConstants.RESUMED) {
                         var completedCount = 0
-                        viewModel.getCompletedCycleCount().observe(viewLifecycleOwner, Observer {
-                            completedCount = it
-                        })
+                        viewModel.getCompletedCycleCount().observe(
+                            viewLifecycleOwner,
+                            Observer {
+                                completedCount = it
+                            },
+                        )
                         if (completedCount <= 0) {
-                            viewModel.getInCurrentCycleEnergyConsumed()
-                                .observe(viewLifecycleOwner,
+                            viewModel
+                                .getInCurrentCycleEnergyConsumed()
+                                .observe(
+                                    viewLifecycleOwner,
                                     Observer {
                                         currentTotalEnergy =
                                             it
-                                    })
+                                    },
+                                )
 
                             println("justDishwasherInResume $currentTotalEnergy")
-
                         } else {
-
                             viewModel.getTotalEnergyConsumption().observe(viewLifecycleOwner) { totalEnergy ->
                                 currentTotalEnergy = totalEnergy
                             }
-
                         }
                         scope.launch {
                             if (isAdded) {
                                 scope.launch(Dispatchers.Main) {
-                                    viewModel.getCompletedCycleProgressBar().observe(viewLifecycleOwner,
+                                    viewModel.getCompletedCycleProgressBar().observe(
+                                        viewLifecycleOwner,
                                         Observer {
                                             progress =
                                                 it
                                             updateMatterProgressBar()
-                                        })
-
+                                        },
+                                    )
                                 }
                             }
 
                             viewModel.readEnergyWhenInPauseOrResumeState(context)
-
                         }
                     }
-
                 }
+            },
+        )
+        // resume Dishwasher Error
+        viewModel.resumeDishwasherError.observe(
+            viewLifecycleOwner,
+            Observer {
+                Timber.tag(TAG).e("onError : $it")
+                logDishwasherCommandResponse(
+                    command = getString(R.string.matter_resume),
+                    success = false,
+                    stateCode = null,
+                )
+            },
+        )
 
-        })
-        //resume Dishwasher Error
-        viewModel.resumeDishwasherError.observe(viewLifecycleOwner, Observer {
-            Timber.tag(TAG).e("onError : $it")
-            logDishwasherCommandResponse(
-                command = getString(R.string.matter_resume),
-                success = false,
-                stateCode = null,
-            )
-        })
+        viewModel.stopDishwasherSuccess.observe(
+            viewLifecycleOwner,
+            Observer {
+                imageDishwasherOff()
+                logDishwasherCommandResponse(
+                    command = getString(R.string.matter_dishwasher_off),
+                    success = true,
+                    stateCode = 0,
+                )
+            },
+        )
 
-        viewModel.stopDishwasherSuccess.observe(viewLifecycleOwner, Observer {
-            imageDishwasherOff()
-            logDishwasherCommandResponse(
-                command = getString(R.string.matter_dishwasher_off),
-                success = true,
-                stateCode = 0,
-            )
-        })
+        viewModel.stopDishwasherError.observe(
+            viewLifecycleOwner,
+            Observer {
+                Timber.tag(TAG).e("onError : $it")
+                logDishwasherCommandResponse(
+                    command = getString(R.string.matter_dishwasher_off),
+                    success = false,
+                    stateCode = null,
+                )
+            },
+        )
 
-        viewModel.stopDishwasherError.observe(viewLifecycleOwner, Observer {
-            Timber.tag(TAG).e("onError : $it")
-            logDishwasherCommandResponse(
-                command = getString(R.string.matter_dishwasher_off),
-                success = false,
-                stateCode = null,
-            )
-        })
-
-        viewModel.startDishwasherSuccess.observe(viewLifecycleOwner, Observer {
-            imageDishwasherOn()
-            logDishwasherCommandResponse(
-                command = getString(R.string.matter_dishwasher_on),
-                success = true,
-                stateCode = 1,
-            )
-        })
-        viewModel.startDishwasherError.observe(viewLifecycleOwner, Observer {
-            Timber.tag(TAG).e("onError : $it")
-            logDishwasherCommandResponse(
-                command = getString(R.string.matter_dishwasher_on),
-                success = false,
-                stateCode = null,
-            )
-        })
-
+        viewModel.startDishwasherSuccess.observe(
+            viewLifecycleOwner,
+            Observer {
+                imageDishwasherOn()
+                logDishwasherCommandResponse(
+                    command = getString(R.string.matter_dishwasher_on),
+                    success = true,
+                    stateCode = 1,
+                )
+            },
+        )
+        viewModel.startDishwasherError.observe(
+            viewLifecycleOwner,
+            Observer {
+                Timber.tag(TAG).e("onError : $it")
+                logDishwasherCommandResponse(
+                    command = getString(R.string.matter_dishwasher_on),
+                    success = false,
+                    stateCode = null,
+                )
+            },
+        )
     }
 
-
     private fun showAlertDialogForOtherOperations() {
-        val dialog = AlertDialog.Builder(requireContext()).setTitle(getString(R.string.alert))
-            .setMessage(getString(R.string.matter_dishwasher_navigating_back))
-            .setPositiveButton("OK") { _, _ ->
-                // Explicitly pause and navigate back
-                DishWasherModel.dishwasherCurrentRunningState = DishWasherEnumConstants.PAUSED
-                viewModel.saveAppliedCycleStates(DishWasherEnumConstants.PAUSED)
-                binding.btnPause.performClick()
-                requireActivity().supportFragmentManager.popBackStack()
-            }.setNegativeButton("Cancel") { dialog, _ ->
-                dialog.dismiss()
-            }.create()
+        val dialog =
+            AlertDialog
+                .Builder(requireContext())
+                .setTitle(getString(R.string.alert))
+                .setMessage(getString(R.string.matter_dishwasher_navigating_back))
+                .setPositiveButton("OK") { _, _ ->
+                    // Explicitly pause and navigate back
+                    DishWasherModel.dishwasherCurrentRunningState = DishWasherEnumConstants.PAUSED
+                    viewModel.saveAppliedCycleStates(DishWasherEnumConstants.PAUSED)
+                    binding.btnPause.performClick()
+                    requireActivity().supportFragmentManager.popBackStack()
+                }.setNegativeButton("Cancel") { dialog, _ ->
+                    dialog.dismiss()
+                }.create()
 
         dialog.show()
     }
 
-    private fun logDishwasherCommandResponse(command: String, success: Boolean, stateCode: Int?) {
-        val state = stateCode?.let { MatterLogValueFormatter.operationalStateLabel(requireContext(), it) }
-            ?: getString(R.string.unknown)
+    private fun logDishwasherCommandResponse(
+        command: String,
+        success: Boolean,
+        stateCode: Int?,
+    ) {
+        val state =
+            stateCode?.let { MatterLogValueFormatter.operationalStateLabel(requireContext(), it) }
+                ?: getString(R.string.unknown)
         matterLogListener()?.onMatterDishwasherCommandResponse(
             command = command,
             result = if (success) "Success" else "Failed",
@@ -745,58 +790,60 @@ class MatterDishwasherFragment : Fragment() {
         )
     }
 
-    private suspend fun getDishwasherCluster(): ChipClusters.OperationalStateCluster {
-        return ChipClusters.OperationalStateCluster(
+    private suspend fun getDishwasherCluster(): ChipClusters.OperationalStateCluster =
+        ChipClusters.OperationalStateCluster(
             ChipClient.getConnectedDevicePointer(requireContext(), deviceId),
             endpointId,
         )
-    }
 
     private fun startBackgroundTask() {
         startOfflineWatcher()
-        operationalStateObservationJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            var operationalStateReadLogged = false
-            var operationalStateObservationStartedLogged = false
-            while (coroutineContext.isActive && operationsActive) {
-                delay(COUNTDOWN_INTERVAL)
-                try {
-                    getDishwasherCluster().readOperationalStateAttribute(object :
-                        ChipClusters.IntegerAttributeCallback {
-                        override fun onSuccess(value: Int) {
-                            offlineWatcher?.recordSuccess()
-                            if (!operationsActive || !isAdded) return
-                            val state = MatterLogValueFormatter.operationalStateLabel(requireContext(), value)
-                            when {
-                                !operationalStateReadLogged -> {
-                                    operationalStateReadLogged = true
-                                    matterLogListener()?.onMatterDishwasherOperationalStateReceived(state, "Read")
-                                    lastOperationalState = value
-                                    if (!operationalStateObservationStartedLogged) {
-                                        operationalStateObservationStartedLogged = true
-                                        matterLogListener()?.onMatterDishwasherOperationalStateObservationStarted()
+        operationalStateObservationJob =
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                var operationalStateReadLogged = false
+                var operationalStateObservationStartedLogged = false
+                while (coroutineContext.isActive && operationsActive) {
+                    delay(COUNTDOWN_INTERVAL)
+                    try {
+                        getDishwasherCluster().readOperationalStateAttribute(
+                            object :
+                                ChipClusters.IntegerAttributeCallback {
+                                override fun onSuccess(value: Int) {
+                                    offlineWatcher?.recordSuccess()
+                                    if (!operationsActive || !isAdded) return
+                                    val state = MatterLogValueFormatter.operationalStateLabel(requireContext(), value)
+                                    when {
+                                        !operationalStateReadLogged -> {
+                                            operationalStateReadLogged = true
+                                            matterLogListener()?.onMatterDishwasherOperationalStateReceived(state, "Read")
+                                            lastOperationalState = value
+                                            if (!operationalStateObservationStartedLogged) {
+                                                operationalStateObservationStartedLogged = true
+                                                matterLogListener()?.onMatterDishwasherOperationalStateObservationStarted()
+                                            }
+                                        }
+
+                                        lastOperationalState != value -> {
+                                            lastOperationalState = value
+                                            matterLogListener()?.onMatterDishwasherOperationalStateReceived(state, "Subscription")
+                                        }
                                     }
                                 }
 
-                                lastOperationalState != value -> {
-                                    lastOperationalState = value
-                                    matterLogListener()?.onMatterDishwasherOperationalStateReceived(state, "Subscription")
+                                override fun onError(error: Exception?) {
+                                    Timber.tag(TAG).w(error, "Operational state read failed")
+                                    offlineWatcher?.recordFailure()
                                 }
-                            }
-                        }
-
-                        override fun onError(error: Exception?) {
+                            },
+                        )
+                    } catch (error: Exception) {
+                        if (operationsActive && isAdded) {
                             Timber.tag(TAG).w(error, "Operational state read failed")
-                            offlineWatcher?.recordFailure()
                         }
-                    })
-                } catch (error: Exception) {
-                    if (operationsActive && isAdded) {
-                        Timber.tag(TAG).w(error, "Operational state read failed")
+                        offlineWatcher?.recordFailure()
                     }
-                    offlineWatcher?.recordFailure()
                 }
             }
-        }
     }
 
     private fun stopBackgroundTask() {
@@ -806,33 +853,35 @@ class MatterDishwasherFragment : Fragment() {
         offlineWatcher = null
     }
 
-    private fun matterLogListener(): MatterActivityLogListener? {
-        return activity as? MatterActivityLogListener
-    }
+    private fun matterLogListener(): MatterActivityLogListener? = activity as? MatterActivityLogListener
 
     private fun stopActiveOperations() {
         operationsActive = false
     }
 
-    private val onBackPressedCallback = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {
-            if (this@MatterDishwasherFragment.consumeMatterActivityLogBack()) return
-            if (isAdded) {
-                if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
-                    handleDishwasherBackNavigationUI()
-                } else {
-                    FragmentUtils.getHost(
-                        this@MatterDishwasherFragment,
-                        MatterLightFragment.CallBackHandler::class.java
-                    ).onBackHandler()
+    private val onBackPressedCallback =
+        object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (this@MatterDishwasherFragment.consumeMatterActivityLogBack()) return
+                if (isAdded) {
+                    if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
+                        handleDishwasherBackNavigationUI()
+                    } else {
+                        FragmentUtils
+                            .getHost(
+                                this@MatterDishwasherFragment,
+                                MatterLightFragment.CallBackHandler::class.java,
+                            ).onBackHandler()
+                    }
                 }
             }
         }
-    }
 
     fun handleDishwasherBackNavigationUI() {
         IS_BACK_BUTTON_CLICKED = true
-        if (DishWasherModel.dishwasherCurrentRunningState == DishWasherEnumConstants.STARTED || DishWasherModel.dishwasherCurrentRunningState == DishWasherEnumConstants.RESUMED) {
+        if (DishWasherModel.dishwasherCurrentRunningState == DishWasherEnumConstants.STARTED ||
+            DishWasherModel.dishwasherCurrentRunningState == DishWasherEnumConstants.RESUMED
+        ) {
             showAlertDialogForOtherOperations()
         } else {
             requireActivity().supportFragmentManager.popBackStack()
@@ -840,49 +889,52 @@ class MatterDishwasherFragment : Fragment() {
     }
 
     fun showAlertDialogForPausedState() {
-        val dialog = AlertDialog.Builder(requireContext()).setTitle(getString(R.string.alert))
-            .setMessage(getString(R.string.matter_dishwasher_navigating_back))
-            .setPositiveButton("OK") { _, _ ->
-                // Navigate back without explicitly pausing
-                DishWasherModel.dishwasherCurrentRunningState = DishWasherEnumConstants.PAUSED
-                viewModel.saveAppliedCycleStates(DishWasherEnumConstants.PAUSED)
-                requireActivity().supportFragmentManager.popBackStack()
-            }.setNegativeButton("Cancel") { dialog, _ ->
-                dialog.dismiss()
-            }.create()
+        val dialog =
+            AlertDialog
+                .Builder(requireContext())
+                .setTitle(getString(R.string.alert))
+                .setMessage(getString(R.string.matter_dishwasher_navigating_back))
+                .setPositiveButton("OK") { _, _ ->
+                    // Navigate back without explicitly pausing
+                    DishWasherModel.dishwasherCurrentRunningState = DishWasherEnumConstants.PAUSED
+                    viewModel.saveAppliedCycleStates(DishWasherEnumConstants.PAUSED)
+                    requireActivity().supportFragmentManager.popBackStack()
+                }.setNegativeButton("Cancel") { dialog, _ ->
+                    dialog.dismiss()
+                }.create()
 
         dialog.show()
     }
 
-
     private fun updateCompletedCycleTextCounter() {
         val htmlString =
-            "<font color='#7A7878'>${context?.getString(R.string.matter_completed_cycle)}${" "}</font><b><font color='#000000'>$cycleCounter</font></b>"
+            "<font color='#7A7878'>${context?.getString(
+                R.string.matter_completed_cycle,
+            )}${" "}</font><b><font color='#000000'>$cycleCounter</font></b>"
         // Set the HTML string to the TextView
         binding.tvCompletedCycleText.text = Html.fromHtml(htmlString, Html.FROM_HTML_MODE_LEGACY)
     }
 
     private fun resumeDishwasherTimer() {
         isTimerRunning = true
-        timer = object : CountDownTimer(timeLeftInMillis, COUNTDOWN_INTERVAL) {
-            override fun onTick(millisUntilFinished: Long) {
-                timeLeftInMillis = millisUntilFinished
-                updateCountDownTimerText()
-                updateMatterProgressBar()
-                viewModel.saveTimeLeftFormatted(timeLeftInMillis)
-            }
+        timer =
+            object : CountDownTimer(timeLeftInMillis, COUNTDOWN_INTERVAL) {
+                override fun onTick(millisUntilFinished: Long) {
+                    timeLeftInMillis = millisUntilFinished
+                    updateCountDownTimerText()
+                    updateMatterProgressBar()
+                    viewModel.saveTimeLeftFormatted(timeLeftInMillis)
+                }
 
-            override fun onFinish() {
-                updateCompletedCycleTextCounter()
-                binding.btnOff.performClick()
-                viewModel.saveTimeLeftFormatted(timeLeftInMillis)
-            }
-        }.start()
+                override fun onFinish() {
+                    updateCompletedCycleTextCounter()
+                    binding.btnOff.performClick()
+                    viewModel.saveTimeLeftFormatted(timeLeftInMillis)
+                }
+            }.start()
 
         binding.btnPause.text = getString(R.string.matter_dishwasher_pause)
-
     }
-
 
     private fun imageDishwasherResume() {
         if (isAdded) {
@@ -890,7 +942,7 @@ class MatterDishwasherFragment : Fragment() {
                 binding.btnMatterDeviceState.setImageResource(R.drawable.dishwasher_state_on)
                 binding.btnMatterDeviceState.setColorFilter(
                     ContextCompat.getColor(requireContext(), R.color.silabs_redtheme_primary_color),
-                    android.graphics.PorterDuff.Mode.SRC_IN
+                    android.graphics.PorterDuff.Mode.SRC_IN,
                 )
                 binding.txtClusterStatus.text = requireContext().getString(R.string.blinky_tb_on)
             }
@@ -903,12 +955,13 @@ class MatterDishwasherFragment : Fragment() {
 
         val timeLeftFormatted = String.format("%02d:%02d", minutes, seconds)
         val htmlString =
-            "<font color='#7A7878'>${context?.getString(R.string.matter_remaining_time)}${" "}</font><b><font color='#000000'>$timeLeftFormatted</font></b><font color='#7A7878'> ${
+            "<font color='#7A7878'>${context?.getString(
+                R.string.matter_remaining_time,
+            )}${" "}</font><b><font color='#000000'>$timeLeftFormatted</font></b><font color='#7A7878'> ${
                 context?.getString(R.string.matter_min)
             }</font>"
         // Set the HTML string to the TextView
         binding.progressMatterText.text = Html.fromHtml(htmlString, Html.FROM_HTML_MODE_LEGACY)
-
     }
 
     private fun pauseDishwasherTimer() {
@@ -916,7 +969,7 @@ class MatterDishwasherFragment : Fragment() {
 
         timer?.cancel()
         isTimerRunning = false
-        //isPaused = true
+        // isPaused = true
         binding.btnPause.text = getString(R.string.matter_resume)
     }
 
@@ -931,20 +984,21 @@ class MatterDishwasherFragment : Fragment() {
     private fun startDishwasherTimer() {
         if (isTimerRunning) return
 
-        timer = object : CountDownTimer(timeLeftInMillis, COUNTDOWN_INTERVAL) {
-            override fun onTick(millisUntilFinished: Long) {
-                timeLeftInMillis = millisUntilFinished
-                updateCountDownTimerText()
-                updateMatterProgressBar()
-                viewModel.saveTimeLeftFormatted(timeLeftInMillis)
-            }
+        timer =
+            object : CountDownTimer(timeLeftInMillis, COUNTDOWN_INTERVAL) {
+                override fun onTick(millisUntilFinished: Long) {
+                    timeLeftInMillis = millisUntilFinished
+                    updateCountDownTimerText()
+                    updateMatterProgressBar()
+                    viewModel.saveTimeLeftFormatted(timeLeftInMillis)
+                }
 
-            override fun onFinish() {
-                updateCompletedCycleTextCounter()
-                binding.btnOff.performClick()
-                viewModel.saveTimeLeftFormatted(timeLeftInMillis)
-            }
-        }.start()
+                override fun onFinish() {
+                    updateCompletedCycleTextCounter()
+                    binding.btnOff.performClick()
+                    viewModel.saveTimeLeftFormatted(timeLeftInMillis)
+                }
+            }.start()
 
         isTimerRunning = true
     }
@@ -955,14 +1009,13 @@ class MatterDishwasherFragment : Fragment() {
         binding.matterProgressBar.progress = progress.toInt()
     }
 
-
     private fun imageDishwasherPause() {
         if (isAdded) {
             requireActivity().runOnUiThread {
                 binding.btnMatterDeviceState.setImageResource(R.drawable.ic_dishwasher_icon_stateoff)
                 binding.btnMatterDeviceState.setColorFilter(
                     ContextCompat.getColor(requireContext(), R.color.silabs_redtheme_primary_color),
-                    android.graphics.PorterDuff.Mode.SRC_IN
+                    android.graphics.PorterDuff.Mode.SRC_IN,
                 )
                 binding.txtClusterStatus.text =
                     requireContext().getString(R.string.matter_dishwasher_pause)
@@ -976,7 +1029,7 @@ class MatterDishwasherFragment : Fragment() {
                 binding.btnMatterDeviceState.setImageResource(R.drawable.ic_dishwasher_icon_stateoff)
                 binding.btnMatterDeviceState.setColorFilter(
                     ContextCompat.getColor(requireContext(), R.color.silabs_dark_gray_icon),
-                    android.graphics.PorterDuff.Mode.SRC_IN
+                    android.graphics.PorterDuff.Mode.SRC_IN,
                 )
                 binding.txtClusterStatus.text = requireContext().getString(R.string.blinky_tb_off)
             }
@@ -989,7 +1042,7 @@ class MatterDishwasherFragment : Fragment() {
                 binding.btnMatterDeviceState.setImageResource(R.drawable.dishwasher_state_on)
                 binding.btnMatterDeviceState.setColorFilter(
                     ContextCompat.getColor(requireContext(), R.color.silabs_redtheme_primary_color),
-                    android.graphics.PorterDuff.Mode.SRC_IN
+                    android.graphics.PorterDuff.Mode.SRC_IN,
                 )
                 binding.txtClusterStatus.text = requireContext().getString(R.string.blinky_tb_on)
             }
@@ -1003,6 +1056,7 @@ class MatterDishwasherFragment : Fragment() {
     companion object {
         private val TAG = Companion::class.java.simpleName.toString()
         const val DISHWASHER_PREF = "DISHWASHER_PREF"
+
         fun newInstance(): MatterDishwasherFragment = MatterDishwasherFragment()
 
         const val DISHWASHER_OPT_ENDPOINT = 1
@@ -1018,23 +1072,24 @@ class MatterDishwasherFragment : Fragment() {
         const val COUNTDOWN_INTERVAL = 1000L
     }
 
-
     override fun onResume() {
         super.onResume()
         if (IS_BACK_BUTTON_CLICKED) {
             IS_BACK_BUTTON_CLICKED = false
-            //whenever the dishwasher is in pause or resume state,Call the firmware again
-            //for throwing the reading again
+            // whenever the dishwasher is in pause or resume state,Call the firmware again
+            // for throwing the reading again
             viewModel.readEnergyWhenInPauseOrResumeState(context)
         }
     }
 
     private fun restoreRemainingDishwasherTime() {
         var timeLeft = 0L
-        viewModel.getTimeLeftFormatted().observe(viewLifecycleOwner, Observer {
-            timeLeft = it
-        })
-
+        viewModel.getTimeLeftFormatted().observe(
+            viewLifecycleOwner,
+            Observer {
+                timeLeft = it
+            },
+        )
 
         if (timeLeft != 0L) {
             timeLeftInMillis = timeLeft
@@ -1050,35 +1105,39 @@ class MatterDishwasherFragment : Fragment() {
             binding.btnOff.isEnabled = true
             binding.btnPause.isEnabled = true
             restoreRemainingDishwasherTime()
-            viewModel.getCompletedCycleProgressBar().observe(viewLifecycleOwner, Observer {
-                progress = it
-                updateMatterProgressBar()
-
-            })
+            viewModel.getCompletedCycleProgressBar().observe(
+                viewLifecycleOwner,
+                Observer {
+                    progress = it
+                    updateMatterProgressBar()
+                },
+            )
 
             println("In OnPause() State")
             isPaused = true
             imageDishwasherPause()
-
 
             viewModel.getTotalEnergyConsumption().observe(viewLifecycleOwner) { totalEnergy ->
                 // Use totalEnergy here
                 binding.tvTotalEnergyConsumption.text = "$totalEnergy kWh"
             }
 
-            viewModel.getAverageEnergyPerCycle().observe(viewLifecycleOwner, Observer {
-                binding.tvAverageEnergyPerCycle.text = "$it kWh"
-            })
+            viewModel.getAverageEnergyPerCycle().observe(
+                viewLifecycleOwner,
+                Observer {
+                    binding.tvAverageEnergyPerCycle.text = "$it kWh"
+                },
+            )
 
-            viewModel.getInCurrentCycleEnergyConsumed().observe(viewLifecycleOwner, Observer {
-                binding.tvCurrentCycleEnergyComp.text = "$it kWh"
+            viewModel.getInCurrentCycleEnergyConsumed().observe(
+                viewLifecycleOwner,
+                Observer {
+                    binding.tvCurrentCycleEnergyComp.text = "$it kWh"
+                },
+            )
 
-
-            })
-
-            println("isPausedState ${isPaused}")
+            println("isPausedState $isPaused")
         }
-
     }
 
     private fun dishwasherResumeCycle() {
@@ -1095,21 +1154,23 @@ class MatterDishwasherFragment : Fragment() {
                 binding.tvTotalEnergyConsumption.text = "$totalEnergy kWh"
             }
 
-            viewModel.getAverageEnergyPerCycle().observe(viewLifecycleOwner, Observer {
-                binding.tvAverageEnergyPerCycle.text = "$it kWh"
+            viewModel.getAverageEnergyPerCycle().observe(
+                viewLifecycleOwner,
+                Observer {
+                    binding.tvAverageEnergyPerCycle.text = "$it kWh"
+                },
+            )
 
-
-            })
-
-            viewModel.getInCurrentCycleEnergyConsumed().observe(viewLifecycleOwner, Observer {
-                binding.tvCurrentCycleEnergyComp.text = "$it kWh"
-            })
+            viewModel.getInCurrentCycleEnergyConsumed().observe(
+                viewLifecycleOwner,
+                Observer {
+                    binding.tvCurrentCycleEnergyComp.text = "$it kWh"
+                },
+            )
 
             println("In OnResume() State")
             imageDishwasherResume()
         }
-
-
     }
 
     private fun dishwasherStopCycle() {
@@ -1122,18 +1183,22 @@ class MatterDishwasherFragment : Fragment() {
             stopDishwasherTimer()
             viewModel.getTotalEnergyConsumption().observe(viewLifecycleOwner) { totalEnergy ->
                 // Use totalEnergy here
-                binding.tvTotalEnergyConsumption.text ="$totalEnergy kWh"
+                binding.tvTotalEnergyConsumption.text = "$totalEnergy kWh"
             }
 
-            viewModel.getAverageEnergyPerCycle().observe(viewLifecycleOwner, Observer {
-                binding.tvAverageEnergyPerCycle.text = "$it kWh"
-            })
-            viewModel.getInCurrentCycleEnergyConsumed().observe(viewLifecycleOwner, Observer {
-                binding.tvCurrentCycleEnergyComp.text = "$it kWh"
-            })
-
+            viewModel.getAverageEnergyPerCycle().observe(
+                viewLifecycleOwner,
+                Observer {
+                    binding.tvAverageEnergyPerCycle.text = "$it kWh"
+                },
+            )
+            viewModel.getInCurrentCycleEnergyConsumed().observe(
+                viewLifecycleOwner,
+                Observer {
+                    binding.tvCurrentCycleEnergyComp.text = "$it kWh"
+                },
+            )
         }
-
     }
 
     private fun dishwasherStartCycle() {
@@ -1145,7 +1210,6 @@ class MatterDishwasherFragment : Fragment() {
             resetDishwasherToZeroState()
             imageDishwasherOn()
         }
-
     }
 
     private fun resetDishwasherToZeroState() {
@@ -1166,6 +1230,4 @@ class MatterDishwasherFragment : Fragment() {
         }
         super.onDestroyView()
     }
-
-
 }

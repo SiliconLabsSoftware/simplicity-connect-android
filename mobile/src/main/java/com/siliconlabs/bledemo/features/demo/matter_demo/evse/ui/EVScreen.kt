@@ -6,12 +6,15 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,16 +33,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.features.demo.matter_demo.evse.presentation.EVViewModel
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.asPaddingValues
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EVScreen(
     vm: EVViewModel,
     energyEvseModeCluster: chip.devicecontroller.ChipClusters.EnergyEvseModeCluster,
-    onSelectMode: (Int) -> Unit
+    onSelectMode: (Int) -> Unit,
 ) {
     // Reference cluster to avoid unused parameter warning (future subscription point)
     LaunchedEffect(energyEvseModeCluster) { /* ready for future attribute subscriptions */ }
@@ -49,7 +49,7 @@ fun EVScreen(
     Scaffold(
         // Transparent so @drawable/modal_bg on matter_container (activity_matter_demo) shows through
         containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
         // Acquire navigation bar bottom inset (0 on gesture nav)
         val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -60,29 +60,31 @@ fun EVScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(top = 8.dp), // compact top spacing
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(bottom = 4.dp) // slightly reduced bottom gap
+                    modifier = Modifier.padding(bottom = 4.dp), // slightly reduced bottom gap
                 ) {
                     Text(
                         text = "Electric Vehicle",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = FontFamily(Font(R.font.stolzl_medium)),
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 14.sp
-                        ),
-                        color = colorResource(R.color.silabs_redtheme_checkbox_text_color)
+                        style =
+                            MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = FontFamily(Font(R.font.stolzl_medium)),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                            ),
+                        color = colorResource(R.color.silabs_redtheme_checkbox_text_color),
                     )
                     Text(
                         text = "ID: ${ui.vehicleId ?: "--"}",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = FontFamily(Font(R.font.stolzl_medium)),
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 14.sp
-                        ),
-                        color = colorResource(R.color.silabs_redtheme_checkbox_text_color)
+                        style =
+                            MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = FontFamily(Font(R.font.stolzl_medium)),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                            ),
+                        color = colorResource(R.color.silabs_redtheme_checkbox_text_color),
                     )
                 }
                 Spacer(Modifier.height(16.dp))
@@ -93,7 +95,7 @@ fun EVScreen(
                     remainingSeconds = ui.remainingSeconds,
                     ringColor = colorResource(R.color.silabs_rebranding_2373_hyperlink_text_color),
                     baseColor = MaterialTheme.colorScheme.outlineVariant,
-                    showModePicker = ui.showModePicker
+                    showModePicker = ui.showModePicker,
                 )
                 Spacer(Modifier.height(24.dp))
 
@@ -101,19 +103,28 @@ fun EVScreen(
                 ElevatedCard(
                     elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                    colors =
+                        CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
                 ) {
-                    val stateColor = when (ui.chargingStateCode) {
-                        3 -> colorResource(R.color.silabs_rebranding_2526_blinky_color_on) // Charging - green
-                        4 -> Color(0xFFFFA000) // Discharging - amber
-                        6 -> MaterialTheme.colorScheme.error // Fault - red
-                        else -> if (ui.connected) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                    val stateColor =
+                        when (ui.chargingStateCode) {
+                            3 -> colorResource(R.color.silabs_rebranding_2526_blinky_color_on)
+
+                            // Charging - green
+                            4 -> Color(0xFFFFA000)
+
+                            // Discharging - amber
+                            6 -> MaterialTheme.colorScheme.error
+
+                            // Fault - red
+                            else -> if (ui.connected) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     val cardHorizontalPadding = 20.dp
                     val rowVerticalPadding = 14.dp
                     val dividerSpacing = 12.dp
@@ -123,22 +134,23 @@ fun EVScreen(
                             .fillMaxWidth()
                             .padding(
                                 horizontal = cardHorizontalPadding,
-                                vertical = 16.dp
-                            )
+                                vertical = 16.dp,
+                            ),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 "EVS Connection",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = FontFamily(Font(R.font.stolzl_medium)),
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 14.sp
-                                ),
-                                color = colorResource(R.color.silabs_redtheme_checkbox_text_color)
+                                style =
+                                    MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = FontFamily(Font(R.font.stolzl_medium)),
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 14.sp,
+                                    ),
+                                color = colorResource(R.color.silabs_redtheme_checkbox_text_color),
                             )
                             Text(
                                 ui.chargingStateLabel
@@ -148,45 +160,49 @@ fun EVScreen(
                                 style = MaterialTheme.typography.bodyLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(start = 12.dp)
+                                modifier = Modifier.padding(start = 12.dp),
                             )
                         }
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = dividerSpacing),
                             thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant
+                            color = MaterialTheme.colorScheme.outlineVariant,
                         )
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = rowVerticalPadding)
-                                .clickable { vm.onChargingModeClick() },
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = rowVerticalPadding)
+                                    .clickable { vm.onChargingModeClick() },
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 "Charging mode",
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontFamily = FontFamily(Font(R.font.stolzl_medium)), fontSize = 14.sp, fontWeight = FontWeight.Medium
-                                ),
-                                color = colorResource(R.color.silabs_redtheme_checkbox_text_color)
+                                style =
+                                    MaterialTheme.typography.bodyLarge.copy(
+                                        fontFamily = FontFamily(Font(R.font.stolzl_medium)),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    ),
+                                color = colorResource(R.color.silabs_redtheme_checkbox_text_color),
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(start = 12.dp)
+                                modifier = Modifier.padding(start = 12.dp),
                             ) {
                                 Text(
                                     ui.currentModeId?.let { ui.modeLabels[it] } ?: "--",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = colorResource(R.color.silabs_rebranding_2373_hyperlink_text_color),
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowForwardIos,
                                     contentDescription = null,
                                     modifier = Modifier.padding(start = 6.dp),
-                                    tint = colorResource(R.color.silabs_rebranding_2373_hyperlink_text_color)
+                                    tint = colorResource(R.color.silabs_rebranding_2373_hyperlink_text_color),
                                 )
                             }
                         }
@@ -195,18 +211,21 @@ fun EVScreen(
 
                 Spacer(Modifier.height(16.dp))
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(bottom = footerBottomPadding),
-                    contentAlignment = Alignment.BottomCenter
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(bottom = footerBottomPadding),
+                    contentAlignment = Alignment.BottomCenter,
                 ) {
                     Text(
                         "The EV energy data will refresh every sec.",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily(Font(R.font.stolzl_regular)),
-                            fontWeight = FontWeight.Normal, fontSize = 12.sp
-                        ),
-                        color = colorResource(R.color.silabs_redtheme_checkbox_text_color)
+                        style =
+                            MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = FontFamily(Font(R.font.stolzl_regular)),
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 12.sp,
+                            ),
+                        color = colorResource(R.color.silabs_redtheme_checkbox_text_color),
                     )
                 }
             }
@@ -214,13 +233,13 @@ fun EVScreen(
                 ModalBottomSheet(
                     onDismissRequest = { vm.dismissPicker() },
                     sheetState = sheetState,
-                    dragHandle = null
+                    dragHandle = null,
                 ) {
                     ModePicker(
                         currentId = ui.currentModeId,
                         labels = ui.modeLabels,
                         onSelect = { onSelectMode(it) },
-                        onCancel = { vm.dismissPicker() }
+                        onCancel = { vm.dismissPicker() },
                     )
                 }
             }
@@ -237,7 +256,7 @@ private fun CarBatteryRing(
     remainingSeconds: Long,
     ringColor: Color,
     baseColor: Color,
-    showModePicker: Boolean
+    showModePicker: Boolean,
 ) {
     val progress = (percent.coerceIn(0, 100) / 100f)
     val animated = animateFloatAsState(targetValue = progress, label = "ring")
@@ -249,7 +268,7 @@ private fun CarBatteryRing(
             drawCircle(
                 color = baseColor,
                 radius = pxRadius,
-                style = Stroke(width = pxStroke)
+                style = Stroke(width = pxStroke),
             )
             // Progress arc
             drawArc(
@@ -257,28 +276,31 @@ private fun CarBatteryRing(
                 startAngle = -90f,
                 sweepAngle = 360f * animated.value,
                 useCenter = false,
-                style = Stroke(width = pxStroke, cap = StrokeCap.Round)
+                style = Stroke(width = pxStroke, cap = StrokeCap.Round),
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
-                painter = painterResource(
-                    if (showModePicker) R.drawable.ic_electric_gray_shade else R.drawable.ic_electric_car
-                ),
+                painter =
+                    painterResource(
+                        if (showModePicker) R.drawable.ic_electric_gray_shade else R.drawable.ic_electric_car,
+                    ),
                 contentDescription = null,
-                modifier = Modifier
-                    .size(190.dp)
-                    .padding(top = if (showModePicker) 25.dp else 0.dp),
-                colorFilter = null
+                modifier =
+                    Modifier
+                        .size(190.dp)
+                        .padding(top = if (showModePicker) 25.dp else 0.dp),
+                colorFilter = null,
             )
             Text(
                 "$percent%",
                 fontSize = 20.sp,
                 color = Color.White,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .offset(y = (-100).dp)
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .offset(y = (-100).dp),
             )
             /*if (remainingSeconds > 0) {
                 val mins = remainingSeconds / 60
@@ -295,7 +317,6 @@ private fun CarBatteryRing(
                 )
             }*/
         }
-
     }
 }
 
@@ -304,42 +325,48 @@ private fun ModePicker(
     currentId: Int?,
     labels: Map<Int, String>,
     onSelect: (Int) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
 ) {
     Column(Modifier.padding(12.dp)) {
         Text(
             "Select Mode",
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = FontFamily(Font(R.font.stolzl_medium)),
-                fontWeight = FontWeight.Medium, fontSize = 14.sp
-            ),
+            style =
+                MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = FontFamily(Font(R.font.stolzl_medium)),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp,
+                ),
             color = colorResource(R.color.silabs_redtheme_checkbox_text_color),
-            modifier = Modifier.padding(4.dp)
+            modifier = Modifier.padding(4.dp),
         )
         Spacer(Modifier.height(8.dp))
         labels.forEach { (modeId, label) ->
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSelect(modeId) }
-                    .padding(vertical = 12.dp, horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelect(modeId) }
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(
                     selected = modeId == currentId,
                     onClick = { onSelect(modeId) },
-                    colors = RadioButtonDefaults.colors(
-                        selectedColor = colorResource(R.color.silabs_redtheme_primary_color),
-                    ),
+                    colors =
+                        RadioButtonDefaults.colors(
+                            selectedColor = colorResource(R.color.silabs_redtheme_primary_color),
+                        ),
                 )
                 Text(
                     label,
                     modifier = Modifier.padding(start = 8.dp),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = FontFamily(Font(R.font.stolzl_regular)),
-                        fontWeight = FontWeight.Normal, fontSize = 12.sp
-                    ),
-                    color = colorResource(R.color.silabs_redtheme_checkbox_text_color)
+                    style =
+                        MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily(Font(R.font.stolzl_regular)),
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 12.sp,
+                        ),
+                    color = colorResource(R.color.silabs_redtheme_checkbox_text_color),
                 )
             }
         }
@@ -348,22 +375,23 @@ private fun ModePicker(
                 "No modes reported by device",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(8.dp)
+                modifier = Modifier.padding(8.dp),
             )
         }
         Spacer(Modifier.height(8.dp))
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
+            horizontalArrangement = Arrangement.End,
         ) {
             TextButton(onClick = onCancel) {
                 Text(
                     "Cancel",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = FontFamily(Font(R.font.stolzl_regular)),
-                        fontWeight = FontWeight.Normal,
-                        fontSize = 16.sp,
-                    ),
+                    style =
+                        MaterialTheme.typography.bodyMedium.copy(
+                            fontFamily = FontFamily(Font(R.font.stolzl_regular)),
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 16.sp,
+                        ),
                     color = colorResource(R.color.silabs_redtheme_primary_color),
                 )
             }

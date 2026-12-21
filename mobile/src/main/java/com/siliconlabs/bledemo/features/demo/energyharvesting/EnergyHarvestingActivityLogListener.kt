@@ -3,7 +3,10 @@ package com.siliconlabs.bledemo.features.demo.energyharvesting
 interface EnergyHarvestingActivityLogListener {
     fun onEnergyHarvestingScanStarted()
 
-    fun onEnergyHarvestingDeviceFound(deviceAddress: String, deviceIdentifier: String?)
+    fun onEnergyHarvestingDeviceFound(
+        deviceAddress: String,
+        deviceIdentifier: String?,
+    )
 
     fun onEnergyHarvestingAdvertisement(
         voltageMv: Int?,

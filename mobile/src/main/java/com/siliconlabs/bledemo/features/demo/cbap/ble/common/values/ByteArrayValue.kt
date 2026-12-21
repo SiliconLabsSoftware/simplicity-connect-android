@@ -8,9 +8,6 @@ import com.siliconlabs.bledemo.features.demo.cbap.ble.common.values.ValueFactory
  */
 class ByteArrayValue {
     class Factory : ValueFactory<ByteArray> {
-        override fun create(value: BluetoothGattCharacteristic): ByteArray {
-            return value.value
-        }
+        override fun create(value: BluetoothGattCharacteristic): ByteArray = value.value
     }
 }
-

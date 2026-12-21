@@ -35,7 +35,9 @@ package com.siliconlabs.bledemo.features.demo.cbap.ble.utils
  * https://cs.android.com/android/platform/superproject/+/master:packages/modules/Bluetooth/system/stack/include/gatt_api.h;l=37
  *
  */
-enum class GattStatus(val value: Int) {
+enum class GattStatus(
+    val value: Int,
+) {
     /**
      * Operation completed successfully
      */
@@ -139,8 +141,9 @@ enum class GattStatus(val value: Int) {
     /**
      * Too short
      */
-    TOO_SHORT(0x7F),  // (0x80 – 0x9F) - Application error code defined by a higher layer specification.
+    TOO_SHORT(0x7F), // (0x80 – 0x9F) - Application error code defined by a higher layer specification.
     // So the following codes are Android specific
+
     /**
      * No resources
      */
@@ -234,7 +237,7 @@ enum class GattStatus(val value: Int) {
     /**
      * Cancel
      */
-    CANCEL(0x92),  // (0xE0 – 0xFF) - Common profile and service error codes defined in Core Specification Supplement, Part B.
+    CANCEL(0x92), // (0xE0 – 0xFF) - Common profile and service error codes defined in Core Specification Supplement, Part B.
 
     /**
      * GATT connection timed out, likely due to the remote device being out of range or not advertising as connectable.
@@ -254,7 +257,7 @@ enum class GattStatus(val value: Int) {
     /**
      * Value out of range
      */
-    VALUE_OUT_OF_RANGE(0x00FF),  // Other errors codes that are Android specific
+    VALUE_OUT_OF_RANGE(0x00FF), // Other errors codes that are Android specific
 
     /**
      * L2CAP connection cancelled
@@ -270,7 +273,8 @@ enum class GattStatus(val value: Int) {
     /**
      * Used when status code is not defined in the class
      */
-    UNKNOWN_STATUS_CODE(0xFFFF);
+    UNKNOWN_STATUS_CODE(0xFFFF),
+    ;
 
     companion object {
         fun fromValue(value: Int): GattStatus {
@@ -281,4 +285,3 @@ enum class GattStatus(val value: Int) {
         }
     }
 }
-

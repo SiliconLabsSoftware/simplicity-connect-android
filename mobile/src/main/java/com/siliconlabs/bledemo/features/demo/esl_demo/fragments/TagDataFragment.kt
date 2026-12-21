@@ -20,6 +20,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
 import by.kirich1409.viewbindingdelegate.viewBinding
+import com.google.android.material.timepicker.MaterialTimePicker
+import com.google.android.material.timepicker.TimeFormat
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.base.activities.BaseActivity
 import com.siliconlabs.bledemo.bluetooth.ble.TimeoutGattCallback
@@ -29,11 +31,9 @@ import com.siliconlabs.bledemo.databinding.FragmentEslTagDataBinding
 import com.siliconlabs.bledemo.features.demo.esl_demo.activities.EslDemoActivity
 import com.siliconlabs.bledemo.features.demo.esl_demo.adapters.TagInfoAdapter
 import com.siliconlabs.bledemo.features.demo.esl_demo.dialogs.EslDisplayImageDialog
+import com.siliconlabs.bledemo.features.demo.esl_demo.dialogs.EslLedDelayBottomSheet
 import com.siliconlabs.bledemo.features.demo.esl_demo.dialogs.EslLoadedImagesDialog
 import com.siliconlabs.bledemo.features.demo.esl_demo.dialogs.EslLoadingDialog
-import com.google.android.material.timepicker.MaterialTimePicker
-import com.google.android.material.timepicker.TimeFormat
-import com.siliconlabs.bledemo.features.demo.esl_demo.dialogs.EslLedDelayBottomSheet
 import com.siliconlabs.bledemo.features.demo.esl_demo.dialogs.EslMoveTagBottomSheet
 import com.siliconlabs.bledemo.features.demo.esl_demo.dialogs.EslPingInfoDialog
 import com.siliconlabs.bledemo.features.demo.esl_demo.dialogs.EslPromptDialog
@@ -51,14 +51,15 @@ import com.siliconlabs.bledemo.features.demo.esl_demo.viewmodels.EslDemoViewMode
 import com.siliconlabs.bledemo.utils.Constants
 import com.siliconlabs.bledemo.utils.CustomToastManager
 import com.siliconlabs.bledemo.utils.showOnce
-import java.util.Calendar
-import java.util.Locale
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.util.Calendar
+import java.util.Locale
 
-class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDialog.EslLoadingCallBack {
-
+class TagDataFragment :
+    Fragment(R.layout.fragment_esl_tag_data),
+    EslLoadingDialog.EslLoadingCallBack {
     private var saveImageIndex: Int? = null
     private var lastPingTagIndex: Int? = null
     private val binding by viewBinding(FragmentEslTagDataBinding::bind)
@@ -86,7 +87,10 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
 
     private val pendingImageUploadQueue: ArrayDeque<QueuedImageUpload> = ArrayDeque()
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
 
         initNoTagsContainer()
@@ -171,8 +175,9 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
             EslScheduleLedBottomSheet.REQUEST_KEY,
             viewLifecycleOwner,
         ) { _, bundle ->
-            val scope = bundle.getString(EslScheduleLedBottomSheet.RESULT_SCOPE)
-                ?: EslScheduleLedBottomSheet.SCOPE_TAG
+            val scope =
+                bundle.getString(EslScheduleLedBottomSheet.RESULT_SCOPE)
+                    ?: EslScheduleLedBottomSheet.SCOPE_TAG
             val tagIndex = bundle.getInt(EslScheduleLedBottomSheet.RESULT_TAG_INDEX, -1)
             val action = bundle.getString(EslScheduleLedBottomSheet.RESULT_ACTION)
             if (scope == EslScheduleLedBottomSheet.SCOPE_GROUP) {
@@ -183,30 +188,51 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                         (activity as? EslDemoActivity)?.logGroupLedState(targetState)
                         viewModel.toggleAllLeds()
                     }
-                    EslScheduleLedBottomSheet.ACTION_DELAY ->
-                        EslLedDelayBottomSheet.newInstanceForGroup()
+
+                    EslScheduleLedBottomSheet.ACTION_DELAY -> {
+                        EslLedDelayBottomSheet
+                            .newInstanceForGroup()
                             .showOnce(childFragmentManager, EslLedDelayBottomSheet.FRAGMENT_TAG)
-                    EslScheduleLedBottomSheet.ACTION_AT_TIME -> showScheduleLedTimePickerForGroup()
-                    EslScheduleLedBottomSheet.ACTION_RESET -> viewModel.resetAllLeds()
+                    }
+
+                    EslScheduleLedBottomSheet.ACTION_AT_TIME -> {
+                        showScheduleLedTimePickerForGroup()
+                    }
+
+                    EslScheduleLedBottomSheet.ACTION_RESET -> {
+                        viewModel.resetAllLeds()
+                    }
                 }
                 return@setFragmentResultListener
             }
             if (tagIndex < 0) return@setFragmentResultListener
             when (action) {
-                EslScheduleLedBottomSheet.ACTION_NOW -> viewModel.toggleLed(tagIndex)
-                EslScheduleLedBottomSheet.ACTION_DELAY ->
-                    EslLedDelayBottomSheet.newInstance(tagIndex)
+                EslScheduleLedBottomSheet.ACTION_NOW -> {
+                    viewModel.toggleLed(tagIndex)
+                }
+
+                EslScheduleLedBottomSheet.ACTION_DELAY -> {
+                    EslLedDelayBottomSheet
+                        .newInstance(tagIndex)
                         .showOnce(childFragmentManager, EslLedDelayBottomSheet.FRAGMENT_TAG)
-                EslScheduleLedBottomSheet.ACTION_AT_TIME -> showScheduleLedTimePicker(tagIndex)
-                EslScheduleLedBottomSheet.ACTION_RESET -> viewModel.resetLed(tagIndex)
+                }
+
+                EslScheduleLedBottomSheet.ACTION_AT_TIME -> {
+                    showScheduleLedTimePicker(tagIndex)
+                }
+
+                EslScheduleLedBottomSheet.ACTION_RESET -> {
+                    viewModel.resetLed(tagIndex)
+                }
             }
         }
         childFragmentManager.setFragmentResultListener(
             EslLedDelayBottomSheet.REQUEST_KEY,
             viewLifecycleOwner,
         ) { _, bundle ->
-            val scope = bundle.getString(EslLedDelayBottomSheet.RESULT_SCOPE)
-                ?: EslLedDelayBottomSheet.SCOPE_TAG
+            val scope =
+                bundle.getString(EslLedDelayBottomSheet.RESULT_SCOPE)
+                    ?: EslLedDelayBottomSheet.SCOPE_TAG
             val delaySeconds = bundle.getInt(EslLedDelayBottomSheet.RESULT_DURATION_SECONDS, -1)
             if (delaySeconds <= 0) return@setFragmentResultListener
             if (scope == EslLedDelayBottomSheet.SCOPE_GROUP) {
@@ -246,6 +272,7 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                             .showOnce(childFragmentManager, ESL_DIALOG_TAG)
                     }
                 }
+
                 is EslDemoViewModel.ViewState.LoadingState -> {
                     if (state.commandBeingExecuted == EslCommand.UPDATE_IMAGE) {
                         val uploadData = viewModel.imageUploadData.value
@@ -293,6 +320,7 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                     (requireActivity() as BaseActivity)
                         .showMessage(getSuccessMessage(state.commandExecuted))
                 }
+
                 is EslDemoViewModel.ActionState.CommandError -> {
                     if (state.failedCommand == EslCommand.UPDATE_IMAGE) {
                         (activity as? EslDemoActivity)?.resetImageTransferProgressLogging()
@@ -309,10 +337,12 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                     (requireActivity() as BaseActivity)
                         .showMessage(getErrorMessage(state.failedCommand))
                 }
+
                 is EslDemoViewModel.ActionState.TagAlreadyExists -> {
                     (requireActivity() as BaseActivity)
                         .showMessage(getString(R.string.tag_already_provisioned_message))
                 }
+
                 is EslDemoViewModel.ActionState.TagConfigured -> {
                     toggleMainContainer(isAnyTagConfigured = true)
 
@@ -323,27 +353,36 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                         )
                     }
                 }
+
                 is EslDemoViewModel.ActionState.GroupLedStateToggled -> {
                     toggleGroupLedImage(state.isGroupLedOn)
                 }
-                is EslDemoViewModel.ActionState.TagPinged -> showPingDialog(state.pingInfo)
+
+                is EslDemoViewModel.ActionState.TagPinged -> {
+                    showPingDialog(state.pingInfo)
+                }
+
                 is EslDemoViewModel.ActionState.TagRemoved -> {
                     (activity as? EslDemoActivity)?.logTagUnassociated(state.eslId)
                     handleTagRemove()
                 }
+
                 is EslDemoViewModel.ActionState.TagMoved -> {
-                    val groupName = getString(
-                        R.string.esl_group_name,
-                        EslDemoGroupManager.displayOrdinal(state.groupId),
-                    )
+                    val groupName =
+                        getString(
+                            R.string.esl_group_name,
+                            EslDemoGroupManager.displayOrdinal(state.groupId),
+                        )
                     (activity as? EslDemoActivity)?.logTagMoved(state.eslId, groupName)
                     (requireActivity() as BaseActivity)
                         .showMessage(getString(R.string.esl_move_tag_success, groupName))
                 }
+
                 is EslDemoViewModel.ActionState.TimedCommandScheduled -> {
-                    val groupLabel = state.groupId?.let {
-                        getString(R.string.esl_group_name, EslDemoGroupManager.displayOrdinal(it))
-                    }
+                    val groupLabel =
+                        state.groupId?.let {
+                            getString(R.string.esl_group_name, EslDemoGroupManager.displayOrdinal(it))
+                        }
                     (activity as? EslDemoActivity)?.logTimedCommandScheduled(
                         commandName = state.command.message,
                         time = state.time,
@@ -352,14 +391,17 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                     (requireActivity() as BaseActivity)
                         .showMessage(getString(R.string.esl_timed_scheduled_success))
                 }
+
                 is EslDemoViewModel.ActionState.TimedCommandInProgress -> {
                     val message = getString(R.string.esl_timed_led_in_progress)
-                    CustomToastManager.showError(requireActivity(),message)
+                    CustomToastManager.showError(requireActivity(), message)
                 }
+
                 is EslDemoViewModel.ActionState.ImageNotAvailable -> {
                     (requireActivity() as BaseActivity)
                         .showMessage(getString(R.string.no_image_to_display))
                 }
+
                 is EslDemoViewModel.ActionState.Timeout -> {
                     if (isImageUploadInFlight()) {
                         (activity as? EslDemoActivity)?.logImageUploadFailed(
@@ -368,12 +410,16 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                     }
                     handleTimeout()
                 }
+
                 is EslDemoViewModel.ActionState.UploadCancelled -> {
                     clearPendingImageUploadQueue()
                     (activity as? EslDemoActivity)?.resetImageTransferProgressLogging()
                     (activity as? EslDemoActivity)?.logImageUploadCancelled()
                 }
-                else -> Unit
+
+                else -> {
+                    Unit
+                }
             }
         }
 
@@ -392,26 +438,31 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
         }
     }
 
-    private fun updateModeUi(mode: EslDemoViewModel.DemoMode, selectedGroupId: Int) {
+    private fun updateModeUi(
+        mode: EslDemoViewModel.DemoMode,
+        selectedGroupId: Int,
+    ) {
         val isGroupMode = mode == EslDemoViewModel.DemoMode.GROUP
         // iOS parity: Group control bar only in Group tab; One-to-One is per-tag actions only.
         binding.eslGroupControlSection.visibility = if (isGroupMode) View.VISIBLE else View.GONE
         binding.ibEslUploadImage.visibility = View.GONE
         binding.ibEslUploadImage.isEnabled = false
         binding.ibEslGroupControlInfo.visibility = if (isGroupMode) View.VISIBLE else View.GONE
-        binding.tvEslControlGroupLabel.text = if (isGroupMode) {
-            getString(
-                R.string.esl_group_control_title,
-                EslDemoGroupManager.displayOrdinal(selectedGroupId),
-            )
-        } else {
-            getString(R.string.esl_label_control_group)
-        }
-        binding.tvEslListSectionTitle.text = if (isGroupMode) {
-            getString(R.string.esl_label_groups)
-        } else {
-            getString(R.string.esl_label_configured_tags)
-        }
+        binding.tvEslControlGroupLabel.text =
+            if (isGroupMode) {
+                getString(
+                    R.string.esl_group_control_title,
+                    EslDemoGroupManager.displayOrdinal(selectedGroupId),
+                )
+            } else {
+                getString(R.string.esl_label_control_group)
+            }
+        binding.tvEslListSectionTitle.text =
+            if (isGroupMode) {
+                getString(R.string.esl_label_groups)
+            } else {
+                getString(R.string.esl_label_configured_tags)
+            }
     }
 
     private fun buildAdapterRows(
@@ -437,10 +488,11 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                             TagInfoAdapter.Row.Tag(
                                 tagViewInfo = tagViewInfo,
                                 absoluteIndex = index,
-                                groupName = getString(
-                                    R.string.esl_group_name,
-                                    EslDemoGroupManager.displayOrdinal(group.id),
-                                ),
+                                groupName =
+                                    getString(
+                                        R.string.esl_group_name,
+                                        EslDemoGroupManager.displayOrdinal(group.id),
+                                    ),
                                 showMoveAction = true,
                                 compactGroupStyle = true,
                             ),
@@ -453,10 +505,11 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                 TagInfoAdapter.Row.Tag(
                     tagViewInfo = tagViewInfo,
                     absoluteIndex = index,
-                    groupName = getString(
-                        R.string.esl_group_name,
-                        viewModel.groupManager.displayOrdinalFor(tagViewInfo.tagInfo.groupId),
-                    ),
+                    groupName =
+                        getString(
+                            R.string.esl_group_name,
+                            viewModel.groupManager.displayOrdinalFor(tagViewInfo.tagInfo.groupId),
+                        ),
                     showMoveAction = true,
                     compactGroupStyle = false,
                 )
@@ -465,7 +518,10 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
     }
 
     @SuppressLint("MissingPermission")
-    fun prepareGatt(service: BluetoothService, gatt: BluetoothGatt?) {
+    fun prepareGatt(
+        service: BluetoothService,
+        gatt: BluetoothGatt?,
+    ) {
         service.registerGattCallback(false, eslGattCallback)
         gatt?.discoverServices()
     }
@@ -503,30 +559,42 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
 
     private fun toggleGroupLedImage(isGroupLedOn: Boolean) {
         context?.let {
-            binding.ibEslGroupLed.iconTint = ColorStateList.valueOf(
-                it.getColor(
-                    if (isGroupLedOn) R.color.esl_led_on
-                    else R.color.esl_led_off,
-                ),
-            )
+            binding.ibEslGroupLed.iconTint =
+                ColorStateList.valueOf(
+                    it.getColor(
+                        if (isGroupLedOn) {
+                            R.color.esl_led_on
+                        } else {
+                            R.color.esl_led_off
+                        },
+                    ),
+                )
         }
     }
 
-    private fun showLoadingDialog(command: EslCommand, customTextData: Int? = null) {
+    private fun showLoadingDialog(
+        command: EslCommand,
+        customTextData: Int? = null,
+    ) {
         val customText = customTextData?.let { getCustomText(command, it) }
 
         eslLoadingDialog?.cancelUploadOperation(callBackESLLoadingDialog)
         eslLoadingDialog?.setText(command, customText) ?: run {
-            eslLoadingDialog = EslLoadingDialog(command, customText).also {
-                it.showOnce(childFragmentManager, EslLoadingDialog.FRAGMENT_NAME)
-            }
+            eslLoadingDialog =
+                EslLoadingDialog(command, customText).also {
+                    it.showOnce(childFragmentManager, EslLoadingDialog.FRAGMENT_NAME)
+                }
         }
     }
 
-    private fun getCustomText(command: EslCommand, arg: Int): String? = when (command) {
-        EslCommand.UPDATE_IMAGE -> R.string.image_update_progress
-        else -> null
-    }?.let { getString(it, arg) }
+    private fun getCustomText(
+        command: EslCommand,
+        arg: Int,
+    ): String? =
+        when (command) {
+            EslCommand.UPDATE_IMAGE -> R.string.image_update_progress
+            else -> null
+        }?.let { getString(it, arg) }
 
     private fun dismissLoadingDialog() {
         eslLoadingDialog?.dismiss()
@@ -540,12 +608,11 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
             state.commandBeingExecuted == EslCommand.UPDATE_IMAGE
     }
 
-    private fun eslGroupLabel(): String {
-        return getString(
+    private fun eslGroupLabel(): String =
+        getString(
             R.string.esl_group_name,
             EslDemoGroupManager.displayOrdinal(viewModel.selectedGroupId.value),
         )
-    }
 
     private fun handleTagRemove() {
         (requireActivity() as BaseActivity).showMessage(getSuccessMessage(EslCommand.REMOVE))
@@ -572,8 +639,8 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
         }
     }
 
-    private fun getSuccessMessage(command: EslCommand): String {
-        return getString(
+    private fun getSuccessMessage(command: EslCommand): String =
+        getString(
             when (command) {
                 EslCommand.DISCONNECT -> R.string.disconnect_tag_success
                 EslCommand.UPDATE_IMAGE -> R.string.image_update_success
@@ -583,10 +650,9 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                 else -> R.string.unknown_state
             },
         )
-    }
 
-    private fun getErrorMessage(command: EslCommand?): String {
-        return getString(
+    private fun getErrorMessage(command: EslCommand?): String =
+        getString(
             when (command) {
                 EslCommand.CONNECT -> R.string.connect_tag_error
                 EslCommand.CONFIGURE -> R.string.configure_tag_error
@@ -600,58 +666,64 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                 else -> R.string.unknown_state
             },
         )
-    }
 
-    private val loadedImagesDialogGroupCallback = object : EslLoadedImagesDialog.Callback {
-        override fun onUploadButtonClicked(
-            uploads: List<EslLoadedImagesDialog.PendingImageUpload>,
-            displayAfterUpload: Boolean,
-        ) {
-            // AP supports per-tag image_update only; fan out slots × members sequentially.
-            val members = viewModel.membersOfSelectedGroup()
-            if (members.isEmpty()) {
-                (requireActivity() as BaseActivity).showMessage(getString(R.string.esl_group_empty))
-                return
-            }
-            if (uploads.isEmpty()) return
-            (activity as? EslDemoActivity)?.logGroupImageUpload(eslGroupLabel())
-            val tagIndices = members.mapNotNull { member ->
-                viewModel.tagsInfo.value.indexOfFirst { it.tagInfo.eslId == member.tagInfo.eslId }
-                    .takeIf { it >= 0 }
-            }
-            val queue = mutableListOf<QueuedImageUpload>()
-            for (upload in uploads.sortedBy { it.slotIndex }) {
-                for (memberTagIndex in tagIndices) {
-                    queue.add(
-                        QueuedImageUpload(
-                            tagIndex = memberTagIndex,
-                            slotIndex = upload.slotIndex,
-                            uri = upload.uri,
-                            displayAfterUpload = false,
-                        ),
-                    )
+    private val loadedImagesDialogGroupCallback =
+        object : EslLoadedImagesDialog.Callback {
+            override fun onUploadButtonClicked(
+                uploads: List<EslLoadedImagesDialog.PendingImageUpload>,
+                displayAfterUpload: Boolean,
+            ) {
+                // AP supports per-tag image_update only; fan out slots × members sequentially.
+                val members = viewModel.membersOfSelectedGroup()
+                if (members.isEmpty()) {
+                    (requireActivity() as BaseActivity).showMessage(getString(R.string.esl_group_empty))
+                    return
                 }
+                if (uploads.isEmpty()) return
+                (activity as? EslDemoActivity)?.logGroupImageUpload(eslGroupLabel())
+                val tagIndices =
+                    members.mapNotNull { member ->
+                        viewModel.tagsInfo.value
+                            .indexOfFirst { it.tagInfo.eslId == member.tagInfo.eslId }
+                            .takeIf { it >= 0 }
+                    }
+                val queue = mutableListOf<QueuedImageUpload>()
+                for (upload in uploads.sortedBy { it.slotIndex }) {
+                    for (memberTagIndex in tagIndices) {
+                        queue.add(
+                            QueuedImageUpload(
+                                tagIndex = memberTagIndex,
+                                slotIndex = upload.slotIndex,
+                                uri = upload.uri,
+                                displayAfterUpload = false,
+                            ),
+                        )
+                    }
+                }
+                if (displayAfterUpload && queue.isNotEmpty()) {
+                    // Display only after the final transfer completes.
+                    val last = queue.last()
+                    queue[queue.lastIndex] = last.copy(displayAfterUpload = true)
+                }
+                enqueueImageUploads(queue)
             }
-            if (displayAfterUpload && queue.isNotEmpty()) {
-                // Display only after the final transfer completes.
-                val last = queue.last()
-                queue[queue.lastIndex] = last.copy(displayAfterUpload = true)
+
+            override fun onDisplayButtonClicked(
+                slotIndex: Int,
+                time: String?,
+                delayMs: Long?,
+            ) {
+                val scheduleLabel = time ?: delayMs?.let { "${it / 1000L}s" }
+                (activity as? EslDemoActivity)?.logGroupDisplay(eslGroupLabel(), scheduleLabel)
+                viewModel.displayAllTagsImage(slotIndex, time = time, delayMs = delayMs)
             }
-            enqueueImageUploads(queue)
-        }
 
-        override fun onDisplayButtonClicked(slotIndex: Int, time: String?, delayMs: Long?) {
-            val scheduleLabel = time ?: delayMs?.let { "${it / 1000L}s" }
-            (activity as? EslDemoActivity)?.logGroupDisplay(eslGroupLabel(), scheduleLabel)
-            viewModel.displayAllTagsImage(slotIndex, time = time, delayMs = delayMs)
-        }
+            override fun onCancelButtonClicked() = Unit
 
-        override fun onCancelButtonClicked() = Unit
-
-        override fun onShowingUploadDialogAgain() {
-            showImageUploadDialog(arrayOfNulls(GROUP_DISPLAY_SLOTS_COUNT), this)
+            override fun onShowingUploadDialogAgain() {
+                showImageUploadDialog(arrayOfNulls(GROUP_DISPLAY_SLOTS_COUNT), this)
+            }
         }
-    }
 
     private fun enqueueImageUploads(uploads: List<QueuedImageUpload>) {
         if (uploads.isEmpty()) return
@@ -702,7 +774,11 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                 )
             }
 
-            override fun onDisplayButtonClicked(slotIndex: Int, time: String?, delayMs: Long?) {
+            override fun onDisplayButtonClicked(
+                slotIndex: Int,
+                time: String?,
+                delayMs: Long?,
+            ) {
                 viewModel.displayTagLedImage(tagIndex, slotIndex, time = time, delayMs = delayMs)
             }
 
@@ -734,7 +810,11 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
                 )
             }
 
-            override fun onDisplayButtonClicked(slotIndex: Int, time: String?, delayMs: Long?) {
+            override fun onDisplayButtonClicked(
+                slotIndex: Int,
+                time: String?,
+                delayMs: Long?,
+            ) {
                 viewModel.displayTagLedImage(tagIndex, slotIndex, time = time, delayMs = delayMs)
             }
 
@@ -781,9 +861,11 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
         displayAfterUpload: Boolean,
     ): ImageUploadData {
         val mimetype = requireContext().contentResolver.getType(uri)
-        val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mimetype)
-            ?: uri.lastPathSegment?.substringAfterLast('.', missingDelimiterValue = "")
-                ?.takeIf { it.isNotBlank() }
+        val extension =
+            MimeTypeMap.getSingleton().getExtensionFromMimeType(mimetype)
+                ?: uri.lastPathSegment
+                    ?.substringAfterLast('.', missingDelimiterValue = "")
+                    ?.takeIf { it.isNotBlank() }
         val filename = if (extension != null) "image.$extension" else "image"
 
         return ImageUploadData(
@@ -797,8 +879,8 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
         )
     }
 
-    private fun readImage(uri: Uri): ByteArray? {
-        return try {
+    private fun readImage(uri: Uri): ByteArray? =
+        try {
             val imageInputStream = this.requireContext().contentResolver.openInputStream(uri)
             val size = imageInputStream!!.available()
             val temp = ByteArray(size)
@@ -809,7 +891,6 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
             Timber.d(e, "Couldn't open image")
             null
         }
-    }
 
     private fun showImageDisplayDialog(
         imageArray: Array<Uri?>,
@@ -831,22 +912,25 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
         showDialogFragment(
             EslPingInfoDialog(
                 pingInfo = pingInfo,
-                onDeleteTimed = if (canDeleteTimed && tagIndex != null) {
-                    { viewModel.deleteTimedForTag(tagIndex) }
-                } else {
-                    null
-                },
+                onDeleteTimed =
+                    if (canDeleteTimed && tagIndex != null) {
+                        { viewModel.deleteTimedForTag(tagIndex) }
+                    } else {
+                        null
+                    },
             ),
         )
     }
 
     private fun showScheduleLedSheet(tagIndex: Int) {
-        EslScheduleLedBottomSheet.newInstance(tagIndex)
+        EslScheduleLedBottomSheet
+            .newInstance(tagIndex)
             .showOnce(childFragmentManager, EslScheduleLedBottomSheet.FRAGMENT_TAG)
     }
 
     private fun showScheduleLedSheetForGroup() {
-        EslScheduleLedBottomSheet.newInstanceForGroup()
+        EslScheduleLedBottomSheet
+            .newInstanceForGroup()
             .showOnce(childFragmentManager, EslScheduleLedBottomSheet.FRAGMENT_TAG)
     }
 
@@ -864,13 +948,15 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
 
     private fun showScheduleLedTimePickerInternal(onSchedule: (String) -> Unit) {
         val now = Calendar.getInstance()
-        val picker = MaterialTimePicker.Builder()
-            .setTimeFormat(TimeFormat.CLOCK_24H)
-            .setHour(now.get(Calendar.HOUR_OF_DAY))
-            .setMinute(now.get(Calendar.MINUTE))
-            .setTitleText(R.string.esl_schedule_time_title)
-            .setPositiveButtonText(R.string.esl_schedule_time_action)
-            .build()
+        val picker =
+            MaterialTimePicker
+                .Builder()
+                .setTimeFormat(TimeFormat.CLOCK_24H)
+                .setHour(now.get(Calendar.HOUR_OF_DAY))
+                .setMinute(now.get(Calendar.MINUTE))
+                .setTitleText(R.string.esl_schedule_time_title)
+                .setPositiveButtonText(R.string.esl_schedule_time_action)
+                .build()
         picker.addOnPositiveButtonClickListener {
             val time = String.format(Locale.US, "%02d:%02d:00", picker.hour, picker.minute)
             val normalized = EslTimedTime.normalizeOrNull(time)
@@ -896,7 +982,8 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
 
     private fun showGroupControlInfoDialog() {
         val context = context ?: return
-        AlertDialog.Builder(context)
+        AlertDialog
+            .Builder(context)
             .setTitle(R.string.esl_group_control_info_title)
             .setMessage(R.string.esl_group_control_info_message)
             .setPositiveButton(android.R.string.ok, null)
@@ -904,7 +991,10 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
     }
 
     private fun showMoveTagDialog(index: Int) {
-        val tag = viewModel.tagsInfo.value.getOrNull(index)?.tagInfo ?: return
+        val tag =
+            viewModel.tagsInfo.value
+                .getOrNull(index)
+                ?.tagInfo ?: return
         val destinations = viewModel.groupManager.allGroups().filter { it.id != tag.groupId }
         if (destinations.isEmpty()) {
             (requireActivity() as BaseActivity).showMessage(
@@ -912,141 +1002,161 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
             )
             return
         }
-        EslMoveTagBottomSheet.newInstance(
-            tagIndex = index,
-            eslId = tag.eslId,
-            currentGroupId = tag.groupId,
-        ).showOnce(childFragmentManager, EslMoveTagBottomSheet.FRAGMENT_TAG)
+        EslMoveTagBottomSheet
+            .newInstance(
+                tagIndex = index,
+                eslId = tag.eslId,
+                currentGroupId = tag.groupId,
+            ).showOnce(childFragmentManager, EslMoveTagBottomSheet.FRAGMENT_TAG)
     }
 
-    fun showDialogFragment(dialog: DialogFragment, tag: String = ESL_DIALOG_TAG) {
+    fun showDialogFragment(
+        dialog: DialogFragment,
+        tag: String = ESL_DIALOG_TAG,
+    ) {
         dialog.showOnce(childFragmentManager, tag)
     }
 
-    private val eslPromptDialogCallback = object : EslPromptDialog.EslDialogCallback {
-        override fun handlePositiveDialogAction(dialogQuery: EslDemoViewModel.DialogQuery) {
-            when (dialogQuery) {
-                EslDemoViewModel.DialogQuery.CONFIGURE_TAG -> viewModel.configureTag()
-            }
-        }
-
-        override fun handleNegativeDialogAction(dialogQuery: EslDemoViewModel.DialogQuery) {
-            when (dialogQuery) {
-                EslDemoViewModel.DialogQuery.CONFIGURE_TAG -> viewModel.disconnectTag()
-            }
-        }
-    }
-
-    private val adapterListener: TagInfoAdapter.Listener = object : TagInfoAdapter.Listener {
-        override fun onExpandArrowClicked(index: Int, isViewExpanded: Boolean) {
-            viewModel.toggleIsViewExpanded(index, isViewExpanded)
-        }
-
-        override fun onLedButtonClicked(index: Int) {
-            showScheduleLedSheet(index)
-        }
-
-        override fun onUploadImageClicked(index: Int) {
-            showImageUploadDialog(
-                viewModel.getImageArray(index),
-                getTagLoadedImagesDialogCallback(index),
-            )
-        }
-
-        override fun onDisplayImageClicked(index: Int) {
-            saveImageIndex = index
-            showImageDisplayDialog(
-                viewModel.getImageArray(index),
-                getTagLoadedImagesDialogCallback(index),
-            )
-        }
-
-        override fun onPingButtonClicked(index: Int) {
-            lastPingTagIndex = index
-            viewModel.pingTag(index)
-        }
-
-        override fun onRemoveButtonClicked(index: Int) {
-            showRemoveDialog(index)
-        }
-
-        override fun onMoveTagClicked(index: Int) {
-            showMoveTagDialog(index)
-        }
-
-        override fun onGroupHeaderClicked(groupId: Int) {
-            viewModel.selectGroup(groupId)
-        }
-    }
-
-    private val eslGattCallback = object : TimeoutGattCallback() {
-
-        override fun onMtuChanged(gatt: BluetoothGatt?, mtu: Int, status: Int) {
-            super.onMtuChanged(gatt, mtu, status)
-
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                chunkSize = mtu - Constants.ATT_HEADER_SIZE
-                viewModel.imageUploadData.value?.packetSize = chunkSize
-            }
-
-            Timber.d("onMtuChanged(): chunkSize = $chunkSize")
-
-            viewModel.setEslCommandManager(EslCommandManager(gatt, viewModel::startTimeoutCount))
-            viewModel.handleCharacteristicSubscription()
-            viewModel.loadTagsInfo()
-        }
-
-        override fun onConnectionStateChange(gatt: BluetoothGatt?, status: Int, newState: Int) {
-            super.onConnectionStateChange(gatt, status, newState)
-            val activity = activity as? EslDemoActivity ?: return
-
-            if (newState == BluetoothGatt.STATE_DISCONNECTED) {
-                // Route all AP link drops through the demo disconnect handler.
-                // Immediate finish() on non-SUCCESS status was ejecting the ESL screen
-                // during repeated tag moves under BLE stress.
-                if (status != BluetoothGatt.GATT_SUCCESS) {
-                    activity.runOnUiThread {
-                        activity.showMessage(
-                            getString(R.string.device_terminated_connection, status),
-                        )
-                    }
+    private val eslPromptDialogCallback =
+        object : EslPromptDialog.EslDialogCallback {
+            override fun handlePositiveDialogAction(dialogQuery: EslDemoViewModel.DialogQuery) {
+                when (dialogQuery) {
+                    EslDemoViewModel.DialogQuery.CONFIGURE_TAG -> viewModel.configureTag()
                 }
-                activity.handleOnDeviceDisconnected()
+            }
+
+            override fun handleNegativeDialogAction(dialogQuery: EslDemoViewModel.DialogQuery) {
+                when (dialogQuery) {
+                    EslDemoViewModel.DialogQuery.CONFIGURE_TAG -> viewModel.disconnectTag()
+                }
             }
         }
 
-        @SuppressLint("MissingPermission")
-        override fun onServicesDiscovered(gatt: BluetoothGatt?, status: Int) {
-            super.onServicesDiscovered(gatt, status)
-            gatt?.requestMtu(Constants.MAX_ALLOWED_MTU)
+    private val adapterListener: TagInfoAdapter.Listener =
+        object : TagInfoAdapter.Listener {
+            override fun onExpandArrowClicked(
+                index: Int,
+                isViewExpanded: Boolean,
+            ) {
+                viewModel.toggleIsViewExpanded(index, isViewExpanded)
+            }
+
+            override fun onLedButtonClicked(index: Int) {
+                showScheduleLedSheet(index)
+            }
+
+            override fun onUploadImageClicked(index: Int) {
+                showImageUploadDialog(
+                    viewModel.getImageArray(index),
+                    getTagLoadedImagesDialogCallback(index),
+                )
+            }
+
+            override fun onDisplayImageClicked(index: Int) {
+                saveImageIndex = index
+                showImageDisplayDialog(
+                    viewModel.getImageArray(index),
+                    getTagLoadedImagesDialogCallback(index),
+                )
+            }
+
+            override fun onPingButtonClicked(index: Int) {
+                lastPingTagIndex = index
+                viewModel.pingTag(index)
+            }
+
+            override fun onRemoveButtonClicked(index: Int) {
+                showRemoveDialog(index)
+            }
+
+            override fun onMoveTagClicked(index: Int) {
+                showMoveTagDialog(index)
+            }
+
+            override fun onGroupHeaderClicked(groupId: Int) {
+                viewModel.selectGroup(groupId)
+            }
         }
 
-        override fun onCharacteristicWrite(
-            gatt: BluetoothGatt?,
-            characteristic: BluetoothGattCharacteristic?,
-            status: Int,
-        ) {
-            super.onCharacteristicWrite(gatt, characteristic, status)
-            viewModel.handleGattCommandProcessed()
-        }
+    private val eslGattCallback =
+        object : TimeoutGattCallback() {
+            override fun onMtuChanged(
+                gatt: BluetoothGatt?,
+                mtu: Int,
+                status: Int,
+            ) {
+                super.onMtuChanged(gatt, mtu, status)
 
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt?,
-            characteristic: BluetoothGattCharacteristic?,
-        ) {
-            super.onCharacteristicChanged(gatt, characteristic)
-            viewModel.handleCharacteristicChanged(characteristic)
-        }
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    chunkSize = mtu - Constants.ATT_HEADER_SIZE
+                    viewModel.imageUploadData.value?.packetSize = chunkSize
+                }
 
-        override fun onDescriptorWrite(
-            gatt: BluetoothGatt?,
-            descriptor: BluetoothGattDescriptor?,
-            status: Int,
-        ) {
-            super.onDescriptorWrite(gatt, descriptor, status)
-            viewModel.handleGattCommandProcessed()
+                Timber.d("onMtuChanged(): chunkSize = $chunkSize")
+
+                viewModel.setEslCommandManager(EslCommandManager(gatt, viewModel::startTimeoutCount))
+                viewModel.handleCharacteristicSubscription()
+                viewModel.loadTagsInfo()
+            }
+
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt?,
+                status: Int,
+                newState: Int,
+            ) {
+                super.onConnectionStateChange(gatt, status, newState)
+                val activity = activity as? EslDemoActivity ?: return
+
+                if (newState == BluetoothGatt.STATE_DISCONNECTED) {
+                    // Route all AP link drops through the demo disconnect handler.
+                    // Immediate finish() on non-SUCCESS status was ejecting the ESL screen
+                    // during repeated tag moves under BLE stress.
+                    if (status != BluetoothGatt.GATT_SUCCESS) {
+                        activity.runOnUiThread {
+                            activity.showMessage(
+                                getString(R.string.device_terminated_connection, status),
+                            )
+                        }
+                    }
+                    activity.handleOnDeviceDisconnected()
+                }
+            }
+
+            @SuppressLint("MissingPermission")
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt?,
+                status: Int,
+            ) {
+                super.onServicesDiscovered(gatt, status)
+                gatt?.requestMtu(Constants.MAX_ALLOWED_MTU)
+            }
+
+            override fun onCharacteristicWrite(
+                gatt: BluetoothGatt?,
+                characteristic: BluetoothGattCharacteristic?,
+                status: Int,
+            ) {
+                super.onCharacteristicWrite(gatt, characteristic, status)
+                viewModel.handleGattCommandProcessed()
+            }
+
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt?,
+                characteristic: BluetoothGattCharacteristic?,
+            ) {
+                super.onCharacteristicChanged(gatt, characteristic)
+                viewModel.handleCharacteristicChanged(characteristic)
+            }
+
+            override fun onDescriptorWrite(
+                gatt: BluetoothGatt?,
+                descriptor: BluetoothGattDescriptor?,
+                status: Int,
+            ) {
+                super.onDescriptorWrite(gatt, descriptor, status)
+                viewModel.handleGattCommandProcessed()
+            }
         }
-    }
 
     companion object {
         private const val GROUP_DISPLAY_SLOTS_COUNT = 2
@@ -1056,13 +1166,13 @@ class TagDataFragment : Fragment(R.layout.fragment_esl_tag_data), EslLoadingDial
 
     override fun onUploadingImageCancelledButtonClicked() {
         val builder = AlertDialog.Builder(requireContext())
-        builder.setMessage(getString(R.string.do_you_want_to_cancel_this_image_upload))
+        builder
+            .setMessage(getString(R.string.do_you_want_to_cancel_this_image_upload))
             .setPositiveButton(getString(R.string.button_yes)) { dialog, _ ->
                 clearPendingImageUploadQueue()
                 viewModel.handleCancelUploadImage(requireContext())
                 dialog.dismiss()
-            }
-            .setNegativeButton(getString(R.string.button_cancel)) { dialog, _ ->
+            }.setNegativeButton(getString(R.string.button_cancel)) { dialog, _ ->
                 dialog.dismiss()
             }
         builder.create().show()

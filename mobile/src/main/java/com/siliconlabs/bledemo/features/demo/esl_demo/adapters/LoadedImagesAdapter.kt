@@ -16,13 +16,15 @@ import com.siliconlabs.bledemo.utils.RecyclerViewUtils
 
 class LoadedImagesAdapter(
     imageArray: Array<Uri?>,
-    private val callback: Callback
+    private val callback: Callback,
 ) : RecyclerView.Adapter<LoadedImagesAdapter.LoadedImageViewHolder>() {
-
     private val imageUris: MutableList<Uri?> = imageArray.toMutableList()
     private var chosenSlot: Int? = null
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): LoadedImageViewHolder {
+    override fun onCreateViewHolder(
+        parent: ViewGroup,
+        viewType: Int,
+    ): LoadedImageViewHolder {
         val binding = AdapterEslLoadedImageBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         return LoadedImageViewHolder(binding).apply {
             setupOnClickListener()
@@ -31,16 +33,20 @@ class LoadedImagesAdapter(
 
     override fun getItemCount(): Int = imageUris.size
 
-    override fun onBindViewHolder(holder: LoadedImageViewHolder, position: Int) {
+    override fun onBindViewHolder(
+        holder: LoadedImageViewHolder,
+        position: Int,
+    ) {
         holder.bind(position)
     }
 
-    fun isChosenSlotNotEmpty() : Boolean {
-        return chosenSlot?.let { imageUris.getOrNull(it) != null } ?: false
-    }
+    fun isChosenSlotNotEmpty(): Boolean = chosenSlot?.let { imageUris.getOrNull(it) != null } ?: false
 
     /** Updates the slot thumbnail (e.g. after picking an image to upload). */
-    fun setImageAt(index: Int, uri: Uri?) {
+    fun setImageAt(
+        index: Int,
+        uri: Uri?,
+    ) {
         if (index !in imageUris.indices) return
         imageUris[index] = uri
         notifyItemChanged(index)
@@ -49,14 +55,15 @@ class LoadedImagesAdapter(
     fun imageAt(index: Int): Uri? = imageUris.getOrNull(index)
 
     inner class LoadedImageViewHolder(
-        private val _binding: AdapterEslLoadedImageBinding
+        private val _binding: AdapterEslLoadedImageBinding,
     ) : RecyclerView.ViewHolder(_binding.root) {
-
         fun setupOnClickListener() {
-            _binding.root.setOnClickListener { RecyclerViewUtils.withProperAdapterPosition(this) {
-                showBorder(it)
-                callback.onSlotClicked(it)
-            } }
+            _binding.root.setOnClickListener {
+                RecyclerViewUtils.withProperAdapterPosition(this) {
+                    showBorder(it)
+                    callback.onSlotClicked(it)
+                }
+            }
         }
 
         fun bind(position: Int) {

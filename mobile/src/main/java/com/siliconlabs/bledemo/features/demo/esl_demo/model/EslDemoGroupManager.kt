@@ -8,21 +8,26 @@ package com.siliconlabs.bledemo.features.demo.esl_demo.model
  * (Group 1 / 2 / 3), matching iOS — see [displayOrdinal].
  */
 class EslDemoGroupManager {
-    data class Group(val id: Int, val name: String)
+    data class Group(
+        val id: Int,
+        val name: String,
+    )
 
-    private val groups: List<Group> = FIXED_GROUP_IDS.map { id ->
-        Group(id = id, name = "Group ${displayOrdinal(id)}")
-    }
+    private val groups: List<Group> =
+        FIXED_GROUP_IDS.map { id ->
+            Group(id = id, name = "Group ${displayOrdinal(id)}")
+        }
 
     fun group(id: Int): Group? = groups.firstOrNull { it.id == id }
 
     fun allGroups(): List<Group> = groups
 
-    fun members(groupId: Int, tags: List<TagInfo>): List<TagInfo> =
-        tags.filter { it.groupId == groupId }
+    fun members(
+        groupId: Int,
+        tags: List<TagInfo>,
+    ): List<TagInfo> = tags.filter { it.groupId == groupId }
 
-    fun normalizeGroupId(groupId: Int): Int =
-        if (group(groupId) != null) groupId else DEFAULT_GROUP_ID
+    fun normalizeGroupId(groupId: Int): Int = if (group(groupId) != null) groupId else DEFAULT_GROUP_ID
 
     /** 1-based UI ordinal for [groupId] (iOS parity). */
     fun displayOrdinalFor(groupId: Int): Int = displayOrdinal(normalizeGroupId(groupId))

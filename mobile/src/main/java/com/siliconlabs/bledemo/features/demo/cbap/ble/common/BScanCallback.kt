@@ -7,9 +7,13 @@ import android.content.Context
 import android.content.Intent
 
 @SuppressLint("MissingPermission")
-class BScanCallback(private val service: BluetoothService) : BroadcastReceiver() {
-
-    override fun onReceive(context: Context, intent: Intent) {
+class BScanCallback(
+    private val service: BluetoothService,
+) : BroadcastReceiver() {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         val action = intent.action
         // When discovery finds a device
         if (BluetoothDevice.ACTION_FOUND == action) {
@@ -34,4 +38,3 @@ class BScanCallback(private val service: BluetoothService) : BroadcastReceiver()
         }
     }
 }
-

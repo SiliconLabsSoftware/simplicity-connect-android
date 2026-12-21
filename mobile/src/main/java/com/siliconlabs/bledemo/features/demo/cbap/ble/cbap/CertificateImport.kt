@@ -14,11 +14,21 @@ import java.security.cert.X509Certificate
  * Parse/chain validation is deferred to [validateDefaultCertificates] (e.g. on leaving Certificate).
  */
 object CertificateImport {
-    data class Stored(val uri: Uri, val name: String, val sizeBytes: Long)
+    data class Stored(
+        val uri: Uri,
+        val name: String,
+        val sizeBytes: Long,
+    )
 
-    fun import(context: Context, source: Uri, type: CertType, displayName: String): Result<Stored> {
-        val raw = context.contentResolver.openInputStream(source)?.use { it.readBytes() }
-            ?: return Result.failure(IllegalArgumentException("Could not read the file"))
+    fun import(
+        context: Context,
+        source: Uri,
+        type: CertType,
+        displayName: String,
+    ): Result<Stored> {
+        val raw =
+            context.contentResolver.openInputStream(source)?.use { it.readBytes() }
+                ?: return Result.failure(IllegalArgumentException("Could not read the file"))
         return importBytes(context, raw, type, displayName)
     }
 
@@ -36,10 +46,11 @@ object CertificateImport {
         if (raw.isEmpty()) {
             return Result.failure(IllegalArgumentException("Could not read the file"))
         }
-        val storedBytes = when (type) {
-            CertType.PRIVATE_KEY -> CBAPPlusECDH.normalizePrivateKey(raw) ?: raw
-            else -> runCatching { CBAPPlusCertificate.pemOrDerToDer(raw) }.getOrDefault(raw)
-        }
+        val storedBytes =
+            when (type) {
+                CertType.PRIVATE_KEY -> CBAPPlusECDH.normalizePrivateKey(raw) ?: raw
+                else -> runCatching { CBAPPlusCertificate.pemOrDerToDer(raw) }.getOrDefault(raw)
+            }
         val directory = File(context.filesDir, "cbap-certs").apply { mkdirs() }
         val file = File(directory, "${type.name.lowercase()}-${System.currentTimeMillis()}.pem")
         file.writeBytes(storedBytes)
@@ -52,20 +63,22 @@ object CertificateImport {
      * @return first error message, or null when all defaults are acceptable.
      */
     fun validateDefaultCertificates(context: Context): String? {
-        val defaults = listOf(
-            CertType.ROOT to CertificateStore.defaultRoot,
-            CertType.FACTORY to CertificateStore.defaultFactory,
-            CertType.BATCH to CertificateStore.defaultBatch,
-            CertType.DEVICE to CertificateStore.defaultDevice,
-            CertType.PRIVATE_KEY to CertificateStore.defaultDevicePrivateKey,
-        )
+        val defaults =
+            listOf(
+                CertType.ROOT to CertificateStore.defaultRoot,
+                CertType.FACTORY to CertificateStore.defaultFactory,
+                CertType.BATCH to CertificateStore.defaultBatch,
+                CertType.DEVICE to CertificateStore.defaultDevice,
+                CertType.PRIVATE_KEY to CertificateStore.defaultDevicePrivateKey,
+            )
         for ((type, item) in defaults) {
             if (item == null) {
                 return "Missing ${type.name.lowercase().replace('_', ' ')}"
             }
-            val bytes = runCatching {
-                context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() }
-            }.getOrNull()
+            val bytes =
+                runCatching {
+                    context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() }
+                }.getOrNull()
             if (bytes == null || bytes.isEmpty()) {
                 return "Could not read ${item.name}"
             }
@@ -77,8 +90,12 @@ object CertificateImport {
 
 object CertificateChecker {
     /** @return an error message, or null when the file is acceptable. */
-    fun check(context: Context, type: CertType, raw: ByteArray): String? {
-        return try {
+    fun check(
+        context: Context,
+        type: CertType,
+        raw: ByteArray,
+    ): String? =
+        try {
             when (type) {
                 CertType.PRIVATE_KEY -> checkPrivateKey(context, raw)
                 else -> checkCertificate(context, type, CBAPPlusCertificate.pemOrDerToDer(raw))
@@ -86,9 +103,12 @@ object CertificateChecker {
         } catch (e: Exception) {
             "Could not parse ${type.name.lowercase().replace('_', ' ')}: ${e.message ?: "invalid file"}"
         }
-    }
 
-    private fun checkCertificate(context: Context, type: CertType, der: ByteArray): String? {
+    private fun checkCertificate(
+        context: Context,
+        type: CertType,
+        der: ByteArray,
+    ): String? {
         parse(der)
         return when (type) {
             CertType.DEVICE -> {
@@ -104,6 +124,7 @@ object CertificateChecker {
                 }
                 null
             }
+
             CertType.BATCH -> {
                 defaultDer(context, CertType.DEVICE)?.let { device ->
                     if (!isIssuedBy(device, der)) {
@@ -117,6 +138,7 @@ object CertificateChecker {
                 }
                 null
             }
+
             CertType.FACTORY -> {
                 defaultDer(context, CertType.BATCH)?.let { batch ->
                     if (!isIssuedBy(batch, der)) {
@@ -130,6 +152,7 @@ object CertificateChecker {
                 }
                 null
             }
+
             CertType.ROOT -> {
                 defaultDer(context, CertType.FACTORY)?.let { factory ->
                     if (!isIssuedBy(factory, der)) {
@@ -138,13 +161,20 @@ object CertificateChecker {
                 }
                 null
             }
-            CertType.PRIVATE_KEY -> null
+
+            CertType.PRIVATE_KEY -> {
+                null
+            }
         }
     }
 
-    private fun checkPrivateKey(context: Context, raw: ByteArray): String? {
-        val key = CBAPPlusECDH.loadPrivateKey(raw)
-            ?: return "Private key is not a readable PEM or DER key"
+    private fun checkPrivateKey(
+        context: Context,
+        raw: ByteArray,
+    ): String? {
+        val key =
+            CBAPPlusECDH.loadPrivateKey(raw)
+                ?: return "Private key is not a readable PEM or DER key"
         val device = defaultDer(context, CertType.DEVICE) ?: return null
         return if (CBAPPlusECDH.certificateMatchesKey(device, key)) {
             null
@@ -153,34 +183,41 @@ object CertificateChecker {
         }
     }
 
-    private fun defaultDer(context: Context, type: CertType): ByteArray? {
-        val item = when (type) {
-            CertType.ROOT -> CertificateStore.defaultRoot
-            CertType.FACTORY -> CertificateStore.defaultFactory
-            CertType.BATCH -> CertificateStore.defaultBatch
-            CertType.DEVICE -> CertificateStore.defaultDevice
-            CertType.PRIVATE_KEY -> null
-        } ?: return null
+    private fun defaultDer(
+        context: Context,
+        type: CertType,
+    ): ByteArray? {
+        val item =
+            when (type) {
+                CertType.ROOT -> CertificateStore.defaultRoot
+                CertType.FACTORY -> CertificateStore.defaultFactory
+                CertType.BATCH -> CertificateStore.defaultBatch
+                CertType.DEVICE -> CertificateStore.defaultDevice
+                CertType.PRIVATE_KEY -> null
+            } ?: return null
         val bytes = context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() } ?: return null
         return CBAPPlusCertificate.pemOrDerToDer(bytes)
     }
 
-    private fun defaultKey(context: Context) = CertificateStore.defaultDevicePrivateKey?.let { item ->
-        val bytes = context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() } ?: return@let null
-        CBAPPlusECDH.loadPrivateKey(bytes)
-    }
+    private fun defaultKey(context: Context) =
+        CertificateStore.defaultDevicePrivateKey?.let { item ->
+            val bytes = context.contentResolver.openInputStream(item.uri)?.use { it.readBytes() } ?: return@let null
+            CBAPPlusECDH.loadPrivateKey(bytes)
+        }
 
-    private fun parse(der: ByteArray): X509Certificate {
-        return CertificateFactory.getInstance("X.509")
+    private fun parse(der: ByteArray): X509Certificate =
+        CertificateFactory
+            .getInstance("X.509")
             .generateCertificate(ByteArrayInputStream(der)) as X509Certificate
-    }
 
-    private fun isIssuedBy(childDer: ByteArray, issuerDer: ByteArray): Boolean {
-        return try {
+    private fun isIssuedBy(
+        childDer: ByteArray,
+        issuerDer: ByteArray,
+    ): Boolean =
+        try {
             CBAPPlusCertificate.issuedBy(childDer, issuerDer)
             true
         } catch (_: Exception) {
             false
         }
-    }
 }

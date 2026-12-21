@@ -11,9 +11,16 @@ interface WifiThroughputActivityLogListener {
 
     fun onWifiThroughputConnected(peerLabel: String?)
 
-    fun onWifiThroughputPerSecondSample(intervalLabel: String, transfer: String, bandwidthMbps: String)
+    fun onWifiThroughputPerSecondSample(
+        intervalLabel: String,
+        transfer: String,
+        bandwidthMbps: String,
+    )
 
-    fun onWifiThroughputTestCompleted(totalBytes: Long, bandwidthMbps: String)
+    fun onWifiThroughputTestCompleted(
+        totalBytes: Long,
+        bandwidthMbps: String,
+    )
 
     fun onWifiThroughputConnectionFailed()
 

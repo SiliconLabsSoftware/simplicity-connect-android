@@ -50,11 +50,12 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class WiFiProvisioningActivity : AppCompatActivity(),
+class WiFiProvisioningActivity :
+    AppCompatActivity(),
     WiFiInputDialogFragment.DialogResultListener,
     ActivityLogHost {
-
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
 
     private lateinit var binding: ActivityWifiProvisioningBinding
@@ -97,11 +98,12 @@ class WiFiProvisioningActivity : AppCompatActivity(),
             binding.scannerPlaceHolder.visibility = View.GONE
             binding.placeholder.visibility = View.VISIBLE
             binding.scannerPlaceDesc.visibility = View.GONE
-            Toast.makeText(
-                this,
-                getString(R.string.wifi_provisioning_wifi_setting_on),
-                Toast.LENGTH_SHORT,
-            ).show()
+            Toast
+                .makeText(
+                    this,
+                    getString(R.string.wifi_provisioning_wifi_setting_on),
+                    Toast.LENGTH_SHORT,
+                ).show()
         }
         findViewById<View>(R.id.showLogs).setOnClickListener { showActivityLog() }
         refreshLogsButtonVisibility()
@@ -111,48 +113,61 @@ class WiFiProvisioningActivity : AppCompatActivity(),
         findViewById<View>(R.id.showLogs).visibility = if (isLogVisible) View.GONE else View.VISIBLE
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@WiFiProvisioningActivity,
-                        binding.logFragmentContainer,
-                        this@WiFiProvisioningActivity,
-                    )
-                } else {
-                    exitDemo(END_REASON_USER_EXIT)
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@WiFiProvisioningActivity,
+                            binding.logFragmentContainer,
+                            this@WiFiProvisioningActivity,
+                        )
+                    } else {
+                        exitDemo(END_REASON_USER_EXIT)
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun initScannerPlaceHolder() {
         binding.scannerPlace.layoutManager = LinearLayoutManager(this)
-        apAdapter = APAdapter(scanResults, object : APAdapter.OnItemClickListener {
-            override fun onItemClick(itemView: View?, position: Int) {
-                onAccessPointClicked(position)
-            }
-        })
+        apAdapter =
+            APAdapter(
+                scanResults,
+                object : APAdapter.OnItemClickListener {
+                    override fun onItemClick(
+                        itemView: View?,
+                        position: Int,
+                    ) {
+                        onAccessPointClicked(position)
+                    }
+                },
+            )
     }
 
     private fun displayErrorMessage(code: Int) {
-        val res = when (code) {
-            404 -> getString(R.string.wifi_provisioning_error_404)
-            405 -> getString(R.string.wifi_provisioning_error_405)
-            400 -> getString(R.string.wifi_provisioning_error_400)
-            else -> getString(R.string.wifi_provisioning_error_unknown)
-        }
+        val res =
+            when (code) {
+                404 -> getString(R.string.wifi_provisioning_error_404)
+                405 -> getString(R.string.wifi_provisioning_error_405)
+                400 -> getString(R.string.wifi_provisioning_error_400)
+                else -> getString(R.string.wifi_provisioning_error_unknown)
+            }
         showErrorDialog(res)
     }
 
@@ -167,12 +182,17 @@ class WiFiProvisioningActivity : AppCompatActivity(),
             activityLogRepository.addWifiProvisioningHttpGetRequestEntry(it, endpoint, scanTargetLabel)
         }
         try {
-            val response = withContext(Dispatchers.IO) {
-                val url = "http://$ipAddress"
-                val retro = Retrofit.Builder().baseUrl(url)
-                    .addConverterFactory(GsonConverterFactory.create(provisioningGson)).build()
-                retro.create(WiFiProvisionInterface::class.java).getWiFiProvisionScanner()
-            }
+            val response =
+                withContext(Dispatchers.IO) {
+                    val url = "http://$ipAddress"
+                    val retro =
+                        Retrofit
+                            .Builder()
+                            .baseUrl(url)
+                            .addConverterFactory(GsonConverterFactory.create(provisioningGson))
+                            .build()
+                    retro.create(WiFiProvisionInterface::class.java).getWiFiProvisionScanner()
+                }
             if (response.isSuccessful) {
                 val data = response.body()
                 logKey?.let {
@@ -276,12 +296,13 @@ class WiFiProvisioningActivity : AppCompatActivity(),
                 activityLogRepository.addWifiPasswordRequestedEntry(it, accessPoint.ssid)
             }
             if (wifiInputDialog == null) {
-                wifiInputDialog = WiFiInputDialogFragment.newInstance(
-                    accessPoint.ssid,
-                    accessPoint.bssid,
-                    accessPoint.rssi,
-                    accessPoint.security_type,
-                )
+                wifiInputDialog =
+                    WiFiInputDialogFragment.newInstance(
+                        accessPoint.ssid,
+                        accessPoint.bssid,
+                        accessPoint.rssi,
+                        accessPoint.security_type,
+                    )
                 wifiInputDialog!!.show(supportFragmentManager, DIALOG_WIFI_PROV_INPUT_TAG)
             }
         }
@@ -311,7 +332,10 @@ class WiFiProvisioningActivity : AppCompatActivity(),
         }
     }
 
-    private fun provisionAccessPoint(accessPoint: ScanResult, passphrase: String) {
+    private fun provisionAccessPoint(
+        accessPoint: ScanResult,
+        passphrase: String,
+    ) {
         if (passphrase.isNotBlank()) {
             sessionLogKey?.let {
                 activityLogRepository.addWifiPasswordSubmittedEntry(it, accessPoint.ssid, passphrase.length)
@@ -363,9 +387,11 @@ class WiFiProvisioningActivity : AppCompatActivity(),
 
     private fun showProvisionSuccessAlert() {
         val customView = layoutInflater.inflate(R.layout.wifi_provision_success_dialog, null)
-        val alertDialog = AlertDialog.Builder(this, R.style.CustomAlertDialog)
-            .setView(customView)
-            .create()
+        val alertDialog =
+            AlertDialog
+                .Builder(this, R.style.CustomAlertDialog)
+                .setView(customView)
+                .create()
         alertDialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         alertDialog.setOnShowListener {
             val width = (resources.displayMetrics.widthPixels * 0.75).toInt()
@@ -382,7 +408,11 @@ class WiFiProvisioningActivity : AppCompatActivity(),
         alertDialog.show()
     }
 
-    override fun onDialogResult(ssid: String, passphrase: String, securityType: String) {
+    override fun onDialogResult(
+        ssid: String,
+        passphrase: String,
+        securityType: String,
+    ) {
         provisionAccessPoint(
             ScanResult(
                 ssid = ssid,
@@ -419,25 +449,34 @@ class WiFiProvisioningActivity : AppCompatActivity(),
             )
         }
         try {
-            val response = withContext(Dispatchers.IO) {
-                val client = OkHttpClient.Builder()
-                    .connectTimeout(CONNECT_TIMEOUT_SEC, TimeUnit.SECONDS)
-                    .readTimeout(CONNECT_TIMEOUT_SEC, TimeUnit.SECONDS)
-                    .writeTimeout(CONNECT_TIMEOUT_SEC, TimeUnit.SECONDS)
-                    .build()
-                val url = "http://$ipAddress"
-                val retro = Retrofit.Builder().baseUrl(url)
-                    .client(client)
-                    .addConverterFactory(GsonConverterFactory.create(provisioningGson)).build()
-                val body = mapOf(
-                    AP_SSID to ssid,
-                    AP_PASSPHRASE to passphrase,
-                    AP_SECURITY_TYPE to securityType,
-                )
-                retro.create(WiFiProvisionInterface::class.java)
-                    .setWiFiProvisionConnect(body)
-                    .execute()
-            }
+            val response =
+                withContext(Dispatchers.IO) {
+                    val client =
+                        OkHttpClient
+                            .Builder()
+                            .connectTimeout(CONNECT_TIMEOUT_SEC, TimeUnit.SECONDS)
+                            .readTimeout(CONNECT_TIMEOUT_SEC, TimeUnit.SECONDS)
+                            .writeTimeout(CONNECT_TIMEOUT_SEC, TimeUnit.SECONDS)
+                            .build()
+                    val url = "http://$ipAddress"
+                    val retro =
+                        Retrofit
+                            .Builder()
+                            .baseUrl(url)
+                            .client(client)
+                            .addConverterFactory(GsonConverterFactory.create(provisioningGson))
+                            .build()
+                    val body =
+                        mapOf(
+                            AP_SSID to ssid,
+                            AP_PASSPHRASE to passphrase,
+                            AP_SECURITY_TYPE to securityType,
+                        )
+                    retro
+                        .create(WiFiProvisionInterface::class.java)
+                        .setWiFiProvisionConnect(body)
+                        .execute()
+                }
             if (response.isSuccessful) {
                 logKey?.let {
                     activityLogRepository.addWifiProvisioningHttpResponseEntry(
@@ -466,11 +505,12 @@ class WiFiProvisioningActivity : AppCompatActivity(),
                 }
                 withContext(Dispatchers.Main) {
                     removeProgress()
-                    Toast.makeText(
-                        baseContext,
-                        "Failed to connect. Check your Wi-Fi connection",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    Toast
+                        .makeText(
+                            baseContext,
+                            "Failed to connect. Check your Wi-Fi connection",
+                            Toast.LENGTH_SHORT,
+                        ).show()
                 }
             }
         } catch (e: Exception) {
@@ -484,11 +524,12 @@ class WiFiProvisioningActivity : AppCompatActivity(),
             }
             withContext(Dispatchers.Main) {
                 removeProgress()
-                Toast.makeText(
-                    baseContext,
-                    getString(R.string.wifi_provisioning_error_message_unable_connect_to_server),
-                    Toast.LENGTH_SHORT,
-                ).show()
+                Toast
+                    .makeText(
+                        baseContext,
+                        getString(R.string.wifi_provisioning_error_message_unable_connect_to_server),
+                        Toast.LENGTH_SHORT,
+                    ).show()
             }
             Timber.tag(TAG).e("API Connect Exception occurred ${e.message}")
         }
@@ -545,9 +586,7 @@ class WiFiProvisioningActivity : AppCompatActivity(),
 
     override fun getLiveLogDeviceAddress(): String? = sessionLogKey
 
-    override fun isLogHostDeviceConnected(): Boolean {
-        return !sessionArchived && isNetworkAvailable(this)
-    }
+    override fun isLogHostDeviceConnected(): Boolean = !sessionArchived && isNetworkAvailable(this)
 
     override fun onLiveActivityLogCleared() {
         if (!isLogVisible) return
@@ -606,36 +645,46 @@ class WiFiProvisioningActivity : AppCompatActivity(),
             key,
             getString(R.string.activity_log_demo_stopped_description, getString(R.string.wifi_provisioning_label)),
         )
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.WIFI_PROVISIONING,
-            demoName = getString(R.string.wifi_provisioning_label),
-            deviceName = IP_ADDRESS,
-            deviceAddress = key,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.WIFI_PROVISIONING,
+                demoName = getString(R.string.wifi_provisioning_label),
+                deviceName = IP_ADDRESS,
+                deviceAddress = key,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
 
-    private fun formatHttpEndpoint(ipAddress: String, endpointPath: String): String {
-        return "http://$ipAddress$endpointPath"
-    }
+    private fun formatHttpEndpoint(
+        ipAddress: String,
+        endpointPath: String,
+    ): String = "http://$ipAddress$endpointPath"
 
-    private suspend fun logInitialDeviceActivity(ipAddress: String, logKey: String) {
+    private suspend fun logInitialDeviceActivity(
+        ipAddress: String,
+        logKey: String,
+    ) {
         val endpoint = formatHttpEndpoint(ipAddress, "/status_led")
         val statusLedTarget = getString(R.string.activity_log_wifi_provisioning_target_status_led)
         activityLogRepository.addWifiProvisioningHttpGetRequestEntry(logKey, endpoint, statusLedTarget)
         try {
-            val response = withContext(Dispatchers.IO) {
-                val url = "http://$ipAddress"
-                val retro = Retrofit.Builder().baseUrl(url)
-                    .addConverterFactory(GsonConverterFactory.create()).build()
-                retro.create(WiFiProvisionInterface::class.java).getStatusLed()
-            }
+            val response =
+                withContext(Dispatchers.IO) {
+                    val url = "http://$ipAddress"
+                    val retro =
+                        Retrofit
+                            .Builder()
+                            .baseUrl(url)
+                            .addConverterFactory(GsonConverterFactory.create())
+                            .build()
+                    retro.create(WiFiProvisionInterface::class.java).getStatusLed()
+                }
             if (!response.isSuccessful) {
                 activityLogRepository.addWifiProvisioningHttpFailedEntry(
                     sessionKey = logKey,

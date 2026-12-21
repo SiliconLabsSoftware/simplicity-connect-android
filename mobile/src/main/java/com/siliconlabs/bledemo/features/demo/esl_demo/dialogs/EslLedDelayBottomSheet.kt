@@ -9,16 +9,15 @@ import androidx.appcompat.widget.AppCompatButton
 import androidx.core.os.bundleOf
 import androidx.fragment.app.setFragmentResult
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.google.android.material.R as MaterialR
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.databinding.BottomSheetEslLedDelayBinding
+import com.google.android.material.R as MaterialR
 
 /**
  * Delay presets for relative LED on (`led on … --delay <ms>`).
  * Supports tag (One-to-One) and group broadcast scopes.
  */
 class EslLedDelayBottomSheet : BottomSheetDialogFragment() {
-
     private var _binding: BottomSheetEslLedDelayBinding? = null
     private val binding get() = _binding!!
 
@@ -36,7 +35,10 @@ class EslLedDelayBottomSheet : BottomSheetDialogFragment() {
         return binding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         val scope = arguments?.getString(ARG_SCOPE) ?: SCOPE_TAG
         val tagIndex = arguments?.getInt(ARG_TAG_INDEX, -1) ?: -1
@@ -103,22 +105,22 @@ class EslLedDelayBottomSheet : BottomSheetDialogFragment() {
         private const val ARG_TAG_INDEX = "tag_index"
         private const val ARG_SCOPE = "scope"
 
-        fun newInstance(tagIndex: Int): EslLedDelayBottomSheet {
-            return EslLedDelayBottomSheet().apply {
-                arguments = bundleOf(
-                    ARG_SCOPE to SCOPE_TAG,
-                    ARG_TAG_INDEX to tagIndex,
-                )
+        fun newInstance(tagIndex: Int): EslLedDelayBottomSheet =
+            EslLedDelayBottomSheet().apply {
+                arguments =
+                    bundleOf(
+                        ARG_SCOPE to SCOPE_TAG,
+                        ARG_TAG_INDEX to tagIndex,
+                    )
             }
-        }
 
-        fun newInstanceForGroup(): EslLedDelayBottomSheet {
-            return EslLedDelayBottomSheet().apply {
-                arguments = bundleOf(
-                    ARG_SCOPE to SCOPE_GROUP,
-                    ARG_TAG_INDEX to -1,
-                )
+        fun newInstanceForGroup(): EslLedDelayBottomSheet =
+            EslLedDelayBottomSheet().apply {
+                arguments =
+                    bundleOf(
+                        ARG_SCOPE to SCOPE_GROUP,
+                        ARG_TAG_INDEX to -1,
+                    )
             }
-        }
     }
 }

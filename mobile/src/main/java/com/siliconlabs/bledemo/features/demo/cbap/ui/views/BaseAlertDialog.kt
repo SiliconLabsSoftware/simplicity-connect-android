@@ -21,7 +21,7 @@ object BaseAlertDialog {
         positiveTextColor: Int? = null,
         negativeTextColor: Int? = null,
         onConfirm: (() -> Unit)? = null,
-        onCancel: (() -> Unit)? = null
+        onCancel: (() -> Unit)? = null,
     ) {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_cbap_cert_alert, null)
         val tvTitle = view.findViewById<TextView>(R.id.tv_alert_title)
@@ -40,12 +40,12 @@ object BaseAlertDialog {
             btnCancel.setTextColor(negativeTextColor)
         }
 
-        val dialog = AlertDialog.Builder(context)
-            .setView(view)
-            .setCancelable(true)
-            .create()
-
-
+        val dialog =
+            AlertDialog
+                .Builder(context)
+                .setView(view)
+                .setCancelable(true)
+                .create()
 
         btnCancel.setOnClickListener {
             onCancel?.invoke()
@@ -62,7 +62,7 @@ object BaseAlertDialog {
             setBackgroundDrawableResource(android.R.color.transparent)
             setLayout(
                 (context.resources.displayMetrics.widthPixels * 0.78f).toInt(),
-                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
             )
         }
     }

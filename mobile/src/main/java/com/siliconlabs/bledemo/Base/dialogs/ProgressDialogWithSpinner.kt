@@ -21,22 +21,28 @@ class ProgressDialogWithSpinner(
     private val binding by viewBinding(DialogWithProgressSpinnerBinding::bind)
     private var handler: Handler = Handler(Looper.getMainLooper())
 
-    private val autoDismiss = Runnable {
-        if (isAdded) {
-            dismissAllowingStateLoss()
+    private val autoDismiss =
+        Runnable {
+            if (isAdded) {
+                dismissAllowingStateLoss()
+            }
         }
-    }
 
     init {
         isCancelable = cancelable
     }
 
-    fun setCaption(@StringRes caption: Int) {
+    fun setCaption(
+        @StringRes caption: Int,
+    ) {
         if (!isAdded) return
         binding.dialogText.text = getString(caption)
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         dialog?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         setCaption(caption)

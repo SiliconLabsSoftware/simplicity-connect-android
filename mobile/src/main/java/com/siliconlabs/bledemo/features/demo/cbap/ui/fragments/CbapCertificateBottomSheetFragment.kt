@@ -6,23 +6,27 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.google.android.material.R as MaterialR
 import com.siliconlabs.bledemo.R
+import com.google.android.material.R as MaterialR
 
 /**
  * Action sheet for choosing CBAP certificate type:
  * Factory / Batch / Device / Private key + Cancel.
  */
 class CbapCertificateBottomSheetFragment : BottomSheetDialogFragment() {
-
     var listener: Listener? = null
 
     interface Listener {
         fun onFactoryCertificate()
+
         fun onBatchCertificate()
+
         fun onDeviceCertificate()
+
         fun onPrivateKey()
+
         fun onCancel()
+
         fun onRootCertificate()
     }
 
@@ -34,12 +38,13 @@ class CbapCertificateBottomSheetFragment : BottomSheetDialogFragment() {
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        return inflater.inflate(R.layout.dialog_cbap_certificate_binding, container, false)
-    }
+        savedInstanceState: Bundle?,
+    ): View = inflater.inflate(R.layout.dialog_cbap_certificate_binding, container, false)
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
 
         view.findViewById<View>(R.id.btn_cbap_cert_factory).setOnClickListener {
@@ -84,8 +89,6 @@ class CbapCertificateBottomSheetFragment : BottomSheetDialogFragment() {
     }
 
     companion object {
-        fun newInstance(): CbapCertificateBottomSheetFragment {
-            return CbapCertificateBottomSheetFragment()
-        }
+        fun newInstance(): CbapCertificateBottomSheetFragment = CbapCertificateBottomSheetFragment()
     }
 }

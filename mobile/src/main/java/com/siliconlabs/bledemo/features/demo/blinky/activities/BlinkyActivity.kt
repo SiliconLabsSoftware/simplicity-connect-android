@@ -10,43 +10,45 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.Toolbar
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
-import com.siliconlabs.bledemo.home_screen.dialogs.SelectDeviceDialog
+import androidx.lifecycle.lifecycleScope
+import com.siliconlabs.bledemo.R
+import com.siliconlabs.bledemo.base.activities.BaseDemoActivity
 import com.siliconlabs.bledemo.bluetooth.ble.GattCharacteristic
 import com.siliconlabs.bledemo.bluetooth.ble.GattService
 import com.siliconlabs.bledemo.bluetooth.ble.TimeoutGattCallback
-import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.databinding.DialogInfoOkCancelBinding
-import com.siliconlabs.bledemo.features.demo.blinky.models.LightState
-import com.siliconlabs.bledemo.features.demo.blinky.viewmodels.BlinkyViewModel
-import com.siliconlabs.bledemo.base.activities.BaseDemoActivity
-import com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.fragments.StatusFragment
-import com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.models.ThunderBoardDevice
-import com.siliconlabs.bledemo.utils.AppUtil
-import com.siliconlabs.bledemo.utils.BLEUtils
-import com.siliconlabs.bledemo.utils.Notifications
 import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogDemoTypes
 import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogGattRequestLogger
 import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
 import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogCoordinator
 import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogHost
 import com.siliconlabs.bledemo.features.activity_log.ui.LogFragment
+import com.siliconlabs.bledemo.features.demo.blinky.models.LightState
+import com.siliconlabs.bledemo.features.demo.blinky.viewmodels.BlinkyViewModel
+import com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.fragments.StatusFragment
+import com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.models.ThunderBoardDevice
 import com.siliconlabs.bledemo.home_screen.activities.MainActivity
-import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
-import androidx.lifecycle.lifecycleScope
+import com.siliconlabs.bledemo.home_screen.dialogs.SelectDeviceDialog
+import com.siliconlabs.bledemo.utils.AppUtil
+import com.siliconlabs.bledemo.utils.BLEUtils
+import com.siliconlabs.bledemo.utils.Notifications
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.*
 import java.util.concurrent.locks.Lock
 import java.util.concurrent.locks.ReentrantLock
+import javax.inject.Inject
 
 @AndroidEntryPoint
-class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
+class BlinkyActivity :
+    BaseDemoActivity(),
+    ActivityLogHost {
     private lateinit var viewModel: BlinkyViewModel
     private val processor = GattProcessor()
     private var isDeviceThunderboard = false
@@ -54,7 +56,9 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
     private var statusFragment: StatusFragment? = null
 
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+
     @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
 
     private var currentSessionId: String? = null
@@ -103,11 +107,14 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                processHomeAsUpAction()
-            }
-        })
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    processHomeAsUpAction()
+                }
+            },
+        )
     }
 
     private fun processHomeAsUpAction() {
@@ -150,15 +157,17 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
         return true
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun showActivityLog() {
         activityLogCoordinator.showLogFragment(
@@ -190,9 +199,7 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
 
     override fun getLiveLogDeviceAddress(): String? = connectionAddress
 
-    override fun isLogHostDeviceConnected(): Boolean {
-        return service?.isGattConnected(connectionAddress) == true
-    }
+    override fun isLogHostDeviceConnected(): Boolean = service?.isGattConnected(connectionAddress) == true
 
     override fun onDisconnectedExitToDemos() {
         exitToDemosAfterDisconnect()
@@ -231,17 +238,18 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
         val sessionId = currentSessionId ?: return
         val address = connectionAddress ?: return
         activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.BLINKY,
-            demoName = getString(R.string.title_Blinky),
-            deviceName = gatt?.device?.name ?: getString(R.string.unknown),
-            deviceAddress = address,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.BLINKY,
+                demoName = getString(R.string.title_Blinky),
+                deviceName = gatt?.device?.name ?: getString(R.string.unknown),
+                deviceAddress = address,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
@@ -298,10 +306,12 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
             dialogBinding.btnCancel.setText(R.string.return_to_demos)
             dialogBinding.btnOk.setText(R.string.view_activity_log)
 
-            val dialog = AlertDialog.Builder(this)
-                .setView(dialogBinding.root)
-                .setCancelable(false)
-                .create()
+            val dialog =
+                AlertDialog
+                    .Builder(this)
+                    .setView(dialogBinding.root)
+                    .setCancelable(false)
+                    .create()
 
             dialogBinding.btnOk.setOnClickListener {
                 dialog.dismiss()
@@ -348,13 +358,18 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
             )
         }
         if (isDeviceThunderboard) {
-            statusFragment = (supportFragmentManager.findFragmentById(R.id
-                    .status_fragment) as StatusFragment).apply {
-                val preferredName = intent.getStringExtra(SelectDeviceDialog.DEVICE_NAME_EXTRA)
-                viewModel.thunderboardDevice.value =
-                    ThunderBoardDevice(gatt?.device!!, preferredName)
-                viewModel.state.postValue(BluetoothProfile.STATE_CONNECTED)
-            }
+            statusFragment =
+                (
+                    supportFragmentManager.findFragmentById(
+                        R.id
+                            .status_fragment,
+                    ) as StatusFragment
+                ).apply {
+                    val preferredName = intent.getStringExtra(SelectDeviceDialog.DEVICE_NAME_EXTRA)
+                    viewModel.thunderboardDevice.value =
+                        ThunderBoardDevice(gatt?.device!!, preferredName)
+                    viewModel.state.postValue(BluetoothProfile.STATE_CONNECTED)
+                }
             findViewById<LinearLayout>(R.id.thunderboard_fragment_container).visibility = View.VISIBLE
         }
         service?.registerGattCallback(true, processor)
@@ -362,18 +377,23 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
     }
 
     private fun observeChanges() {
-        viewModel.lightState.observe(this, Observer { state ->
-            when (state) {
-                LightState.TOGGLING_ON -> {
-                    gatt?.let { processor.switchLightOn(it) }
+        viewModel.lightState.observe(
+            this,
+            Observer { state ->
+                when (state) {
+                    LightState.TOGGLING_ON -> {
+                        gatt?.let { processor.switchLightOn(it) }
+                    }
+
+                    LightState.TOGGLING_OFF -> {
+                        gatt?.let { processor.switchLightOff(it) }
+                    }
+
+                    else -> {
+                    }
                 }
-                LightState.TOGGLING_OFF -> {
-                    gatt?.let { processor.switchLightOff(it) }
-                }
-                else -> {
-                }
-            }
-        })
+            },
+        )
     }
 
     private fun getBlinkyCharacteristic(characteristic: GattCharacteristic): BluetoothGattCharacteristic? {
@@ -398,9 +418,13 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
 
     private fun getDigitalCharacteristicWithNotify(): BluetoothGattCharacteristic? {
         val gattService = gatt?.getService(GattService.AutomationIo.number)
-        gattService?.characteristics?.forEach { // There are 2 "Digital" characteristics on 4184A/B device
+        gattService?.characteristics?.forEach {
+            // There are 2 "Digital" characteristics on 4184A/B device
             if (it.uuid == GattCharacteristic.Digital.uuid &&
-                    it.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY == 0x10) return it
+                it.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY == 0x10
+            ) {
+                return it
+            }
         }
         return null
     }
@@ -409,14 +433,23 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
         val gattService = gatt?.getService(GattService.AutomationIo.number)
         gattService?.characteristics?.forEach {
             if (it.uuid == GattCharacteristic.Digital.uuid &&
-                    it.properties and BluetoothGattCharacteristic.PROPERTY_WRITE == 0x08) return it
+                it.properties and BluetoothGattCharacteristic.PROPERTY_WRITE == 0x08
+            ) {
+                return it
+            }
         }
         return null
     }
 
-    private class GattCommand(val type: Type, val gatt: BluetoothGatt?, val characteristic: BluetoothGattCharacteristic?) {
+    private class GattCommand(
+        val type: Type,
+        val gatt: BluetoothGatt?,
+        val characteristic: BluetoothGattCharacteristic?,
+    ) {
         enum class Type {
-            Read, Write, Notify
+            Read,
+            Write,
+            Notify,
         }
     }
 
@@ -425,22 +458,34 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
         private val lock: Lock = ReentrantLock()
         private var processing = false
 
-        private fun queueRead(gatt: BluetoothGatt?, characteristic: BluetoothGattCharacteristic?) {
+        private fun queueRead(
+            gatt: BluetoothGatt?,
+            characteristic: BluetoothGattCharacteristic?,
+        ) {
             queue(GattCommand(GattCommand.Type.Read, gatt, characteristic))
         }
 
-        fun queueWrite(gatt: BluetoothGatt?, characteristic: BluetoothGattCharacteristic?) {
+        fun queueWrite(
+            gatt: BluetoothGatt?,
+            characteristic: BluetoothGattCharacteristic?,
+        ) {
             queue(GattCommand(GattCommand.Type.Write, gatt, characteristic))
         }
 
-        private fun queueNotify(gatt: BluetoothGatt?, characteristic: BluetoothGattCharacteristic?) {
+        private fun queueNotify(
+            gatt: BluetoothGatt?,
+            characteristic: BluetoothGattCharacteristic?,
+        ) {
             queue(GattCommand(GattCommand.Type.Notify, gatt, characteristic))
         }
 
         fun switchLightOn(gatt: BluetoothGatt) {
             val characteristicToWrite =
-                    if (isDeviceThunderboard) getDigitalCharacteristicWithWrite()
-                    else getBlinkyCharacteristic(GattCharacteristic.LedControl)
+                if (isDeviceThunderboard) {
+                    getDigitalCharacteristicWithWrite()
+                } else {
+                    getBlinkyCharacteristic(GattCharacteristic.LedControl)
+                }
             characteristicToWrite?.apply {
                 value = byteArrayOf(1)
                 queueWrite(gatt, this)
@@ -449,8 +494,11 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
 
         fun switchLightOff(gatt: BluetoothGatt) {
             val characteristicToWrite =
-                    if (isDeviceThunderboard) getDigitalCharacteristicWithWrite()
-                    else getBlinkyCharacteristic(GattCharacteristic.LedControl)
+                if (isDeviceThunderboard) {
+                    getDigitalCharacteristicWithWrite()
+                } else {
+                    getBlinkyCharacteristic(GattCharacteristic.LedControl)
+                }
             characteristicToWrite?.apply {
                 value = byteArrayOf(0)
                 queueWrite(gatt, this)
@@ -478,34 +526,37 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
                 val gatt = command.gatt
                 val characteristic = command.characteristic
 
-                success = when (command.type) {
-                    GattCommand.Type.Read -> {
-                        activityLogGattRequestLogger.logReadRequest(
-                            connectionAddress,
-                            gatt,
-                            characteristic,
-                        )
-                        gatt.readCharacteristic(characteristic)
+                success =
+                    when (command.type) {
+                        GattCommand.Type.Read -> {
+                            activityLogGattRequestLogger.logReadRequest(
+                                connectionAddress,
+                                gatt,
+                                characteristic,
+                            )
+                            gatt.readCharacteristic(characteristic)
+                        }
+
+                        GattCommand.Type.Write -> {
+                            activityLogGattRequestLogger.logWriteRequest(
+                                connectionAddress,
+                                gatt,
+                                characteristic,
+                            )
+                            gatt.writeCharacteristic(characteristic)
+                        }
+
+                        GattCommand.Type.Notify -> {
+                            activityLogGattRequestLogger.logEnableNotificationsRequest(
+                                connectionAddress,
+                                gatt,
+                                characteristic,
+                            )
+                            val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
+                            val gattService = GattService.fromUuid(characteristic.service.uuid)
+                            BLEUtils.setNotificationForCharacteristic(gatt, gattService, gattCharacteristic, Notifications.NOTIFY)
+                        }
                     }
-                    GattCommand.Type.Write -> {
-                        activityLogGattRequestLogger.logWriteRequest(
-                            connectionAddress,
-                            gatt,
-                            characteristic,
-                        )
-                        gatt.writeCharacteristic(characteristic)
-                    }
-                    GattCommand.Type.Notify -> {
-                        activityLogGattRequestLogger.logEnableNotificationsRequest(
-                            connectionAddress,
-                            gatt,
-                            characteristic,
-                        )
-                        val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
-                        val gattService = GattService.fromUuid(characteristic.service.uuid)
-                        BLEUtils.setNotificationForCharacteristic(gatt, gattService, gattCharacteristic, Notifications.NOTIFY)
-                    }
-                }
             }
             processing = success
         }
@@ -523,14 +574,21 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
             }
         }
 
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+        override fun onConnectionStateChange(
+            gatt: BluetoothGatt,
+            status: Int,
+            newState: Int,
+        ) {
             super.onConnectionStateChange(gatt, status, newState)
             if (newState == BluetoothGatt.STATE_DISCONNECTED) {
                 onDemoDisconnected(status)
             }
         }
 
-        override fun onServicesDiscovered(gatt: BluetoothGatt?, status: Int) {
+        override fun onServicesDiscovered(
+            gatt: BluetoothGatt?,
+            status: Int,
+        ) {
             super.onServicesDiscovered(gatt, status)
 
             if (isDeviceThunderboard) {
@@ -546,45 +604,75 @@ class BlinkyActivity : BaseDemoActivity(), ActivityLogHost {
             }
         }
 
-        override fun onCharacteristicRead(gatt: BluetoothGatt?, characteristic: BluetoothGattCharacteristic, status: Int) {
+        override fun onCharacteristicRead(
+            gatt: BluetoothGatt?,
+            characteristic: BluetoothGattCharacteristic,
+            status: Int,
+        ) {
             super.onCharacteristicRead(gatt, characteristic, status)
             handleCommandProcessed()
 
             when (GattCharacteristic.fromUuid(characteristic.uuid)) {
                 GattCharacteristic.LedControl,
-                GattCharacteristic.Digital -> viewModel.handleLightStateChanges(characteristic)
+                GattCharacteristic.Digital,
+                -> {
+                    viewModel.handleLightStateChanges(characteristic)
+                }
 
                 GattCharacteristic.FirmwareRevision,
                 GattCharacteristic.PowerSource,
-                GattCharacteristic.BatteryLevel -> statusFragment?.handleBaseCharacteristic(characteristic)
+                GattCharacteristic.BatteryLevel,
+                -> {
+                    statusFragment?.handleBaseCharacteristic(characteristic)
+                }
+
                 else -> { }
             }
         }
 
-        override fun onCharacteristicWrite(gatt: BluetoothGatt?, characteristic: BluetoothGattCharacteristic, status: Int) {
+        override fun onCharacteristicWrite(
+            gatt: BluetoothGatt?,
+            characteristic: BluetoothGattCharacteristic,
+            status: Int,
+        ) {
             super.onCharacteristicWrite(gatt, characteristic, status)
             handleCommandProcessed()
 
             val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
             when (gattCharacteristic) {
                 GattCharacteristic.LedControl,
-                GattCharacteristic.Digital -> viewModel.handleLightStateChanges(characteristic)
+                GattCharacteristic.Digital,
+                -> {
+                    viewModel.handleLightStateChanges(characteristic)
+                }
+
                 else -> { }
             }
         }
 
-        override fun onCharacteristicChanged(gatt: BluetoothGatt?, characteristic: BluetoothGattCharacteristic) {
+        override fun onCharacteristicChanged(
+            gatt: BluetoothGatt?,
+            characteristic: BluetoothGattCharacteristic,
+        ) {
             super.onCharacteristicChanged(gatt, characteristic)
 
             val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
             when (gattCharacteristic) {
                 GattCharacteristic.ReportButton,
-                GattCharacteristic.Digital -> viewModel.handleButtonStateChanges(characteristic)
+                GattCharacteristic.Digital,
+                -> {
+                    viewModel.handleButtonStateChanges(characteristic)
+                }
+
                 else -> { }
             }
         }
 
-        override fun onDescriptorWrite(gatt: BluetoothGatt?, descriptor: BluetoothGattDescriptor?, status: Int) {
+        override fun onDescriptorWrite(
+            gatt: BluetoothGatt?,
+            descriptor: BluetoothGattDescriptor?,
+            status: Int,
+        ) {
             super.onDescriptorWrite(gatt, descriptor, status)
             handleCommandProcessed()
         }

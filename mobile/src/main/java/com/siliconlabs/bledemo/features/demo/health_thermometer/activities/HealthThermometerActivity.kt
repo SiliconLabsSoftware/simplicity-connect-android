@@ -30,25 +30,28 @@ import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
 import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogCoordinator
 import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogHost
 import com.siliconlabs.bledemo.features.activity_log.ui.LogFragment
-import com.siliconlabs.bledemo.home_screen.activities.MainActivity
 import com.siliconlabs.bledemo.features.demo.health_thermometer.models.TemperatureReading
 import com.siliconlabs.bledemo.features.demo.health_thermometer.models.TemperatureReading.HtmType
+import com.siliconlabs.bledemo.home_screen.activities.MainActivity
 import com.siliconlabs.bledemo.home_screen.dialogs.SelectDeviceDialog
 import com.siliconlabs.bledemo.utils.AppUtil
 import com.siliconlabs.bledemo.utils.BLEUtils.setNotificationForCharacteristic
 import com.siliconlabs.bledemo.utils.Notifications
 import dagger.hilt.android.AndroidEntryPoint
-import java.util.UUID
-import javax.inject.Inject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.util.UUID
+import javax.inject.Inject
 
 @SuppressLint("MissingPermission")
 @AndroidEntryPoint
-class HealthThermometerActivity : BaseDemoActivity(), ActivityLogHost {
-
+class HealthThermometerActivity :
+    BaseDemoActivity(),
+    ActivityLogHost {
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+
     @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
 
     private var htmType = HtmType.UNKNOWN
@@ -81,59 +84,70 @@ class HealthThermometerActivity : BaseDemoActivity(), ActivityLogHost {
         )
     }
 
-    private val gattCallback: TimeoutGattCallback = object : TimeoutGattCallback() {
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            super.onConnectionStateChange(gatt, status, newState)
-            if (newState == BluetoothGatt.STATE_DISCONNECTED) {
-                onDemoDisconnected(status)
-            }
-        }
-
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            super.onServicesDiscovered(gatt, status)
-            val typeCharacteristic = getTemperatureTypeCharacteristic(gatt)
-            if (typeCharacteristic != null) {
-                activityLogGattRequestLogger.logReadRequest(connectionAddress, gatt, typeCharacteristic)
-                gatt.readCharacteristic(typeCharacteristic)
-            } else {
-                enableTemperatureIndicate(gatt)
-            }
-        }
-
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-        ) {
-            super.onCharacteristicChanged(gatt, characteristic)
-            if (GattCharacteristic.fromUuid(characteristic.uuid) == GattCharacteristic.Temperature) {
-                val reading = TemperatureReading.fromCharacteristic(characteristic)
-                reading.htmType = htmType
-                var deviceName = gatt.device.name
-                if (TextUtils.isEmpty(deviceName)) {
-                    deviceName = gatt.device.address
-                }
-                runOnUiThread {
-                    setCurrentReading(reading)
-                    binding.connectionDeviceName.text = deviceName
+    private val gattCallback: TimeoutGattCallback =
+        object : TimeoutGattCallback() {
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt,
+                status: Int,
+                newState: Int,
+            ) {
+                super.onConnectionStateChange(gatt, status, newState)
+                if (newState == BluetoothGatt.STATE_DISCONNECTED) {
+                    onDemoDisconnected(status)
                 }
             }
-        }
 
-        override fun onCharacteristicRead(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int,
-        ) {
-            super.onCharacteristicRead(gatt, characteristic, status)
-            if (GattCharacteristic.fromUuid(characteristic.uuid) == GattCharacteristic.TemperatureType) {
-                htmType = HtmType.values()[characteristic.getIntValue(
-                    BluetoothGattCharacteristic.FORMAT_UINT8,
-                    0,
-                )]
-                enableTemperatureIndicate(gatt)
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt,
+                status: Int,
+            ) {
+                super.onServicesDiscovered(gatt, status)
+                val typeCharacteristic = getTemperatureTypeCharacteristic(gatt)
+                if (typeCharacteristic != null) {
+                    activityLogGattRequestLogger.logReadRequest(connectionAddress, gatt, typeCharacteristic)
+                    gatt.readCharacteristic(typeCharacteristic)
+                } else {
+                    enableTemperatureIndicate(gatt)
+                }
+            }
+
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                super.onCharacteristicChanged(gatt, characteristic)
+                if (GattCharacteristic.fromUuid(characteristic.uuid) == GattCharacteristic.Temperature) {
+                    val reading = TemperatureReading.fromCharacteristic(characteristic)
+                    reading.htmType = htmType
+                    var deviceName = gatt.device.name
+                    if (TextUtils.isEmpty(deviceName)) {
+                        deviceName = gatt.device.address
+                    }
+                    runOnUiThread {
+                        setCurrentReading(reading)
+                        binding.connectionDeviceName.text = deviceName
+                    }
+                }
+            }
+
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicRead(gatt, characteristic, status)
+                if (GattCharacteristic.fromUuid(characteristic.uuid) == GattCharacteristic.TemperatureType) {
+                    htmType =
+                        HtmType.values()[
+                            characteristic.getIntValue(
+                                BluetoothGattCharacteristic.FORMAT_UINT8,
+                                0,
+                            ),
+                        ]
+                    enableTemperatureIndicate(gatt)
+                }
             }
         }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -150,19 +164,22 @@ class HealthThermometerActivity : BaseDemoActivity(), ActivityLogHost {
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@HealthThermometerActivity,
-                        binding.logFragmentContainer,
-                        this@HealthThermometerActivity,
-                    )
-                } else {
-                    exitDemo()
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@HealthThermometerActivity,
+                            binding.logFragmentContainer,
+                            this@HealthThermometerActivity,
+                        )
+                    } else {
+                        exitDemo()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun exitDemo() {
@@ -176,11 +193,12 @@ class HealthThermometerActivity : BaseDemoActivity(), ActivityLogHost {
     }
 
     private fun setTemperatureUnit(isFahrenheit: Boolean) {
-        currentType = if (isFahrenheit) {
-            TemperatureReading.Type.FAHRENHEIT
-        } else {
-            TemperatureReading.Type.CELSIUS
-        }
+        currentType =
+            if (isFahrenheit) {
+                TemperatureReading.Type.FAHRENHEIT
+            } else {
+                TemperatureReading.Type.CELSIUS
+            }
         applyTemperatureUnitUi(isFahrenheit)
         binding.thermoLargeTemperature.setCurrentType(currentType)
         refreshUi()
@@ -193,12 +211,14 @@ class HealthThermometerActivity : BaseDemoActivity(), ActivityLogHost {
         val unselectedH = resources.getDimensionPixelSize(R.dimen.thermo_tab_underline_unselected)
         binding.thermoUnitFUnderline.setBackgroundColor(if (isFahrenheit) red else lightLine)
         binding.thermoUnitCUnderline.setBackgroundColor(if (isFahrenheit) lightLine else red)
-        binding.thermoUnitFUnderline.layoutParams = binding.thermoUnitFUnderline.layoutParams.apply {
-            height = if (isFahrenheit) selectedH else unselectedH
-        }
-        binding.thermoUnitCUnderline.layoutParams = binding.thermoUnitCUnderline.layoutParams.apply {
-            height = if (isFahrenheit) unselectedH else selectedH
-        }
+        binding.thermoUnitFUnderline.layoutParams =
+            binding.thermoUnitFUnderline.layoutParams.apply {
+                height = if (isFahrenheit) selectedH else unselectedH
+            }
+        binding.thermoUnitCUnderline.layoutParams =
+            binding.thermoUnitCUnderline.layoutParams.apply {
+                height = if (isFahrenheit) unselectedH else selectedH
+            }
         binding.thermoUnitFUnderline.requestLayout()
         binding.thermoUnitCUnderline.requestLayout()
     }
@@ -220,15 +240,17 @@ class HealthThermometerActivity : BaseDemoActivity(), ActivityLogHost {
         binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun showActivityLog() {
         activityLogCoordinator.showLogFragment(
@@ -260,9 +282,7 @@ class HealthThermometerActivity : BaseDemoActivity(), ActivityLogHost {
 
     override fun getLiveLogDeviceAddress(): String? = connectionAddress
 
-    override fun isLogHostDeviceConnected(): Boolean {
-        return service?.isGattConnected(connectionAddress) == true
-    }
+    override fun isLogHostDeviceConnected(): Boolean = service?.isGattConnected(connectionAddress) == true
 
     override fun onDisconnectedExitToDemos() {
         exitToDemosAfterDisconnect()
@@ -301,17 +321,18 @@ class HealthThermometerActivity : BaseDemoActivity(), ActivityLogHost {
         val sessionId = currentSessionId ?: return
         val address = connectionAddress ?: return
         activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.HEALTH_THERMOMETER,
-            demoName = getString(R.string.title_Health_Thermometer),
-            deviceName = gatt?.device?.name ?: getString(R.string.unknown),
-            deviceAddress = address,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.HEALTH_THERMOMETER,
+                demoName = getString(R.string.title_Health_Thermometer),
+                deviceName = gatt?.device?.name ?: getString(R.string.unknown),
+                deviceAddress = address,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
@@ -368,10 +389,12 @@ class HealthThermometerActivity : BaseDemoActivity(), ActivityLogHost {
             dialogBinding.btnCancel.setText(R.string.return_to_demos)
             dialogBinding.btnOk.setText(R.string.view_activity_log)
 
-            val dialog = AlertDialog.Builder(this)
-                .setView(dialogBinding.root)
-                .setCancelable(false)
-                .create()
+            val dialog =
+                AlertDialog
+                    .Builder(this)
+                    .setView(dialogBinding.root)
+                    .setCancelable(false)
+                    .create()
 
             dialogBinding.btnOk.setOnClickListener {
                 dialog.dismiss()
@@ -465,15 +488,15 @@ class HealthThermometerActivity : BaseDemoActivity(), ActivityLogHost {
         sessionArchived = false
     }
 
-    private fun getTemperatureCharacteristic(gatt: BluetoothGatt): BluetoothGattCharacteristic? {
-        return gatt.getService(GattService.HealthThermometer.number)
+    private fun getTemperatureCharacteristic(gatt: BluetoothGatt): BluetoothGattCharacteristic? =
+        gatt
+            .getService(GattService.HealthThermometer.number)
             ?.getCharacteristic(GattCharacteristic.Temperature.uuid)
-    }
 
-    private fun getTemperatureTypeCharacteristic(gatt: BluetoothGatt): BluetoothGattCharacteristic? {
-        return gatt.getService(GattService.HealthThermometer.number)
+    private fun getTemperatureTypeCharacteristic(gatt: BluetoothGatt): BluetoothGattCharacteristic? =
+        gatt
+            .getService(GattService.HealthThermometer.number)
             ?.getCharacteristic(GattCharacteristic.TemperatureType.uuid)
-    }
 
     private fun enableTemperatureIndicate(gatt: BluetoothGatt) {
         getTemperatureCharacteristic(gatt)?.let { characteristic ->

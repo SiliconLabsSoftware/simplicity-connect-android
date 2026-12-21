@@ -22,6 +22,7 @@ import java.util.*
  */
 // THIS IS MODIFIED COPY OF THE "L" PLATFORM CLASS. BE CAREFUL ABOUT EDITS.
 // THIS CODE SHOULD FOLLOW ANDROID STYLE.
+
 /**
  * Static helper methods and constants to decode the ParcelUuid of remote devices.
  */
@@ -65,65 +66,50 @@ object BluetoothUuid {
      * Length of bytes for 128 bit UUID
      */
     const val UUID_BYTES_128_BIT = 16
-    val RESERVED_UUIDS = arrayOf(
-            AudioSink, AudioSource, AdvAudioDist, HSP, Handsfree, AvrcpController, AvrcpTarget,
-            ObexObjectPush, PANU, NAP, MAP, MNS, MAS)
+    val RESERVED_UUIDS =
+        arrayOf(
+            AudioSink,
+            AudioSource,
+            AdvAudioDist,
+            HSP,
+            Handsfree,
+            AvrcpController,
+            AvrcpTarget,
+            ObexObjectPush,
+            PANU,
+            NAP,
+            MAP,
+            MNS,
+            MAS,
+        )
 
-    fun isAudioSource(uuid: ParcelUuid): Boolean {
-        return uuid == AudioSource
-    }
+    fun isAudioSource(uuid: ParcelUuid): Boolean = uuid == AudioSource
 
-    fun isAudioSink(uuid: ParcelUuid): Boolean {
-        return uuid == AudioSink
-    }
+    fun isAudioSink(uuid: ParcelUuid): Boolean = uuid == AudioSink
 
-    fun isAdvAudioDist(uuid: ParcelUuid): Boolean {
-        return uuid == AdvAudioDist
-    }
+    fun isAdvAudioDist(uuid: ParcelUuid): Boolean = uuid == AdvAudioDist
 
-    fun isHandsfree(uuid: ParcelUuid): Boolean {
-        return uuid == Handsfree
-    }
+    fun isHandsfree(uuid: ParcelUuid): Boolean = uuid == Handsfree
 
-    fun isHeadset(uuid: ParcelUuid): Boolean {
-        return uuid == HSP
-    }
+    fun isHeadset(uuid: ParcelUuid): Boolean = uuid == HSP
 
-    fun isAvrcpController(uuid: ParcelUuid): Boolean {
-        return uuid == AvrcpController
-    }
+    fun isAvrcpController(uuid: ParcelUuid): Boolean = uuid == AvrcpController
 
-    fun isAvrcpTarget(uuid: ParcelUuid): Boolean {
-        return uuid == AvrcpTarget
-    }
+    fun isAvrcpTarget(uuid: ParcelUuid): Boolean = uuid == AvrcpTarget
 
-    fun isInputDevice(uuid: ParcelUuid): Boolean {
-        return uuid == Hid
-    }
+    fun isInputDevice(uuid: ParcelUuid): Boolean = uuid == Hid
 
-    fun isPanu(uuid: ParcelUuid): Boolean {
-        return uuid == PANU
-    }
+    fun isPanu(uuid: ParcelUuid): Boolean = uuid == PANU
 
-    fun isNap(uuid: ParcelUuid): Boolean {
-        return uuid == NAP
-    }
+    fun isNap(uuid: ParcelUuid): Boolean = uuid == NAP
 
-    fun isBnep(uuid: ParcelUuid): Boolean {
-        return uuid == BNEP
-    }
+    fun isBnep(uuid: ParcelUuid): Boolean = uuid == BNEP
 
-    fun isMap(uuid: ParcelUuid): Boolean {
-        return uuid == MAP
-    }
+    fun isMap(uuid: ParcelUuid): Boolean = uuid == MAP
 
-    fun isMns(uuid: ParcelUuid): Boolean {
-        return uuid == MNS
-    }
+    fun isMns(uuid: ParcelUuid): Boolean = uuid == MNS
 
-    fun isthmus(uuid: ParcelUuid): Boolean {
-        return uuid == MAS
-    }
+    fun isthmus(uuid: ParcelUuid): Boolean = uuid == MAS
 
     /**
      * Returns true if ParcelUuid is present in uuidArray
@@ -131,7 +117,10 @@ object BluetoothUuid {
      * @param uuidArray - Array of ParcelUuids
      * @param uuid
      */
-    fun isUuidPresent(uuidArray: Array<ParcelUuid>?, uuid: ParcelUuid?): Boolean {
+    fun isUuidPresent(
+        uuidArray: Array<ParcelUuid>?,
+        uuid: ParcelUuid?,
+    ): Boolean {
         if ((uuidArray == null || uuidArray.size == 0) && uuid == null) {
             return true
         }
@@ -152,7 +141,10 @@ object BluetoothUuid {
      * @param uuidA - List of ParcelUuids
      * @param uuidB - List of ParcelUuids
      */
-    fun containsAnyUuid(uuidA: Array<ParcelUuid?>?, uuidB: Array<ParcelUuid?>?): Boolean {
+    fun containsAnyUuid(
+        uuidA: Array<ParcelUuid?>?,
+        uuidB: Array<ParcelUuid?>?,
+    ): Boolean {
         if (uuidA == null && uuidB == null) {
             return true
         }
@@ -177,7 +169,10 @@ object BluetoothUuid {
      * @param uuidA - Array of ParcelUuidsA
      * @param uuidB - Array of ParcelUuidsB
      */
-    fun containsAllUuids(uuidA: Array<ParcelUuid?>?, uuidB: Array<ParcelUuid?>?): Boolean {
+    fun containsAllUuids(
+        uuidA: Array<ParcelUuid?>?,
+        uuidB: Array<ParcelUuid?>?,
+    ): Boolean {
         if (uuidA == null && uuidB == null) {
             return true
         }
@@ -220,7 +215,9 @@ object BluetoothUuid {
     fun parseUuidFrom(uuidBytes: ByteArray?): ParcelUuid {
         requireNotNull(uuidBytes) { "uuidBytes cannot be null" }
         val length = uuidBytes.size
-        require(!(length != UUID_BYTES_16_BIT && length != UUID_BYTES_32_BIT && length != UUID_BYTES_128_BIT)) { "uuidBytes length invalid - $length" }
+        require(!(length != UUID_BYTES_16_BIT && length != UUID_BYTES_32_BIT && length != UUID_BYTES_128_BIT)) {
+            "uuidBytes length invalid - $length"
+        }
         // Construct a 128 bit UUID.
         if (length == UUID_BYTES_128_BIT) {
             val buf = ByteBuffer.wrap(uuidBytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -255,7 +252,9 @@ object BluetoothUuid {
         val uuid = parcelUuid.uuid
         return if (uuid.leastSignificantBits != BASE_UUID.uuid.leastSignificantBits) {
             false
-        } else uuid.mostSignificantBits and -0xffff00000001L == 0x1000L
+        } else {
+            uuid.mostSignificantBits and -0xffff00000001L == 0x1000L
+        }
     }
 
     /**
@@ -271,7 +270,8 @@ object BluetoothUuid {
         }
         return if (is16BitUuid(parcelUuid)) {
             false
-        } else uuid.mostSignificantBits and 0xFFFFFFFFL == 0x1000L
+        } else {
+            uuid.mostSignificantBits and 0xFFFFFFFFL == 0x1000L
+        }
     }
 }
-

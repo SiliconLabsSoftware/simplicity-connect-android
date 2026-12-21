@@ -31,10 +31,10 @@ import com.siliconlabs.bledemo.features.reliability_test.ui.StressTestViewModel
 import com.siliconlabs.bledemo.home_screen.activities.MainActivity
 import com.siliconlabs.bledemo.home_screen.fragments.TestFragment
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * Hosts the Reliability (BLE stress) test Compose UI under the Test tab,
@@ -44,14 +44,16 @@ import kotlinx.coroutines.launch
  * in-progress / finished GATT reliability session (screen, progress, engine).
  */
 @AndroidEntryPoint
-class ReliabilityTestFragment : Fragment(), ActivityLogHost {
-
+class ReliabilityTestFragment :
+    Fragment(),
+    ActivityLogHost {
     private val stressTestViewModel: StressTestViewModel by activityViewModels()
 
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
 
     private var binding: FragmentReliabilityTestBinding? = null
     private var isLogVisible = false
+
     /** True while Configuration / Test Run has hidden Test tabs + bottom nav. */
     private var immersiveChromeHidden = false
 
@@ -60,16 +62,18 @@ class ReliabilityTestFragment : Fragment(), ActivityLogHost {
      * Re-registered on show so it runs before FragmentManager's back-stack callback
      * (otherwise the log is popped and Compose stays GONE → empty screen).
      */
-    private val logBackCallback = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() {
-            hideActivityLog()
+    private val logBackCallback =
+        object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                hideActivityLog()
+            }
         }
-    }
 
     /** Safety net when LogFragment is popped without going through [hideActivityLog]. */
-    private val backStackListener = FragmentManager.OnBackStackChangedListener {
-        syncUiAfterLogBackStackChange()
-    }
+    private val backStackListener =
+        FragmentManager.OnBackStackChangedListener {
+            syncUiAfterLogBackStackChange()
+        }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -78,17 +82,18 @@ class ReliabilityTestFragment : Fragment(), ActivityLogHost {
     ): View {
         val viewBinding = FragmentReliabilityTestBinding.inflate(inflater, container, false)
         binding = viewBinding
-        val composeView = ComposeView(requireContext()).apply {
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent {
-                MaterialTheme {
-                    StressTestApp(
-                        vm = stressTestViewModel,
-                        onShowActivityLog = { showActivityLog() },
-                    )
+        val composeView =
+            ComposeView(requireContext()).apply {
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                setContent {
+                    MaterialTheme {
+                        StressTestApp(
+                            vm = stressTestViewModel,
+                            onShowActivityLog = { showActivityLog() },
+                        )
+                    }
                 }
             }
-        }
         viewBinding.reliabilityComposeHost.addView(
             composeView,
             ViewGroup.LayoutParams(
@@ -99,7 +104,10 @@ class ReliabilityTestFragment : Fragment(), ActivityLogHost {
         return viewBinding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, logBackCallback)
         requireActivity().supportFragmentManager.addOnBackStackChangedListener(backStackListener)
@@ -108,23 +116,29 @@ class ReliabilityTestFragment : Fragment(), ActivityLogHost {
         // RESUMED = only while this ViewPager page is primary (avoids duplicate help with IOP).
         requireActivity().addMenuProvider(
             object : MenuProvider {
-                override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                override fun onCreateMenu(
+                    menu: Menu,
+                    menuInflater: MenuInflater,
+                ) {
                     menuInflater.inflate(R.menu.menu_test_fragment, menu)
                 }
 
-                override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-                    return when (menuItem.itemId) {
+                override fun onMenuItemSelected(menuItem: MenuItem): Boolean =
+                    when (menuItem.itemId) {
                         R.id.info_dialog -> {
-                            AlertDialog.Builder(requireContext())
+                            AlertDialog
+                                .Builder(requireContext())
                                 .setTitle(R.string.reliability_test_help_title)
                                 .setMessage(R.string.reliability_test_help_message)
                                 .setPositiveButton(android.R.string.ok, null)
                                 .show()
                             true
                         }
-                        else -> false
+
+                        else -> {
+                            false
+                        }
                     }
-                }
             },
             viewLifecycleOwner,
             Lifecycle.State.RESUMED,
@@ -137,8 +151,7 @@ class ReliabilityTestFragment : Fragment(), ActivityLogHost {
                     .map {
                         it.screen == AppScreen.CONFIGURATION ||
                             it.screen == AppScreen.TEST_RUN
-                    }
-                    .distinctUntilChanged()
+                    }.distinctUntilChanged()
                     .collect { hideChrome ->
                         setImmersiveChromeHidden(hideChrome)
                     }
@@ -167,7 +180,7 @@ class ReliabilityTestFragment : Fragment(), ActivityLogHost {
         super.onResume()
         val screen = stressTestViewModel.state.value.screen
         setImmersiveChromeHidden(
-            screen == AppScreen.CONFIGURATION || screen == AppScreen.TEST_RUN
+            screen == AppScreen.CONFIGURATION || screen == AppScreen.TEST_RUN,
         )
     }
 
@@ -195,9 +208,11 @@ class ReliabilityTestFragment : Fragment(), ActivityLogHost {
             )
         } else {
             // View already torn down — still remove the log fragment from the activity FM.
-            activity.supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG)
+            activity.supportFragmentManager
+                .findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG)
                 ?.let { fragment ->
-                    activity.supportFragmentManager.beginTransaction()
+                    activity.supportFragmentManager
+                        .beginTransaction()
                         .remove(fragment)
                         .commitNowAllowingStateLoss()
                 }
@@ -237,10 +252,10 @@ class ReliabilityTestFragment : Fragment(), ActivityLogHost {
         binding?.reliabilityComposeHost?.visibility = View.VISIBLE
     }
 
-    private fun findLiveLogFragment(): LogFragment? {
-        return activity?.supportFragmentManager
+    private fun findLiveLogFragment(): LogFragment? =
+        activity
+            ?.supportFragmentManager
             ?.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment
-    }
 
     override fun getLiveLogDeviceAddress(): String? = stressTestViewModel.liveActivityLogKey()
 

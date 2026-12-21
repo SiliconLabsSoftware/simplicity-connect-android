@@ -9,17 +9,16 @@ import androidx.appcompat.widget.AppCompatButton
 import androidx.core.os.bundleOf
 import androidx.fragment.app.setFragmentResult
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.google.android.material.R as MaterialR
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.databinding.BottomSheetEslMoveTagBinding
 import com.siliconlabs.bledemo.features.demo.esl_demo.model.EslDemoGroupManager
+import com.google.android.material.R as MaterialR
 
 /**
  * iOS-style action sheet for moving one ESL tag to another fixed group.
  * Visual pattern matches [OvenRangeHoodBindingBottomSheetFragment].
  */
 class EslMoveTagBottomSheet : BottomSheetDialogFragment() {
-
     private var _binding: BottomSheetEslMoveTagBinding? = null
     private val binding get() = _binding!!
 
@@ -37,7 +36,10 @@ class EslMoveTagBottomSheet : BottomSheetDialogFragment() {
         return binding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         val tagIndex = arguments?.getInt(ARG_TAG_INDEX, -1) ?: -1
         val eslId = arguments?.getInt(ARG_ESL_ID, -1) ?: -1
@@ -80,7 +82,11 @@ class EslMoveTagBottomSheet : BottomSheetDialogFragment() {
         }
     }
 
-    private fun bindDestination(button: AppCompatButton, group: EslDemoGroupManager.Group?, tagIndex: Int) {
+    private fun bindDestination(
+        button: AppCompatButton,
+        group: EslDemoGroupManager.Group?,
+        tagIndex: Int,
+    ) {
         if (group == null) {
             button.visibility = View.GONE
             return
@@ -114,14 +120,18 @@ class EslMoveTagBottomSheet : BottomSheetDialogFragment() {
         private const val ARG_ESL_ID = "esl_id"
         private const val ARG_CURRENT_GROUP_ID = "current_group_id"
 
-        fun newInstance(tagIndex: Int, eslId: Int, currentGroupId: Int): EslMoveTagBottomSheet {
-            return EslMoveTagBottomSheet().apply {
-                arguments = bundleOf(
-                    ARG_TAG_INDEX to tagIndex,
-                    ARG_ESL_ID to eslId,
-                    ARG_CURRENT_GROUP_ID to currentGroupId,
-                )
+        fun newInstance(
+            tagIndex: Int,
+            eslId: Int,
+            currentGroupId: Int,
+        ): EslMoveTagBottomSheet =
+            EslMoveTagBottomSheet().apply {
+                arguments =
+                    bundleOf(
+                        ARG_TAG_INDEX to tagIndex,
+                        ARG_ESL_ID to eslId,
+                        ARG_CURRENT_GROUP_ID to currentGroupId,
+                    )
             }
-        }
     }
 }

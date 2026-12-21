@@ -1,15 +1,14 @@
 package com.siliconlabs.bledemo.features.activity_log.data.local
 
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
-import androidx.paging.PagingSource
 
 @Dao
 interface ActivityLogArchiveDao {
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: ArchivedSessionEntity)
 
@@ -17,7 +16,10 @@ interface ActivityLogArchiveDao {
     suspend fun insertEntries(entries: List<ArchivedLogEntryEntity>)
 
     @Transaction
-    suspend fun insertSessionWithEntries(session: ArchivedSessionEntity, entries: List<ArchivedLogEntryEntity>) {
+    suspend fun insertSessionWithEntries(
+        session: ArchivedSessionEntity,
+        entries: List<ArchivedLogEntryEntity>,
+    ) {
         insertSession(session)
         insertEntries(entries)
     }
@@ -51,7 +53,10 @@ interface ActivityLogArchiveDao {
     suspend fun clearAllEntries()
 
     @Query("UPDATE archived_sessions SET customName = :customName WHERE id = :sessionId")
-    suspend fun updateSessionCustomName(sessionId: String, customName: String?)
+    suspend fun updateSessionCustomName(
+        sessionId: String,
+        customName: String?,
+    )
 
     @Query("DELETE FROM archived_sessions WHERE id = :sessionId")
     suspend fun deleteSession(sessionId: String)
@@ -88,4 +93,3 @@ interface ActivityLogArchiveDao {
         clearAllSessions()
     }
 }
-

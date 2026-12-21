@@ -11,8 +11,9 @@ import android.widget.TextView
 import com.google.android.material.button.MaterialButton
 import com.siliconlabs.bledemo.R
 
-class WiFiOtaProgressDialog(context: Context) : Dialog(context) {
-
+class WiFiOtaProgressDialog(
+    context: Context,
+) : Dialog(context) {
     var progressBar: ProgressBar
     var dataRate: TextView
     var dataSize: TextView
@@ -28,13 +29,12 @@ class WiFiOtaProgressDialog(context: Context) : Dialog(context) {
     var btnActivityLog: ImageButton
     var onActivityLogClick: (() -> Unit)? = null
 
-
     init {
         setContentView(R.layout.dialog_wifi_ota_progress)
         window?.apply {
             setLayout(
-                    (context.resources.displayMetrics.widthPixels * 0.9f).toInt(),
-                    LinearLayout.LayoutParams.WRAP_CONTENT
+                (context.resources.displayMetrics.widthPixels * 0.9f).toInt(),
+                LinearLayout.LayoutParams.WRAP_CONTENT,
             )
             window?.setBackgroundDrawableResource(android.R.color.transparent)
         }
@@ -60,12 +60,16 @@ class WiFiOtaProgressDialog(context: Context) : Dialog(context) {
         setCanceledOnTouchOutside(false)
     }
 
-    fun setProgressInfo(fileName: String?, fileSize: Int?, ipAddress: String?, port: String?) {
+    fun setProgressInfo(
+        fileName: String?,
+        fileSize: Int?,
+        ipAddress: String?,
+        port: String?,
+    ) {
         filename.text = fileName
         steps.text = context.getString(R.string.iop_test_label_1_of_1)
         sizename.text = context.getString(R.string.iop_test_n_bytes, fileSize)
         wifiIpAddress.text = ipAddress
         wifiPort.text = port
     }
-
 }

@@ -25,7 +25,6 @@ import java.util.concurrent.ConcurrentHashMap
  * signature are rejected. Fast Pair alone is rejected so earbuds / speakers stay out.
  */
 object FindHubAdvertisementDecoder {
-
     /** Eddystone / FMDN service UUID used by Google Find Hub network devices. */
     val SERVICE_UUID: ParcelUuid =
         ParcelUuid.fromString("0000FEAA-0000-1000-8000-00805F9B34FB")
@@ -128,26 +127,23 @@ object FindHubAdvertisementDecoder {
         return decodeFeaaPayload(scanRecord, serviceData)
     }
 
-    private fun hasAdvertisedLocalName(scanRecord: ScanRecordCompat): Boolean {
-        return !scanRecord.deviceName.isNullOrBlank()
-    }
+    private fun hasAdvertisedLocalName(scanRecord: ScanRecordCompat): Boolean = !scanRecord.deviceName.isNullOrBlank()
 
     // region Tag signature (iOS Path 1)
 
-    private fun hasFindHubTagSignature(scanRecord: ScanRecordCompat): Boolean {
-        return hasFindHubTagServiceUuid(scanRecord) || hasFindHubTagCompanionSignature(scanRecord)
-    }
+    private fun hasFindHubTagSignature(scanRecord: ScanRecordCompat): Boolean =
+        hasFindHubTagServiceUuid(scanRecord) || hasFindHubTagCompanionSignature(scanRecord)
 
     /** Beacon-actions UUID required; Fast Pair UUID or service data also required. */
-    private fun hasFindHubTagServiceUuid(scanRecord: ScanRecordCompat): Boolean {
-        return hasServiceUuid(scanRecord, FIND_HUB_TAG_SERVICE_UUID) && (hasServiceUuid(scanRecord, FAST_PAIR_SERVICE_UUID) ||
-                hasServiceData(scanRecord, FAST_PAIR_SERVICE_UUID))
-    }
+    private fun hasFindHubTagServiceUuid(scanRecord: ScanRecordCompat): Boolean =
+        hasServiceUuid(scanRecord, FIND_HUB_TAG_SERVICE_UUID) && (
+            hasServiceUuid(scanRecord, FAST_PAIR_SERVICE_UUID) ||
+                hasServiceData(scanRecord, FAST_PAIR_SERVICE_UUID)
+        )
 
-    private fun hasFastPairPresence(scanRecord: ScanRecordCompat): Boolean {
-        return hasServiceUuid(scanRecord, FAST_PAIR_SERVICE_UUID) ||
+    private fun hasFastPairPresence(scanRecord: ScanRecordCompat): Boolean =
+        hasServiceUuid(scanRecord, FAST_PAIR_SERVICE_UUID) ||
             hasServiceData(scanRecord, FAST_PAIR_SERVICE_UUID)
-    }
 
     /**
      * Companion advertisement: manufacturer 0x0059 type 0x5A + Link Loss + Device Info service data.
@@ -173,21 +169,24 @@ object FindHubAdvertisementDecoder {
             }
         }
 
-        val fastPairServiceData = getServiceData(scanRecord, FAST_PAIR_SERVICE_UUID)
-            ?: findFastPairServiceDataInRawBytes(scanRecord.bytes)
+        val fastPairServiceData =
+            getServiceData(scanRecord, FAST_PAIR_SERVICE_UUID)
+                ?: findFastPairServiceDataInRawBytes(scanRecord.bytes)
         val companionManufacturerData =
             scanRecord.getManufacturerSpecificData(FIND_HUB_TAG_COMPANION_MANUFACTURER_ID)
         val frameTypeValue = feaaServiceData?.firstOrNull()?.toInt()?.and(0xFF)
-        val frameType = when (frameTypeValue) {
-            FRAME_TYPE_UTP -> FindHubFrameType.UNWANTED_TRACKING_PROTECTION
-            FRAME_TYPE_NORMAL -> FindHubFrameType.NORMAL
-            else -> FindHubFrameType.NORMAL
-        }
+        val frameType =
+            when (frameTypeValue) {
+                FRAME_TYPE_UTP -> FindHubFrameType.UNWANTED_TRACKING_PROTECTION
+                FRAME_TYPE_NORMAL -> FindHubFrameType.NORMAL
+                else -> FindHubFrameType.NORMAL
+            }
 
-        val rawPayload = feaaServiceData
-            ?: fastPairServiceData
-            ?: companionManufacturerData
-            ?: getServiceData(scanRecord, DEVICE_INFO_SERVICE_UUID)
+        val rawPayload =
+            feaaServiceData
+                ?: fastPairServiceData
+                ?: companionManufacturerData
+                ?: getServiceData(scanRecord, DEVICE_INFO_SERVICE_UUID)
 
         return FindHubInfo(
             curve = FindHubCurve.UNKNOWN,
@@ -198,29 +197,38 @@ object FindHubAdvertisementDecoder {
             advertisementStructure = scanRecord.bytes?.let { BleAdvertisementStructure.from(it) },
             serviceUuid = matchedServiceUuid(scanRecord),
             frameType = frameType,
-            frameTypeHex = frameTypeValue?.let {
-                String.format(Locale.US, "0x%02X", it)
-            } ?: "N/A",
+            frameTypeHex =
+                frameTypeValue?.let {
+                    String.format(Locale.US, "0x%02X", it)
+                } ?: "N/A",
             serviceDataLength = rawPayload?.size ?: 0,
             eidLength = feaaServiceData?.let { maxOf(it.size - 1, 0) } ?: 0,
             hashedFlagsPresent = false,
-            rawPayloadHex = rawPayload?.let { BleFormat.bytesToHex(it) }
-                ?: "Detected via Find Hub Tag Signature",
+            rawPayloadHex =
+                rawPayload?.let { BleFormat.bytesToHex(it) }
+                    ?: "Detected via Find Hub Tag Signature",
         )
     }
 
-    private fun matchedServiceUuid(scanRecord: ScanRecordCompat): String {
-        return when {
-            hasServiceUuid(scanRecord, FIND_HUB_TAG_SERVICE_UUID) ->
+    private fun matchedServiceUuid(scanRecord: ScanRecordCompat): String =
+        when {
+            hasServiceUuid(scanRecord, FIND_HUB_TAG_SERVICE_UUID) -> {
                 FIND_HUB_TAG_SERVICE_UUID.toString().uppercase(Locale.US)
-            hasServiceUuid(scanRecord, FAST_PAIR_SERVICE_UUID) ||
-                hasServiceData(scanRecord, FAST_PAIR_SERVICE_UUID) ->
-                FAST_PAIR_SERVICE_UUID_HEX
-            hasFindHubTagCompanionSignature(scanRecord) -> "0x1803/0x180A"
-            else -> FIND_HUB_TAG_SERVICE_UUID.toString().uppercase(Locale.US)
-        }
-    }
+            }
 
+            hasServiceUuid(scanRecord, FAST_PAIR_SERVICE_UUID) ||
+                hasServiceData(scanRecord, FAST_PAIR_SERVICE_UUID) -> {
+                FAST_PAIR_SERVICE_UUID_HEX
+            }
+
+            hasFindHubTagCompanionSignature(scanRecord) -> {
+                "0x1803/0x180A"
+            }
+
+            else -> {
+                FIND_HUB_TAG_SERVICE_UUID.toString().uppercase(Locale.US)
+            }
+        }
 
     // region Sticky
 
@@ -242,7 +250,6 @@ object FindHubAdvertisementDecoder {
         return true
     }
 
-
     // region FEAA parse (enrichment)
 
     private fun decodeFeaaPayload(
@@ -250,11 +257,12 @@ object FindHubAdvertisementDecoder {
         serviceData: ByteArray,
     ): FindHubInfo? {
         val frameTypeValue = serviceData[0].toInt() and 0xFF
-        val frameType = if (frameTypeValue == FRAME_TYPE_UTP) {
-            FindHubFrameType.UNWANTED_TRACKING_PROTECTION
-        } else {
-            FindHubFrameType.NORMAL
-        }
+        val frameType =
+            if (frameTypeValue == FRAME_TYPE_UTP) {
+                FindHubFrameType.UNWANTED_TRACKING_PROTECTION
+            } else {
+                FindHubFrameType.NORMAL
+            }
 
         val parsedPayload = parseCurveAndEid(serviceData) ?: return null
         val hashedFlagsByte = parsedPayload.hashedFlags
@@ -267,9 +275,10 @@ object FindHubAdvertisementDecoder {
             ephemeralIdentifier = BleFormat.bytesToHex(parsedPayload.eid),
             unwantedTrackingProtection = utpFromFrameType || utpFromHashedFlags,
             batteryState = hashedFlagsByte?.let { parseBatteryState(it) },
-            hashedFlags = hashedFlagsByte?.let {
-                String.format(Locale.US, "0x%02X", it.toInt() and 0xFF)
-            },
+            hashedFlags =
+                hashedFlagsByte?.let {
+                    String.format(Locale.US, "0x%02X", it.toInt() and 0xFF)
+                },
             advertisementStructure = BleAdvertisementStructure.from(scanRecord.bytes),
             serviceUuid = FEAA_SERVICE_UUID_HEX,
             frameType = frameType,
@@ -283,10 +292,13 @@ object FindHubAdvertisementDecoder {
 
     private fun getFeaaServiceData(scanRecord: ScanRecordCompat): ByteArray? {
         getServiceData(scanRecord, SERVICE_UUID)?.let { return it }
-        scanRecord.serviceData?.entries?.firstOrNull { (uuid, _) ->
-            BluetoothUuid.is16BitUuid(uuid) &&
-                BluetoothUuid.getServiceIdentifierFromParcelUuid(uuid) == 0xFEAA
-        }?.value?.let { return it }
+        scanRecord.serviceData
+            ?.entries
+            ?.firstOrNull { (uuid, _) ->
+                BluetoothUuid.is16BitUuid(uuid) &&
+                    BluetoothUuid.getServiceIdentifierFromParcelUuid(uuid) == 0xFEAA
+            }?.value
+            ?.let { return it }
         return findFeaaServiceDataInRawBytes(scanRecord.bytes)
     }
 
@@ -333,28 +345,42 @@ object FindHubAdvertisementDecoder {
         return null
     }
 
-    private fun getServiceData(scanRecord: ScanRecordCompat, serviceUuid: ParcelUuid): ByteArray? {
+    private fun getServiceData(
+        scanRecord: ScanRecordCompat,
+        serviceUuid: ParcelUuid,
+    ): ByteArray? {
         scanRecord.serviceData?.get(serviceUuid)?.let { return it }
         val expected = serviceUuid.uuid.toString().uppercase(Locale.US)
-        return scanRecord.serviceData?.entries?.firstOrNull { (uuid, _) ->
-            uuid.uuid.toString().uppercase(Locale.US) == expected
-        }?.value
+        return scanRecord.serviceData
+            ?.entries
+            ?.firstOrNull { (uuid, _) ->
+                uuid.uuid.toString().uppercase(Locale.US) == expected
+            }?.value
     }
 
-    private fun hasServiceUuid(scanRecord: ScanRecordCompat, serviceUuid: ParcelUuid): Boolean {
+    private fun hasServiceUuid(
+        scanRecord: ScanRecordCompat,
+        serviceUuid: ParcelUuid,
+    ): Boolean {
         val expected = serviceUuid.uuid.toString().uppercase(Locale.US)
         return scanRecord.serviceUuids.orEmpty().any {
             it.uuid.toString().uppercase(Locale.US) == expected
         }
     }
 
-    private fun hasServiceData(scanRecord: ScanRecordCompat, serviceUuid: ParcelUuid): Boolean {
-        return getServiceData(scanRecord, serviceUuid) != null ||
-            (serviceUuid == FAST_PAIR_SERVICE_UUID &&
-                findFastPairServiceDataInRawBytes(scanRecord.bytes) != null) ||
-            (serviceUuid == DEVICE_INFO_SERVICE_UUID &&
-                getServiceData(scanRecord, DEVICE_INFO_SERVICE_UUID) != null)
-    }
+    private fun hasServiceData(
+        scanRecord: ScanRecordCompat,
+        serviceUuid: ParcelUuid,
+    ): Boolean =
+        getServiceData(scanRecord, serviceUuid) != null ||
+            (
+                serviceUuid == FAST_PAIR_SERVICE_UUID &&
+                    findFastPairServiceDataInRawBytes(scanRecord.bytes) != null
+            ) ||
+            (
+                serviceUuid == DEVICE_INFO_SERVICE_UUID &&
+                    getServiceData(scanRecord, DEVICE_INFO_SERVICE_UUID) != null
+            )
 
     private fun parseCurveAndEid(serviceData: ByteArray): ParsedPayload? {
         val payloadLength = serviceData.size - 1

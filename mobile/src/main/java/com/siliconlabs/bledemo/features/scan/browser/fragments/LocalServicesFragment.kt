@@ -8,7 +8,6 @@ import com.siliconlabs.bledemo.features.scan.browser.activities.DeviceServicesAc
 import java.util.UUID
 
 class LocalServicesFragment : ServicesFragment() {
-
     override val isRemote: Boolean = false
 
     override var services: List<BluetoothGattService> = getAllServices()
@@ -49,30 +48,33 @@ class LocalServicesFragment : ServicesFragment() {
         }
     }
 
-    private fun getAllServices(): List<BluetoothGattService> {
-        return mutableListOf<BluetoothGattService>().apply {
-            addAll(createMandatorySystemServices())
-            addAll(getConfiguredLocalServerServices())
-        }.toList()
-    }
+    private fun getAllServices(): List<BluetoothGattService> =
+        mutableListOf<BluetoothGattService>()
+            .apply {
+                addAll(createMandatorySystemServices())
+                addAll(getConfiguredLocalServerServices())
+            }.toList()
 
     /**
      * Local (Server) must show the app / GATT Configurator database only — never CBAP demo
      * services that share the same Android GATT server while the CBAP peripheral is running.
      */
     private fun getConfiguredLocalServerServices(): List<BluetoothGattService> {
-        val serverServices = (activity as? DeviceServicesActivity)
-            ?.bluetoothService
-            ?.bluetoothGattServer
-            ?.services
-            .orEmpty()
+        val serverServices =
+            (activity as? DeviceServicesActivity)
+                ?.bluetoothService
+                ?.bluetoothGattServer
+                ?.services
+                .orEmpty()
 
         val hasCbapPlus = serverServices.any { it.uuid == CBAP_PLUS_SERVICE_UUID }
         return serverServices.filter { service ->
             when {
                 service.uuid == CBAP_PLUS_SERVICE_UUID -> false
+
                 // CBAP peripheral also registers Automation IO; hide it only with CBAP+.
                 hasCbapPlus && service.uuid == AUTOMATION_IO_SERVICE_UUID -> false
+
                 else -> true
             }
         }

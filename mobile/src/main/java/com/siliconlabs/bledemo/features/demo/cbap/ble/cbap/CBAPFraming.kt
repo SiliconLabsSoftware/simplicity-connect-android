@@ -16,7 +16,10 @@ object CBAPFraming {
     /** Largest ATT value this MTU accepts. A longer write becomes a prepared write. */
     fun attValueLimit(attMtu: Int): Int = (attMtu - 3).coerceAtLeast(2)
 
-    fun frame(payload: ByteArray, payloadLimit: Int): List<ByteArray> {
+    fun frame(
+        payload: ByteArray,
+        payloadLimit: Int,
+    ): List<ByteArray> {
         require(payloadLimit >= 1)
         if (payload.isEmpty()) return emptyList()
         val frames = ArrayList<ByteArray>((payload.size + payloadLimit - 1) / payloadLimit)
@@ -33,7 +36,9 @@ object CBAPFraming {
         return frames
     }
 
-    class Assembler(private val maxSize: Int) {
+    class Assembler(
+        private val maxSize: Int,
+    ) {
         private var buffer = ByteArray(0)
 
         fun reset() {
@@ -44,7 +49,7 @@ object CBAPFraming {
         fun accept(fragment: ByteArray): AssembleResult {
             if (fragment.size < 2) {
                 return AssembleResult.Invalid(
-                    "fragment is ${fragment.size} B; need a flag and at least 1 payload byte"
+                    "fragment is ${fragment.size} B; need a flag and at least 1 payload byte",
                 )
             }
             val flag = fragment[0].toInt() and 0xFF
@@ -72,7 +77,15 @@ object CBAPFraming {
 }
 
 sealed class AssembleResult {
-    data class NeedMore(val assembled: Int) : AssembleResult()
-    data class Complete(val value: ByteArray) : AssembleResult()
-    data class Invalid(val reason: String) : AssembleResult()
+    data class NeedMore(
+        val assembled: Int,
+    ) : AssembleResult()
+
+    data class Complete(
+        val value: ByteArray,
+    ) : AssembleResult()
+
+    data class Invalid(
+        val reason: String,
+    ) : AssembleResult()
 }

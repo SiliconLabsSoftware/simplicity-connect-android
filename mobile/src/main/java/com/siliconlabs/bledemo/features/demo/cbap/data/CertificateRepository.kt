@@ -7,7 +7,7 @@ import timber.log.Timber
 // Repository for managing certificate entities in the database
 class CertificateRepository(
     private val dao: CertificateDao,
-    private val contentResolver: ContentResolver
+    private val contentResolver: ContentResolver,
 ) {
     // Load all certificates from the database
     suspend fun loadAll(): List<CertificateEntity> {
@@ -37,19 +37,25 @@ class CertificateRepository(
         runCatching {
             contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }.getOrElse { /* ignore if already granted */ }
-        val entity = CertificateEntity(
-            type = type,
-            uri = uri.toString(),
-            name = name,
-            sizeBytes = sizeBytes,
-            isDefault = isDefault,
-            fromAssets = fromAssets,
-            timestamp = System.currentTimeMillis()
-        )
+        val entity =
+            CertificateEntity(
+                type = type,
+                uri = uri.toString(),
+                name = name,
+                sizeBytes = sizeBytes,
+                isDefault = isDefault,
+                fromAssets = fromAssets,
+                timestamp = System.currentTimeMillis(),
+            )
         val id = dao.insert(entity)
         Timber.d(
             "[Repo] add inserted id=%d type=%s uri=%s name=%s default=%s fromAssets=%s",
-            id, type, entity.uri, name, isDefault, fromAssets,
+            id,
+            type,
+            entity.uri,
+            name,
+            isDefault,
+            fromAssets,
         )
         if (isDefault) {
             dao.clearDefaultForType(type)
@@ -67,7 +73,10 @@ class CertificateRepository(
     }
 
     // Set a certificate as default for a given type
-    suspend fun setDefault(type: String, uri: Uri) {
+    suspend fun setDefault(
+        type: String,
+        uri: Uri,
+    ) {
         dao.clearDefaultForType(type)
         dao.setDefaultByUri(uri.toString())
         Timber.d("[Repo] setDefault type=%s uri=%s", type, uri)
@@ -82,4 +91,3 @@ class CertificateRepository(
         Timber.d("[Repo] clearAll: deleted all rows")
     }
 }
-

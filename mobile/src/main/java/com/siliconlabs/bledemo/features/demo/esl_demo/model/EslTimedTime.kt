@@ -10,10 +10,10 @@ import java.util.regex.Pattern
  * the CLI string and provides phone-local “already passed today” hints.
  */
 object EslTimedTime {
-
-    private val TIME_PATTERN: Pattern = Pattern.compile(
-        "^(\\d{1,2}):(\\d{2}):(\\d{2})(?:\\.(\\d))?$",
-    )
+    private val TIME_PATTERN: Pattern =
+        Pattern.compile(
+            "^(\\d{1,2}):(\\d{2}):(\\d{2})(?:\\.(\\d))?$",
+        )
 
     /**
      * @return normalized `hh:mm:ss` or `hh:mm:ss.f` on success, null if invalid
@@ -39,7 +39,10 @@ object EslTimedTime {
      * Best-effort phone-local check: if [normalizedTime] is earlier than now today,
      * the AP (with no `--date`) will typically schedule it for tomorrow.
      */
-    fun isLikelyTomorrow(normalizedTime: String, nowMillis: Long = System.currentTimeMillis()): Boolean {
+    fun isLikelyTomorrow(
+        normalizedTime: String,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): Boolean {
         val target = parseTargetCalendar(normalizedTime, nowMillis) ?: return false
         val now = Calendar.getInstance().apply { timeInMillis = nowMillis }
         return !target.after(now)
@@ -61,7 +64,10 @@ object EslTimedTime {
         return (target.timeInMillis - nowMillis).coerceAtLeast(0L)
     }
 
-    private fun parseTargetCalendar(normalizedTime: String, nowMillis: Long): Calendar? {
+    private fun parseTargetCalendar(
+        normalizedTime: String,
+        nowMillis: Long,
+    ): Calendar? {
         val matcher = TIME_PATTERN.matcher(normalizedTime)
         if (!matcher.matches()) return null
         val hours = matcher.group(1)?.toIntOrNull() ?: return null

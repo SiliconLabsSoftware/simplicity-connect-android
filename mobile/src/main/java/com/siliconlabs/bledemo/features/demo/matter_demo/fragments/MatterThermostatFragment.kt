@@ -29,18 +29,17 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResu
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
-import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.utils.CustomToastManager
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import timber.log.Timber
-
+import kotlin.math.roundToInt
 
 class MatterThermostatFragment : Fragment() {
     private lateinit var dialog: MessageDialogFragment
@@ -60,28 +59,27 @@ class MatterThermostatFragment : Fragment() {
     private var lastTemperatureDisplay: String? = null
     private var offlineWatcher: MatterOfflineWatcher? = null
 
-    private fun matterLogListener(): MatterActivityLogListener? {
-        return activity as? MatterActivityLogListener
-    }
+    private fun matterLogListener(): MatterActivityLogListener? = activity as? MatterActivityLogListener
 
     private fun logControlClosedOnce() {
         if (controlClosedLogged) return
         controlClosedLogged = true
         matterLogListener()?.onMatterThermostatControlClosed()
     }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mPrefs = requireContext().getSharedPreferences(
-            MatterDemoActivity.MATTER_PREF,
-            AppCompatActivity.MODE_PRIVATE
-        )
+        mPrefs =
+            requireContext().getSharedPreferences(
+                MatterDemoActivity.MATTER_PREF,
+                AppCompatActivity.MODE_PRIVATE,
+            )
         if (requireArguments() != null) {
             model = requireArguments().getParcelable(ARG_DEVICE_MODEL)!!
             deviceId = model.deviceId
             Timber.tag(TAG).e("deviceID: $model")
         }
         if (deviceId != null) {
-
             showMatterProgressDialog(getString(R.string.matter_device_status))
 
             // retrieveSavedDevices()
@@ -95,7 +93,7 @@ class MatterThermostatFragment : Fragment() {
                 }
             }
         }
-        //back handling
+        // back handling
         requireActivity().onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
     }
 
@@ -119,20 +117,20 @@ class MatterThermostatFragment : Fragment() {
 
     private fun startOfflineWatcher() {
         offlineWatcher?.cancel()
-        offlineWatcher = MatterOfflineWatcher(
-            scope = viewLifecycleOwner.lifecycleScope,
-            context = requireContext(),
-            nodeId = deviceId,
-            isActive = { isAdded },
-            onOffline = {
-                model.isDeviceOnline = false
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                removeProgress()
-                showMessageDialog()
-            },
-        ).also { it.start() }
+        offlineWatcher =
+            MatterOfflineWatcher(
+                scope = viewLifecycleOwner.lifecycleScope,
+                context = requireContext(),
+                nodeId = deviceId,
+                isActive = { isAdded },
+                onOffline = {
+                    model.isDeviceOnline = false
+                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+                    removeProgress()
+                    showMessageDialog()
+                },
+            ).also { it.start() }
     }
-
 
     private fun showMessageDialog() {
         try {
@@ -146,10 +144,11 @@ class MatterThermostatFragment : Fragment() {
                             if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
                                 requireActivity().supportFragmentManager.popBackStack()
                             } else {
-                                FragmentUtils.getHost(
-                                    this@MatterThermostatFragment,
-                                    CallBackHandler::class.java
-                                ).onBackHandler()
+                                FragmentUtils
+                                    .getHost(
+                                        this@MatterThermostatFragment,
+                                        CallBackHandler::class.java,
+                                    ).onBackHandler()
                             }
                         }
                         val transaction: FragmentTransaction =
@@ -164,8 +163,6 @@ class MatterThermostatFragment : Fragment() {
         } catch (e: Exception) {
             Timber.e("device offline $e")
         }
-
-
     }
 
     private fun removeProgress() {
@@ -180,19 +177,21 @@ class MatterThermostatFragment : Fragment() {
         customProgressDialog!!.setMessage(message)
         customProgressDialog!!.setCanceledOnTouchOutside(false)
         customProgressDialog!!.show()
-
     }
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
     ): View? {
-
         binding = FragmentMatterThermostatBinding.inflate(inflater, container, false)
         return binding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         (activity as MatterDemoActivity).hideQRScanner()
         scope = viewLifecycleOwner.lifecycleScope
@@ -210,18 +209,20 @@ class MatterThermostatFragment : Fragment() {
         scope.launch { subscribeLocalTemperature() }
     }
 
-    private val onBackPressedCallback = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {
-            if (this@MatterThermostatFragment.consumeMatterActivityLogBack()) return
-            logControlClosedOnce()
-            if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
-                requireActivity().supportFragmentManager.popBackStack()
-            } else {
-                FragmentUtils.getHost(this@MatterThermostatFragment, CallBackHandler::class.java)
-                    .onBackHandler()
+    private val onBackPressedCallback =
+        object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (this@MatterThermostatFragment.consumeMatterActivityLogBack()) return
+                logControlClosedOnce()
+                if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
+                    requireActivity().supportFragmentManager.popBackStack()
+                } else {
+                    FragmentUtils
+                        .getHost(this@MatterThermostatFragment, CallBackHandler::class.java)
+                        .onBackHandler()
+                }
             }
         }
-    }
 
     override fun onDestroyView() {
         logControlClosedOnce()
@@ -230,16 +231,13 @@ class MatterThermostatFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private suspend fun getThermostatClusterForDevice(): ChipClusters.ThermostatCluster {
-        return ChipClusters.ThermostatCluster(
+    private suspend fun getThermostatClusterForDevice(): ChipClusters.ThermostatCluster =
+        ChipClusters.ThermostatCluster(
             ChipClient.getConnectedDevicePointer(requireContext(), deviceId),
-            endpointId
+            endpointId,
         )
-    }
 
-    fun roundDoubleToInt(value: Double): Int {
-        return value.roundToInt()
-    }
+    fun roundDoubleToInt(value: Double): Int = value.roundToInt()
 
     /** LocalTemperature is a signed value in hundredths of a degree Celsius. */
     fun addDecimalPointToInteger(input: Int?): Double {
@@ -270,24 +268,29 @@ class MatterThermostatFragment : Fragment() {
 
     private suspend fun sendReadValueCommandClick() {
         matterLogListener()?.onMatterThermostatReadCommandSent()
-        getThermostatClusterForDevice().readLocalTemperatureAttribute(object :
-            ChipClusters.ThermostatCluster.LocalTemperatureAttributeCallback {
-            override fun onSuccess(value: Int?) {
-                offlineWatcher?.recordSuccess()
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-                showTemperature(value, SOURCE_READ)
-            }
+        getThermostatClusterForDevice().readLocalTemperatureAttribute(
+            object :
+                ChipClusters.ThermostatCluster.LocalTemperatureAttributeCallback {
+                override fun onSuccess(value: Int?) {
+                    offlineWatcher?.recordSuccess()
+                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                    showTemperature(value, SOURCE_READ)
+                }
 
-            override fun onError(exe: Exception?) {
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                showMessageDialog()
-                Timber.tag(TAG).e("read local temp command failure:$exe")
-            }
-        })
+                override fun onError(exe: Exception?) {
+                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+                    showMessageDialog()
+                    Timber.tag(TAG).e("read local temp command failure:$exe")
+                }
+            },
+        )
     }
 
     @SuppressLint("SetTextI18n")
-    private fun showTemperature(value: Int?, source: String) {
+    private fun showTemperature(
+        value: Int?,
+        source: String,
+    ) {
         if (value == null) {
             Timber.tag(TAG).d("Local temperature reported as unavailable")
             return
@@ -315,23 +318,26 @@ class MatterThermostatFragment : Fragment() {
         }
     }
 
-
     private fun showMessage(msg: String) {
         requireActivity().runOnUiThread {
-           // Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+            // Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
             CustomToastManager.show(
-                requireContext(),msg,5000
+                requireContext(),
+                msg,
+                5000,
             )
         }
     }
 
-
     inner class DoorChipControllerCallback : GenericChipDeviceListener() {
         override fun onConnectDeviceComplete() {}
 
-        override fun onCommissioningComplete(nodeId: Long, errorCode: Long) {
+        override fun onCommissioningComplete(
+            nodeId: Long,
+            errorCode: Long,
+        ) {
             Timber.d(TAG, "onCommissioningComplete for nodeId $nodeId: $errorCode")
-            //showMessage("Address update complete for nodeId $nodeId with code $errorCode")
+            // showMessage("Address update complete for nodeId $nodeId with code $errorCode")
         }
 
         override fun onNotifyChipConnectionClosed() {
@@ -360,6 +366,4 @@ class MatterThermostatFragment : Fragment() {
 
         fun newInstance(): MatterThermostatFragment = MatterThermostatFragment()
     }
-
-
 }

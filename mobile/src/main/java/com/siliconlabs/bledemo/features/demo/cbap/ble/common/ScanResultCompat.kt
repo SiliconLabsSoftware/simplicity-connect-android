@@ -28,32 +28,33 @@ class ScanResultCompat {
     fun getDisplayName(): String {
         // Prefer advertised local name — available from scan without CONNECT.
         scanRecord?.deviceName?.takeIf { it.isNotBlank() }?.let { return it }
-        val bondedName = try {
-            device?.name?.takeIf { it.isNotBlank() }
-        } catch (_: SecurityException) {
-            null
-        }
+        val bondedName =
+            try {
+                device?.name?.takeIf { it.isNotBlank() }
+            } catch (_: SecurityException) {
+                null
+            }
         return bondedName ?: "NA"
     }
 
     fun getDisplayAddress(): String {
-        val address = try {
-            device?.address
-        } catch (_: SecurityException) {
-            null
-        }
+        val address =
+            try {
+                device?.address
+            } catch (_: SecurityException) {
+                null
+            }
         return address?.takeIf { it.isNotBlank() } ?: "NA"
     }
 
-    fun toString(o: Any?): String {
-        return o?.toString() ?: "null"
-    }
+    fun toString(o: Any?): String = o?.toString() ?: "null"
 
-    override fun toString(): String {
-        return ("ScanResult{" + "device=" + device + ", scanRecord="
-                + toString(scanRecord) + ", rssi=" + rssi + ", timestampNanos="
-                + timestampNanos + '}')
-    }
+    override fun toString(): String =
+        (
+            "ScanResult{" + "device=" + device + ", scanRecord=" +
+                toString(scanRecord) + ", rssi=" + rssi + ", timestampNanos=" +
+                timestampNanos + '}'
+        )
 
     companion object {
         fun from(lollipopScanResult: Any?): ScanResultCompat? {
@@ -82,4 +83,3 @@ class ScanResultCompat {
         }
     }
 }
-

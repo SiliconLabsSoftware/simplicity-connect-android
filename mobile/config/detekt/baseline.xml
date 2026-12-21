@@ -1,6 +1,6 @@
-<?xml version="1.0" ?>
+<?xml version='1.0' encoding='UTF-8'?>
 <SmellBaseline>
-  <ManuallySuppressedIssues/>
+  <ManuallySuppressedIssues />
   <CurrentIssues>
     <ID>ClassNaming:CBAP_CPMSDemo.kt:CBAP_CPMSDemo : DemoMenuItem</ID>
     <ID>ComplexCondition:BlinkyThunderboardActivity.kt:BlinkyThunderboardActivity$sessionArchived || isFinishing || exitingToDemos || gattExitHelper.isPendingExitAfterDisconnect</ID>
@@ -83,6 +83,9 @@
     <ID>CyclomaticComplexMethod:BaseActivity.kt:BaseActivity$override fun onRequestPermissionsResult</ID>
     <ID>CyclomaticComplexMethod:BleAdvertisementStructure.kt:BleAdvertisementStructure.Companion$fun from: BleAdvertisementStructure?</ID>
     <ID>CyclomaticComplexMethod:BleDeviceScanner.kt:BleDeviceScanner.Companion$private fun parseMeshKindFromRaw: MeshAdvertisementKind</ID>
+    <ID>CyclomaticComplexMethod:BleStressEngine.kt:BleStressEngine$private fun executeBaseWriteAlongsideAdvanced</ID>
+    <ID>CyclomaticComplexMethod:BleStressEngine.kt:BleStressEngine$private fun executeMainLoop: Boolean</ID>
+    <ID>CyclomaticComplexMethod:BleStressEngine.kt:BleStressEngine$private fun runGattLoops</ID>
     <ID>CyclomaticComplexMethod:BluetoothXmlParser.kt:BluetoothXmlParser$@Throws(XmlPullParserException::class, IOException::class) private fun readField: Field</ID>
     <ID>CyclomaticComplexMethod:BluetoothXmlParser.kt:BluetoothXmlParser$@Throws(XmlPullParserException::class, IOException::class) private fun readProperties: HashMap&lt;Property, Property.Type&gt;</ID>
     <ID>CyclomaticComplexMethod:CertificateImport.kt:CertificateChecker$private fun checkCertificate: String?</ID>
@@ -136,7 +139,7 @@
     <ID>CyclomaticComplexMethod:ReflectorBondLifecycleSentinel.kt:ReflectorBondLifecycleSentinel$fun evaluate: SessionLossVerdict</ID>
     <ID>CyclomaticComplexMethod:ReflectorDashboardActivity.kt:ReflectorDashboardActivity$private fun getCharacteristicName: String</ID>
     <ID>CyclomaticComplexMethod:ReflectorDashboardViewModel.kt:ReflectorDashboardViewModel$private fun detectOsCantConnectReturn: Boolean</ID>
-    <ID>CyclomaticComplexMethod:ScanFragmentViewModel.kt:ScanFragmentViewModel$@SuppressLint("MissingPermission") private fun doesDeviceMatchFilters : Boolean</ID>
+    <ID>CyclomaticComplexMethod:ScanFragmentViewModel.kt:ScanFragmentViewModel$@SuppressLint("MissingPermission") private fun doesDeviceMatchFilters: Boolean</ID>
     <ID>CyclomaticComplexMethod:ScanRecordCompat.kt:ScanRecordCompat.Companion$fun parseFromBytes: ScanRecordCompat?</ID>
     <ID>CyclomaticComplexMethod:ScanRecordParser.kt:ScanRecordParser$private fun get16BitServiceName: String</ID>
     <ID>CyclomaticComplexMethod:ScanRecordParser.kt:ScanRecordParser$private fun getAdvertisementData: String?</ID>
@@ -235,7 +238,7 @@
     <ID>ForbiddenComment:ChartView.kt:ChartView$/* TODO: should freeze chart on chosen range. */</ID>
     <ID>ForbiddenComment:Constants.kt:Constants$/* TODO: pass a list of logs to service through intent parcelable instead of a constant from object. Requires further revising Log hierarchy class to be able to make them parcelable and pass to intent. */</ID>
     <ID>ForbiddenComment:Converters.kt:Converters$// TODO: Rewrite to extension functions</ID>
-    <ID>ForbiddenComment:MainActivity.kt:MainActivity$//TODO: handle migration. See BTAPP-1285 for clarification.</ID>
+    <ID>ForbiddenComment:MainActivity.kt:MainActivity$// TODO: handle migration. See BTAPP-1285 for clarification.</ID>
     <ID>FunctionNaming:EVScreen.kt:@Composable private fun ModePicker</ID>
     <ID>FunctionNaming:EVScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun EVScreen</ID>
     <ID>FunctionNaming:EVScreen.kt:@Suppress("UNUSED_PARAMETER") @Composable private fun CarBatteryRing</ID>
@@ -252,6 +255,7 @@
     <ID>FunctionNaming:Screens.kt:@Composable private fun ExpandableRoundCard</ID>
     <ID>FunctionNaming:Screens.kt:@Composable private fun FigmaSwitch</ID>
     <ID>FunctionNaming:Screens.kt:@Composable private fun OperationRadioOption</ID>
+    <ID>FunctionNaming:Screens.kt:@Composable private fun OutlinedLabelBox</ID>
     <ID>FunctionNaming:Screens.kt:@Composable private fun ReliabilityNearbyHeader</ID>
     <ID>FunctionNaming:Screens.kt:@Composable private fun ResultRow</ID>
     <ID>FunctionNaming:Screens.kt:@Composable private fun SwitchRow</ID>
@@ -276,10 +280,12 @@
     <ID>LargeClass:ActivityLogRepository.kt:ActivityLogRepository</ID>
     <ID>LargeClass:AdvertiserConfigActivity.kt:AdvertiserConfigActivity : BaseActivityIAdvertiserConfigActivityView</ID>
     <ID>LargeClass:BleStressEngine.kt:BleStressEngine</ID>
+    <ID>LargeClass:CbapDemoActivity.kt:CbapDemoActivity : BaseActivityOnDeviceConnectionListeningActivityLogHost</ID>
     <ID>LargeClass:ChannelSoundingActivity.kt:ChannelSoundingActivity : BaseDemoActivityCallBackHandlerActivityLogHost</ID>
     <ID>LargeClass:DemoFragment.kt:DemoFragment : BaseServiceDependentMainMenuFragmentOnDemoItemClickListenerOnDismissListener</ID>
     <ID>LargeClass:DevKitSensorControl.kt:DevKitSensorControl : LinearLayoutResponseListener</ID>
     <ID>LargeClass:DeviceServicesActivity.kt:DeviceServicesActivity : BaseActivityActivityLogHost</ID>
+    <ID>LargeClass:EnvironmentActivity.kt:EnvironmentActivity : ThunderboardActivityActivityLogHost</ID>
     <ID>LargeClass:EslDemoViewModel.kt:EslDemoViewModel : ViewModel</ID>
     <ID>LargeClass:IOPTestActivity.kt:IOPTestActivity : AppCompatActivity</ID>
     <ID>LargeClass:IOPTestActivity.kt:IOPTestActivity$&lt;no name provided&gt; : TimeoutGattCallback</ID>
@@ -287,7 +293,7 @@
     <ID>LargeClass:MatterDishwasherFragment.kt:MatterDishwasherFragment : Fragment</ID>
     <ID>LargeClass:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter</ID>
     <ID>LargeClass:MatterOvenFragment.kt:MatterOvenFragment : Fragment</ID>
-    <ID>LargeClass:MatterScannerFragment.kt:MatterScannerFragment : ICDCheckInCallbackFragment</ID>
+    <ID>LargeClass:MatterScannerFragment.kt:MatterScannerFragment : FragmentICDCheckInCallback</ID>
     <ID>LargeClass:RangeTestActivity.kt:RangeTestActivity : BaseDemoActivityControllerActivityLogHost</ID>
     <ID>LargeClass:RangeTestActivity.kt:RangeTestActivity$GattProcessor : TimeoutGattCallback</ID>
     <ID>LargeClass:ReflectorDashboardActivity.kt:ReflectorDashboardActivity : BaseActivityActivityLogHost</ID>
@@ -296,6 +302,7 @@
     <ID>LargeClass:SmartLockActivity.kt:SmartLockActivity : BaseDemoActivitySmartLockOptionSelectedListenerActivityLogHost</ID>
     <ID>LargeClass:StressTestViewModel.kt:StressTestViewModel : AndroidViewModelListenerListener</ID>
     <ID>LargeClass:TagDataFragment.kt:TagDataFragment : FragmentEslLoadingCallBack</ID>
+    <ID>LargeClass:WiFiProvisioningActivity.kt:WiFiProvisioningActivity : AppCompatActivityDialogResultListenerActivityLogHost</ID>
     <ID>LargeClass:WifiCommissioningActivity.kt:WifiCommissioningActivity : BaseDemoActivityActivityLogHost</ID>
     <ID>LargeClass:WifiThroughputActivity.kt:WifiThroughputActivity : AppCompatActivityActivityLogHostWifiThroughputActivityLogListener</ID>
     <ID>LargeClass:WifiThroughputViewModel.kt:WifiThroughputViewModel : ViewModel</ID>
@@ -303,15 +310,22 @@
     <ID>LongMethod:AWSIOTDemoActivity.kt:AWSIOTDemoActivity$override fun onItemClick</ID>
     <ID>LongMethod:AWSIOTDemoActivity.kt:AWSIOTDemoActivity$private fun initObservers</ID>
     <ID>LongMethod:AWSIOTDemoActivity.kt:AWSIOTDemoActivity$private fun updateGrid</ID>
+    <ID>LongMethod:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$private fun formatCharacteristicBullet: String</ID>
+    <ID>LongMethod:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$private fun formatGattDataLog: List&lt;ActivityLogEntry&gt;</ID>
     <ID>LongMethod:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$private fun formatNotificationEntry: ActivityLogEntry</ID>
     <ID>LongMethod:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$private fun gattDetailBlock: String</ID>
+    <ID>LongMethod:ActivityLogViewModel.kt:ActivityLogViewModel$private fun loadArchivedSession</ID>
     <ID>LongMethod:AdvertiserConfigActivity.kt:AdvertiserConfigActivity$override fun onAdvertisingTypesPrepared</ID>
     <ID>LongMethod:AwsIotLogValueFormatter.kt:AwsIotLogValueFormatter$fun formatSensorValue: String?</ID>
+    <ID>LongMethod:BaseActivity.kt:BaseActivity$@JvmOverloads fun showModalDialog</ID>
     <ID>LongMethod:BleStressEngine.kt:BleStressEngine$private fun buildSteps</ID>
     <ID>LongMethod:BleStressEngine.kt:BleStressEngine$private fun executeMainLoop: Boolean</ID>
+    <ID>LongMethod:BleStressEngine.kt:BleStressEngine$private fun runGattLoops</ID>
     <ID>LongMethod:BleStressEngine.kt:BleStressEngine$private fun runScenario</ID>
     <ID>LongMethod:BluetoothService.kt:BluetoothService$fun startDiscovery</ID>
     <ID>LongMethod:CbapDemoActivity.kt:CbapDemoActivity$override fun onCreate</ID>
+    <ID>LongMethod:CertificateFragment.kt:CertificateFragment$override fun onViewCreated</ID>
+    <ID>LongMethod:CertificateViewModel.kt:CertificateViewModel$private suspend fun seedBundledAssetDefaults</ID>
     <ID>LongMethod:ChannelSoundingActivity.kt:ChannelSoundingActivity$@SuppressLint("SetTextI18n") @RequiresApi(Build.VERSION_CODES.BAKLAVA) private fun initViews</ID>
     <ID>LongMethod:ChannelSoundingActivity.kt:ChannelSoundingActivity$private fun updateDistanceChart</ID>
     <ID>LongMethod:ChannelSoundingActivity.kt:ChannelSoundingActivity.&lt;no name provided&gt;$@RequiresApi(Build.VERSION_CODES.BAKLAVA) override fun onReceive</ID>
@@ -321,6 +335,8 @@
     <ID>LongMethod:ChannelSoundingDistanceMeasurementViewModel.kt:ChannelSoundingDistanceMeasurementViewModel.&lt;no name provided&gt;$override fun onDistanceResult</ID>
     <ID>LongMethod:ChildrenItemTestInfo.kt:ChildrenItemTestInfo$fun setDataAndCompareResult</ID>
     <ID>LongMethod:ConfigurationValidation.kt:ConfigurationValidation$fun numericFieldErrors: Map&lt;String, String&gt;</ID>
+    <ID>LongMethod:DebugModeDeviceAdapter.kt:DebugModeDeviceAdapter.ViewHolder$fun showChanges</ID>
+    <ID>LongMethod:DebugModeDeviceAdapter.kt:DebugModeDeviceAdapter.ViewHolder$private fun eddystoneAdv</ID>
     <ID>LongMethod:DemoFragment.kt:DemoFragment$override fun onCreate</ID>
     <ID>LongMethod:DemoFragment.kt:DemoFragment$override fun onDemoItemClicked</ID>
     <ID>LongMethod:DemoFragment.kt:DemoFragment$private fun processRequest: Int</ID>
@@ -329,21 +345,26 @@
     <ID>LongMethod:DeviceInformationDialog.kt:DeviceInformationDialog$override fun onViewCreated</ID>
     <ID>LongMethod:DeviceServicesActivity.kt:DeviceServicesActivity$@Synchronized fun otaWriteDataReliable</ID>
     <ID>LongMethod:DeviceServicesActivity.kt:DeviceServicesActivity$@Synchronized fun writeOtaData</ID>
+    <ID>LongMethod:DeviceServicesActivity.kt:DeviceServicesActivity$private fun setupBottomNavigation</ID>
     <ID>LongMethod:EVFragment.kt:EVFragment$override fun onViewCreated</ID>
     <ID>LongMethod:EVScreen.kt:@Composable private fun ModePicker</ID>
     <ID>LongMethod:EVScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun EVScreen</ID>
     <ID>LongMethod:EnergyScreen.kt:@Composable fun EnergyScreen</ID>
     <ID>LongMethod:EnergyScreen.kt:@Composable private fun EhVoltageChart</ID>
     <ID>LongMethod:Engine.kt:Engine$private fun loadUnits</ID>
+    <ID>LongMethod:EnvironmentActivity.kt:EnvironmentActivity$private fun setupDataListeners</ID>
     <ID>LongMethod:EnvironmentActivity.kt:EnvironmentActivity.&lt;no name provided&gt;$override fun onCharacteristicRead</ID>
+    <ID>LongMethod:ErrorCodes.kt:ErrorCodes$private fun getATTErrorDescription: String</ID>
     <ID>LongMethod:EslDemoViewModel.kt:EslDemoViewModel$private fun fireScheduledToggleFromStatus</ID>
     <ID>LongMethod:EslDemoViewModel.kt:EslDemoViewModel$private fun handleControlCharacteristicChanged</ID>
     <ID>LongMethod:GattUtils.kt:GattUtils.Companion$fun get16BitCharacteristics: List&lt;Characteristic16Bit&gt;</ID>
+    <ID>LongMethod:GridAdapter.kt:GridAdapter$@SuppressLint("SetTextI18n") override fun onBindViewHolder</ID>
     <ID>LongMethod:GridAdapter.kt:GridAdapter$@SuppressLint("SetTextI18n") private fun showLEDControlDialog</ID>
     <ID>LongMethod:GridAdapter.kt:GridAdapter$private fun showMotionDetails</ID>
     <ID>LongMethod:HomeFragment.kt:HomeFragment$override fun onViewCreated</ID>
     <ID>LongMethod:IOPTestActivity.kt:IOPTestActivity$@Synchronized fun otaWriteDataReliable</ID>
     <ID>LongMethod:IOPTestActivity.kt:IOPTestActivity$@Synchronized fun writeOtaData</ID>
+    <ID>LongMethod:IOPTestActivity.kt:IOPTestActivity$@Synchronized private fun dfuMode</ID>
     <ID>LongMethod:IOPTestActivity.kt:IOPTestActivity$override fun onActivityResult</ID>
     <ID>LongMethod:IOPTestActivity.kt:IOPTestActivity$private fun checkNextTestCase</ID>
     <ID>LongMethod:IOPTestActivity.kt:IOPTestActivity$private fun finishItemTest</ID>
@@ -358,8 +379,10 @@
     <ID>LongMethod:IOPTestActivity.kt:IOPTestActivity.&lt;no name provided&gt;$override fun onCharacteristicRead</ID>
     <ID>LongMethod:IOPTestActivity.kt:IOPTestActivity.&lt;no name provided&gt;$override fun onCharacteristicWrite</ID>
     <ID>LongMethod:IOPTestActivity.kt:IOPTestActivity.&lt;no name provided&gt;$override fun onConnectionStateChange</ID>
+    <ID>LongMethod:IOPTestActivity.kt:IOPTestActivity.&lt;no name provided&gt;$override fun onScanResult</ID>
     <ID>LongMethod:IOPTestActivity.kt:IOPTestActivity.&lt;no name provided&gt;$override fun onServicesDiscovered</ID>
     <ID>LongMethod:MatterDemoActivity.kt:MatterDemoActivity$override fun navigateToDemo</ID>
+    <ID>LongMethod:MatterDeviceTypeLabelResolver.kt:MatterDeviceTypeLabelResolver$fun label: String</ID>
     <ID>LongMethod:MatterDishwasherFragment.kt:MatterDishwasherFragment$@SuppressLint("DefaultLocale") private fun consumeDishwasherViewModelObserverValues</ID>
     <ID>LongMethod:MatterDishwasherFragment.kt:MatterDishwasherFragment$override fun onViewCreated</ID>
     <ID>LongMethod:MatterDoorLockFragment.kt:MatterDoorLockFragment$override fun onViewCreated</ID>
@@ -373,18 +396,21 @@
     <ID>LongMethod:MatterScannerFragment.kt:MatterScannerFragment.ConnectionCallback.&lt;no name provided&gt;$override fun onSuccess</ID>
     <ID>LongMethod:MatterWindowCoverFragment.kt:MatterWindowCoverFragment$override fun onViewCreated</ID>
     <ID>LongMethod:MotionActivity.kt:MotionActivity.&lt;no name provided&gt;$override fun onCharacteristicChanged</ID>
+    <ID>LongMethod:RangeTestActivity.kt:RangeTestActivity.GattProcessor$override fun onConnectionStateChange</ID>
     <ID>LongMethod:RangeTestActivity.kt:RangeTestActivity.GattProcessor$override fun onServicesDiscovered</ID>
     <ID>LongMethod:RangeTestActivity.kt:RangeTestActivity.GattProcessor$private fun updatePresenter</ID>
     <ID>LongMethod:RangeTestFragment.kt:RangeTestFragment.YAxisArrowRenderer$override fun renderLimitLines</ID>
+    <ID>LongMethod:RecentActivityLogsFragment.kt:RecentActivityLogsFragment.SessionCardAdapter.SessionViewHolder$fun bind</ID>
     <ID>LongMethod:ReflectorBondLifecycleSentinel.kt:ReflectorBondLifecycleSentinel$fun evaluate: SessionLossVerdict</ID>
     <ID>LongMethod:ReflectorProximityForegroundService.kt:ReflectorProximityForegroundService.&lt;no name provided&gt;$override fun onConnectionStateChange</ID>
+    <ID>LongMethod:ReliabilityActivityLogFormatter.kt:ReliabilityActivityLogFormatter$fun configEntry: ActivityLogEntry</ID>
+    <ID>LongMethod:ScanRecordCompat.kt:ScanRecordCompat.Companion$fun parseFromBytes: ScanRecordCompat?</ID>
     <ID>LongMethod:ScanRecordParser.kt:ScanRecordParser$private fun getAdvertisementData: String?</ID>
     <ID>LongMethod:ScanRecordParser.kt:ScanRecordParser$private fun getAppearanceValueDescriptionFromValue: String</ID>
     <ID>LongMethod:ScanRecordParser.kt:ScanRecordParser$private fun getSchemeNameStringFromValue: String</ID>
     <ID>LongMethod:Screens.kt:@Composable private fun DeviceSelectScreen</ID>
     <ID>LongMethod:Screens.kt:@Composable private fun ExpandableRoundCard</ID>
     <ID>LongMethod:Screens.kt:@Composable private fun TestRunReliabilityHeader</ID>
-    <ID>LongMethod:Screens.kt:@OptIn(ExperimentalFoundationApi::class) @Composable private fun ConfigTextField</ID>
     <ID>LongMethod:Screens.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun StressTestApp</ID>
     <ID>LongMethod:Screens.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable private fun ConfigurationScreen</ID>
     <ID>LongMethod:Screens.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable private fun DropdownField</ID>
@@ -400,6 +426,8 @@
     <ID>LongMethod:StressTestViewModel.kt:StressTestViewModel$private fun applyConfiguration</ID>
     <ID>LongMethod:StressTestViewModel.kt:StressTestViewModel$private fun buildParamsOrError: Pair&lt;TestParams?, String?&gt;</ID>
     <ID>LongMethod:TagDataFragment.kt:TagDataFragment$private fun setupDataObservers</ID>
+    <ID>LongMethod:TagDataFragment.kt:TagDataFragment$private fun setupScheduleLedResultListeners</ID>
+    <ID>LongMethod:ThroughputActivity.kt:ThroughputActivity.GattProcessor$override fun onServicesDiscovered</ID>
     <ID>LongMethod:ThroughputActivity.kt:ThroughputActivity.GattProcessor$private fun processNextCommand</ID>
     <ID>LongMethod:ThroughputUtils.kt:ThroughputUtils$fun sendEvent</ID>
     <ID>LongMethod:TlmValidator.kt:TlmValidator$fun validate</ID>
@@ -419,6 +447,8 @@
     <ID>LoopWithTooManyJumpStatements:BleAdvertisementStructure.kt:BleAdvertisementStructure.Companion$while</ID>
     <ID>LoopWithTooManyJumpStatements:BleDeviceScanner.kt:BleDeviceScanner.Companion$while</ID>
     <ID>LoopWithTooManyJumpStatements:BleGattDiscovery.kt:BleGattDiscovery$for</ID>
+    <ID>LoopWithTooManyJumpStatements:BleStressEngine.kt:BleStressEngine$while</ID>
+    <ID>LoopWithTooManyJumpStatements:CertificateViewModel.kt:CertificateViewModel$for</ID>
     <ID>LoopWithTooManyJumpStatements:ChannelSoundingActivity.kt:ChannelSoundingActivity$while</ID>
     <ID>LoopWithTooManyJumpStatements:EnergyHarvestingBluetoothService.kt:EnergyHarvestingBluetoothService$while</ID>
     <ID>LoopWithTooManyJumpStatements:EslDemoViewModel.kt:EslDemoViewModel$while</ID>
@@ -437,6 +467,7 @@
     <ID>MagicNumber:ActivityLogRepository.kt:ActivityLogRepository$10</ID>
     <ID>MagicNumber:ActivityLogRepository.kt:ActivityLogRepository$11</ID>
     <ID>MagicNumber:ActivityLogRepository.kt:ActivityLogRepository$5</ID>
+    <ID>MagicNumber:AdvancedControlsState.kt:AdvancedCharOption$8</ID>
     <ID>MagicNumber:AdvertiserConfigActivity.kt:AdvertiserConfigActivity$12f</ID>
     <ID>MagicNumber:AdvertiserConfigActivity.kt:AdvertiserConfigActivity$14f</ID>
     <ID>MagicNumber:AdvertiserConfigActivity.kt:AdvertiserConfigActivity$3</ID>
@@ -454,6 +485,7 @@
     <ID>MagicNumber:AdvertiserViewModel.kt:AdvertiserViewModel.&lt;no name provided&gt;$1000</ID>
     <ID>MagicNumber:AltBeacon.kt:AltBeacon$26</ID>
     <ID>MagicNumber:BaseActivity.kt:BaseActivity$5000</ID>
+    <ID>MagicNumber:BaseAlertDialog.kt:BaseAlertDialog$0.78f</ID>
     <ID>MagicNumber:BaseDemoActivity.kt:BaseDemoActivity$5000</ID>
     <ID>MagicNumber:BaseDialogFragment.kt:BaseDialogFragment$0.85f</ID>
     <ID>MagicNumber:BaseDialogFragment.kt:BaseDialogFragment$5000</ID>
@@ -543,12 +575,13 @@
     <ID>MagicNumber:CBAPPlusPasskey.kt:CBAPPlusPasskey$8</ID>
     <ID>MagicNumber:CbapCertificateDetails.kt:CbapCertificateDetails$16</ID>
     <ID>MagicNumber:CbapDemoActivity.kt:CbapDemoActivity$700</ID>
-    <ID>MagicNumber:CbapDemoActivity.kt:CbapDemoActivity.&lt;no name provided&gt;$999999</ID>
+    <ID>MagicNumber:CbapDemoActivity.kt:CbapDemoActivity.&lt;no name provided&gt;$4000</ID>
     <ID>MagicNumber:CentralBleManager.kt:CentralBleManager.Session$3</ID>
     <ID>MagicNumber:CentralBleManager.kt:CentralBleManager.Session$400</ID>
     <ID>MagicNumber:CentralBleManager.kt:CentralBleManager.Session$800</ID>
     <ID>MagicNumber:CertificateViewModel.kt:CertificateViewModel$3</ID>
     <ID>MagicNumber:CertificateViewModel.kt:CertificateViewModel$4</ID>
+    <ID>MagicNumber:CertificatesAdapter.kt:CertificatesAdapter.VH$0.4f</ID>
     <ID>MagicNumber:ChannelSoundingActivity.kt:ChannelSoundingActivity$0.3f</ID>
     <ID>MagicNumber:ChannelSoundingActivity.kt:ChannelSoundingActivity$0.55f</ID>
     <ID>MagicNumber:ChannelSoundingActivity.kt:ChannelSoundingActivity$0.85f</ID>
@@ -1242,6 +1275,7 @@
     <ID>MagicNumber:HealthThermometerActivity.kt:HealthThermometerActivity$0.55f</ID>
     <ID>MagicNumber:HealthThermometerActivity.kt:HealthThermometerActivity$0.85f</ID>
     <ID>MagicNumber:HidableBottomNavigationView.kt:HidableBottomNavigationView$150</ID>
+    <ID>MagicNumber:HomeFragment.kt:HomeFragment$4000</ID>
     <ID>MagicNumber:HomeFragment.kt:HomeFragment$8</ID>
     <ID>MagicNumber:HueBackgroundView.kt:HueBackgroundView$359</ID>
     <ID>MagicNumber:IBeaconInfo.kt:IBeaconInfo.Companion$0x15</ID>
@@ -1421,7 +1455,6 @@
     <ID>MagicNumber:RangeTestActivity.kt:RangeTestActivity$1000</ID>
     <ID>MagicNumber:RangeTestActivity.kt:RangeTestActivity$5000</ID>
     <ID>MagicNumber:RangeTestActivity.kt:RangeTestActivity.GattProcessor$0xFF</ID>
-    <ID>MagicNumber:RangeTestActivity.kt:RangeTestActivity.GattProcessor$19</ID>
     <ID>MagicNumber:RangeTestActivity.kt:RangeTestActivity.GattProcessor$3</ID>
     <ID>MagicNumber:RangeTestActivity.kt:RangeTestActivity.GattProcessor$8</ID>
     <ID>MagicNumber:RangeTestFragment.kt:RangeTestFragment$0.1f</ID>
@@ -1873,6 +1906,7 @@
     <ID>MagicNumber:SpeedView.kt:SpeedView$7</ID>
     <ID>MagicNumber:SpeedView.kt:SpeedView$8</ID>
     <ID>MagicNumber:SpeedView.kt:SpeedView$9</ID>
+    <ID>MagicNumber:StressTestViewModel.kt:StressTestViewModel$251L</ID>
     <ID>MagicNumber:StringUtils.kt:StringUtils$16u</ID>
     <ID>MagicNumber:TagInfo.kt:TagInfo.Companion$17</ID>
     <ID>MagicNumber:TagInfo.kt:TagInfo.Companion$4</ID>
@@ -2007,15 +2041,25 @@
     <ID>MatchingDeclarationName:SwipeToDeleteCallbackListener.kt:SwipeToDeleteCallback : SimpleCallback</ID>
     <ID>MatchingDeclarationName:sensorsResponse.kt:SensorsResponse</ID>
     <ID>MaxLineLength:AWSIOTDemoActivity.kt:AWSIOTDemoActivity$// DynamicToast.make(this, getString(R.string.file_selection_cancelled), Toast.LENGTH_SHORT).show()</ID>
-    <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$GattCharacteristic.WifiCommissioningNotify -&gt; "- ${WifiCommissioningLogValueDecoder.characteristicShortUuid(characteristic.uuid)}"</ID>
-    <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$GattCharacteristic.WifiCommissioningRead -&gt; "- ${WifiCommissioningLogValueDecoder.characteristicShortUuid(characteristic.uuid)}"</ID>
-    <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$GattCharacteristic.WifiCommissioningWrite -&gt; "- ${WifiCommissioningLogValueDecoder.characteristicShortUuid(characteristic.uuid)}"</ID>
+    <ID>MaxLineLength:AWSIOTDemoActivity.kt:AWSIOTDemoActivity$fun</ID>
+    <ID>MaxLineLength:ActivityLogListAdapter.kt:ActivityLogListAdapter$class</ID>
+    <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$detailLines.add(context.getString(R.string.activity_log_range_test_packets_sent_label, primaryCount))</ID>
+    <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$notificationValueLabel(characteristic.uuid, value, characteristic.service.uuid)?.let { detailParts.add(it) }</ID>
     <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$notificationValueLabel(log.characteristicUuid, log.dataValue, resolveServiceUuid(log))?.let { detailLines.add(it) }</ID>
-    <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$private</ID>
+    <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$private fun isCccdIndicationValue: Boolean</ID>
+    <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$private fun isCccdNotificationValue: Boolean</ID>
+    <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$private fun isThunderboardDigital: Boolean</ID>
+    <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$private fun isThunderboardRgbLeds: Boolean</ID>
     <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$readResponseValueLabel(characteristic.uuid, value, characteristic.service.uuid)?.let { detailParts.add(it) }</ID>
     <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$readResponseValueLabel(log.characteristicUuid, log.dataValue, resolveServiceUuid(log))?.let { detailLines.add(it) }</ID>
-    <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$val</ID>
+    <ID>MaxLineLength:ActivityLogMessageFormatter.kt:ActivityLogMessageFormatter$}</ID>
+    <ID>MaxLineLength:ActivityLogModule.kt:ActivityLogModule$fun</ID>
+    <ID>MaxLineLength:ActivityLogRepository.kt:ActivityLogRepository$)</ID>
+    <ID>MaxLineLength:ActivityLogRepository.kt:ActivityLogRepository$addCustomEntry(sessionKey, matterLogFormatter.createAirQualityReadCommandResponseEntry(command, result, state))</ID>
+    <ID>MaxLineLength:ActivityLogRepository.kt:ActivityLogRepository$addCustomEntry(sessionKey, matterLogFormatter.createRangeHoodFanCommandResponseEntry(command, result, state))</ID>
+    <ID>MaxLineLength:ActivityLogRepository.kt:ActivityLogRepository$private fun snapshotCustomEntries: List&lt;ActivityLogEntry&gt;</ID>
     <ID>MaxLineLength:ActivityLogViewModel.kt:ActivityLogViewModel$repository.clearRangeTestBucket(session, bucket, repository.getRangeTestDeviceAddresses(session, bucket))</ID>
+    <ID>MaxLineLength:AdvancedControlsState.kt:AdvancedCharOption$fun</ID>
     <ID>MaxLineLength:Advertiser.kt:Advertiser$advertiser.startAdvertisingSet(settings, advData, scanRespData, null, null, duration, events, callback)</ID>
     <ID>MaxLineLength:AdvertiserAdapter.kt:AdvertiserAdapter$withAdapterPositionCheck(holder) { itemClickListener.onEditClick(adapterPosition, items[adapterPosition]) }</ID>
     <ID>MaxLineLength:AdvertiserAdapter.kt:AdvertiserAdapter.ViewHolder$addView(advertiserDetailContainer.rootView,LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)</ID>
@@ -2050,56 +2094,62 @@
     <ID>MaxLineLength:AdvertiserService.kt:AdvertiserService$val serviceChannel = NotificationChannel(CHANNEL_ID, "Advertiser Service Channel", NotificationManager.IMPORTANCE_DEFAULT)</ID>
     <ID>MaxLineLength:AdvertiserViewModel.kt:AdvertiserViewModel$private val _advertisers: MutableLiveData&lt;ArrayList&lt;Advertiser&gt;&gt; = MutableLiveData(advertiserStorage.loadAdvertiserList())</ID>
     <ID>MaxLineLength:BLEUtils.kt:BLEUtils$fun</ID>
-    <ID>MaxLineLength:BaseActivity.kt:BaseActivity$BLUETOOTH_ADVERTISE_PERMISSION_REQUEST_CODE</ID>
-    <ID>MaxLineLength:BaseActivity.kt:BaseActivity$BLUETOOTH_CONNECT_PERMISSION_REQUEST_CODE</ID>
-    <ID>MaxLineLength:BaseActivity.kt:BaseActivity$BLUETOOTH_SCAN_PERMISSION_REQUEST_CODE</ID>
-    <ID>MaxLineLength:BaseActivity.kt:BaseActivity$LOCATION_PERMISSION_REQUEST_CODE</ID>
-    <ID>MaxLineLength:BaseActivity.kt:BaseActivity$WRITE_EXTERNAL_STORAGE_REQUEST_CODE</ID>
     <ID>MaxLineLength:BaseDialogFragment.kt:BaseDialogFragment$val imm: InputMethodManager = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager</ID>
     <ID>MaxLineLength:Bit.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
     <ID>MaxLineLength:BitField.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
     <ID>MaxLineLength:BitFieldView.kt:BitFieldView.&lt;no name provided&gt;$// After each spinner selection bits are prepared for characteristic write - value array is updated with selected value</ID>
-    <ID>MaxLineLength:BlinkyActivity.kt:BlinkyActivity.GattCommand$private</ID>
+    <ID>MaxLineLength:BleGattDiscovery.kt:BleGattDiscovery$private fun BluetoothGattCharacteristic.canRead: Boolean</ID>
     <ID>MaxLineLength:BlinkyActivity.kt:BlinkyActivity.GattProcessor$BLEUtils.setNotificationForCharacteristic(gatt, gattService, gattCharacteristic, Notifications.NOTIFY)</ID>
-    <ID>MaxLineLength:BlinkyActivity.kt:BlinkyActivity.GattProcessor$override</ID>
-    <ID>MaxLineLength:BluetoothDeviceInfo.kt:BluetoothDeviceInfo$return device == other.device &amp;&amp; isOfInterest == other.isOfInterest &amp;&amp; isNotOfInterest == other.isNotOfInterest &amp;&amp; serviceDiscoveryFailed == other.serviceDiscoveryFailed</ID>
+    <ID>MaxLineLength:BluetoothDeviceInfo.kt:BluetoothDeviceInfo$return</ID>
     <ID>MaxLineLength:BluetoothEnableBar.kt:BluetoothEnableBar$Timber.i("BluetoothEnableBar: changeEnableBluetoothAdapterToConnecting() called, bar is now showing connecting state.")</ID>
     <ID>MaxLineLength:BluetoothGattServicesCreator.kt:BluetoothGattServicesCreator.Companion$val bluetoothGattCharacteristic = BluetoothGattCharacteristic(characteristic.uuid?.getAs128BitUuid(), characteristic.getBluetoothGattProperties(), characteristic.getBluetoothGattPermissions())</ID>
     <ID>MaxLineLength:BluetoothGattServicesCreator.kt:BluetoothGattServicesCreator.Companion$val bluetoothGattDescriptor = BluetoothGattDescriptor(descriptor.uuid?.getAs128BitUuid(), descriptor.getBluetoothGattPermissions())</ID>
     <ID>MaxLineLength:BluetoothGattServicesCreator.kt:BluetoothGattServicesCreator.Companion$val bluetoothGattService = BluetoothGattService(service.uuid?.getAs128BitUuid(), service.type.getBluetoothGattServiceType())</ID>
-    <ID>MaxLineLength:BluetoothLEGatt.kt:BluetoothLEGatt$scanTimeoutFuture = SYNCHRONIZED_GATT_ACCESS_EXECUTOR.schedule(gattScanTimeout, SCAN_CONNECTION_TIMEOUT.toLong(), TimeUnit.MILLISECONDS)</ID>
-    <ID>MaxLineLength:BluetoothService.kt:BluetoothService$&amp;&amp;</ID>
+    <ID>MaxLineLength:BluetoothLEGatt.kt:BluetoothLEGatt$SYNCHRONIZED_GATT_ACCESS_EXECUTOR.schedule(gattScanTimeout, SCAN_CONNECTION_TIMEOUT.toLong(), TimeUnit.MILLISECONDS)</ID>
     <ID>MaxLineLength:BluetoothService.kt:BluetoothService$*</ID>
     <ID>MaxLineLength:BluetoothService.kt:BluetoothService$// --- GATT-server debug connection notification (disabled; uncomment imports/constants, onCreate/onDestroy, and the large block before closeGattServerNotification) ---</ID>
     <ID>MaxLineLength:BluetoothService.kt:BluetoothService$// // .addAction(buildAction(getString(R.string.notification_button_yes_and_open), getYesAndOpenPendingIntent(device)))</ID>
-    <ID>MaxLineLength:BluetoothService.kt:BluetoothService$ConnectedGatts.isGattWithAddressConnected(deviceAddress)</ID>
     <ID>MaxLineLength:BluetoothService.kt:BluetoothService$SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -&gt; getString(R.string.scan_failed_application_registration_failed)</ID>
+    <ID>MaxLineLength:BluetoothService.kt:BluetoothService$bluetoothManager.getConnectionState(connectedGatt?.device, BluetoothProfile.GATT) == BluetoothProfile.STATE_CONNECTED</ID>
     <ID>MaxLineLength:BluetoothService.kt:BluetoothService$extraCallback?.onConnectionStateChange(connectedGatt, BluetoothGatt.GATT_FAILURE, BluetoothProfile.STATE_DISCONNECTED)</ID>
-    <ID>MaxLineLength:BluetoothService.kt:BluetoothService.&lt;no name provided&gt;$Timber.d("[BluetoothService] onConnectionStateChange - device: ${gatt.device.address}, status: $status, newState: $newState")</ID>
+    <ID>MaxLineLength:BluetoothService.kt:BluetoothService$fun areNotificationOn: Boolean</ID>
+    <ID>MaxLineLength:BluetoothService.kt:BluetoothService$fun getClientsToIndicate: Collection&lt;BluetoothDevice&gt;</ID>
+    <ID>MaxLineLength:BluetoothService.kt:BluetoothService$fun getClientsToNotify: Collection&lt;BluetoothDevice&gt;</ID>
+    <ID>MaxLineLength:BluetoothService.kt:BluetoothService.&lt;no name provided&gt;$"[BluetoothService] onConnectionStateChange - device: ${gatt.device.address}, status: $status, newState: $newState"</ID>
     <ID>MaxLineLength:BluetoothService.kt:BluetoothService.&lt;no name provided&gt;$Timber.d("onConnectionStateChange(): gatt device = ${gatt.device.address}, status = $status, newState = $newState")</ID>
     <ID>MaxLineLength:BluetoothService.kt:BluetoothService.&lt;no name provided&gt;$Timber.i("[BluetoothService] GATT_SUCCESS &amp; STATE_CONNECTED - adding to ConnectedGatts for ${gatt.device.address}")</ID>
     <ID>MaxLineLength:BluetoothUuid.kt:BluetoothUuid$require(!(length != UUID_BYTES_16_BIT &amp;&amp; length != UUID_BYTES_32_BIT &amp;&amp; length != UUID_BYTES_128_BIT)) { "uuidBytes length invalid - $length" }</ID>
     <ID>MaxLineLength:BluetoothXmlParser.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
     <ID>MaxLineLength:BrowserFragment.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
     <ID>MaxLineLength:BrowserFragment.kt:BrowserFragment$// Toast.makeText(requireContext(), getFailedConnectingToDeviceMessage(deviceName, status), Toast.LENGTH_LONG).show()</ID>
+    <ID>MaxLineLength:BrowserFragment.kt:BrowserFragment$// Toast.makeText(requireContext(), getString(R.string.bluetooth_permissions_denied), Toast.LENGTH_SHORT).show()</ID>
     <ID>MaxLineLength:BrowserFragment.kt:BrowserFragment$// Toast.makeText(requireContext(), getString(R.string.location_permission_denied), Toast.LENGTH_SHORT).show()</ID>
-    <ID>MaxLineLength:BrowserFragment.kt:BrowserFragment$//Toast.makeText(requireContext(), getString(R.string.bluetooth_permissions_denied), Toast.LENGTH_SHORT).show()</ID>
+    <ID>MaxLineLength:BrowserFragment.kt:BrowserFragment$private</ID>
     <ID>MaxLineLength:BrowserFragment.kt:BrowserFragment$val deviceName = if (TextUtils.isEmpty(gatt.device.name)) getString(R.string.not_advertising_shortcut) else gatt.device.name</ID>
-    <ID>MaxLineLength:BrowserFragment.kt:BrowserFragment.&lt;no name provided&gt;$/* Toast.makeText(requireContext(), getString(R.string.toast_connection_timed_out), Toast.LENGTH_SHORT).show()*/</ID>
+    <ID>MaxLineLength:BrowserFragment.kt:BrowserFragment.&lt;no name provided&gt;$// Toast.makeText(requireContext(), getString(R.string.toast_connection_timed_out), Toast.LENGTH_SHORT).show()</ID>
     <ID>MaxLineLength:BrowserFragment.kt:BrowserFragment.&lt;no name provided&gt;$viewModel.setDeviceConnectionState(position, connectionState = BluetoothDeviceInfo.ConnectionState.CONNECTING)</ID>
     <ID>MaxLineLength:BrowserFragment.kt:BrowserFragment.&lt;no name provided&gt;$viewModel.setDeviceConnectionState(position, connectionState = BluetoothDeviceInfo.ConnectionState.DISCONNECTED)</ID>
     <ID>MaxLineLength:CBAPGattService.kt:CBAPGattService$constructor</ID>
     <ID>MaxLineLength:CBAPPlusCertificate.kt:CBAPPlusCertificate$"[CBAP] Local materials factory=${factory.size} batch=${batch.size} device=${device.size} root=${root?.size ?: 0}"</ID>
+    <ID>MaxLineLength:CentralBleManager.kt:CentralBleManager.Session$private fun acceptCertificate: Boolean</ID>
     <ID>MaxLineLength:CentralBleManager.kt:CentralBleManager.Session.&lt;no name provided&gt;$log("${target.name} status 0x08 Insufficient Authorization. Treating this as a bonded reconnect.")</ID>
+    <ID>MaxLineLength:CertificateImport.kt:CertificateChecker$return "Batch certificate is not issued by the default factory certificate\nPlease import proper certificate."</ID>
+    <ID>MaxLineLength:CertificateImport.kt:CertificateChecker$return "Default batch certificate is not issued by this factory certificate\nPlease import proper certificate."</ID>
+    <ID>MaxLineLength:CertificateImport.kt:CertificateChecker$return "Default device certificate is not issued by this batch certificate\nPlease import proper certificate."</ID>
+    <ID>MaxLineLength:CertificateImport.kt:CertificateChecker$return "Default factory certificate is not issued by this root certificate\nPlease import proper certificate."</ID>
+    <ID>MaxLineLength:CertificateImport.kt:CertificateChecker$return "Device certificate does not match the default private key\nPlease import proper certificate."</ID>
+    <ID>MaxLineLength:CertificateImport.kt:CertificateChecker$return "Device certificate is not issued by the default batch certificate\nPlease import proper certificate."</ID>
+    <ID>MaxLineLength:CertificateImport.kt:CertificateChecker$return "Factory certificate is not issued by the default root certificate\nPlease import proper certificate."</ID>
     <ID>MaxLineLength:CertificateRepository.kt:CertificateRepository$Timber.d("[Repo] row: type=%s uri=%s name=%s isDefault=%s ts=%d", e.type, e.uri, e.name, e.isDefault, e.timestamp)</ID>
-    <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$CustomToastManager.showError(this@ChannelSoundingActivity,getString(R.string.channel_sounding_measurements_near_range),2000)</ID>
-    <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$Timber.tag(TAG).d("CS Filter-only change detected - no session restart needed, filter applied immediately (freq=$newFrequency, duration=$newDuration)")</ID>
-    <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$Timber.tag(TAG).d("CS Frequency/duration changed (freq: $lastAppliedFrequency-&gt;$newFrequency, duration: $lastAppliedDuration-&gt;$newDuration) - session restart required")</ID>
+    <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$"CS Filter-only change detected - no session restart needed, filter applied immediately (freq=$newFrequency, duration=$newDuration)"</ID>
+    <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$"CS Frequency/duration changed (freq: $lastAppliedFrequency-&gt;$newFrequency, duration: $lastAppliedDuration-&gt;$newDuration) - session restart required"</ID>
+    <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$)</ID>
     <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$Timber.tag(TAG).d("CS Session started - tracking freq=$lastAppliedFrequency, duration=$lastAppliedDuration")</ID>
+    <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$Timber.tag(TAG).d("CS Stall monitor: time since last measurement = ${timeSinceLastMeasurement}ms")</ID>
     <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$Timber.tag(TAG).d("CS handleStartStopMenuClick: sessionState=$currentSessionState, measurementState=$currentMeasurementState")</ID>
-    <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$Timber.tag(TAG).d("CS_DBG_028 BLE connection state check: device=${device.address}, state=$connectionState, isConnected=$isConnected")</ID>
+    <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$binding.poorSignalMessage.text = getString(R.string.channel_sounding_poor_signal)</ID>
     <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$if</ID>
-    <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$text = getString(R.string.channel_sounding_chart_x_axis_label) + " vs " + getString(R.string.channel_sounding_chart_y_axis_label)</ID>
+    <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$private fun resolveLogDeviceAddress: String?</ID>
     <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity$timeSinceLastHigh &gt;= HIGH_CONFIDENCE_WAITING_TOAST_THRESHOLD_MS &amp;&amp; !showedWaitingToastInCurrentWindow</ID>
     <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity.&lt;no name provided&gt;$Timber.tag(TAG).d("CS Skipping auto-start after bonding - session already in progress: $currentState")</ID>
     <ID>MaxLineLength:ChannelSoundingActivity.kt:ChannelSoundingActivity.&lt;no name provided&gt;$Timber.tag(TAG).e("CS_DBG_001 BOND_NONE -&gt; showConnectionLostDialog (ChannelSoundingActivity bond state)")</ID>
@@ -2119,6 +2169,8 @@
     <ID>MaxLineLength:ChannelSoundingDistanceMeasurementViewModel.kt:ChannelSoundingDistanceMeasurementViewModel$val downloadsDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)</ID>
     <ID>MaxLineLength:ChannelSoundingDistanceMeasurementViewModel.kt:ChannelSoundingDistanceMeasurementViewModel$writer.write("sample_number,timestamp_ms,raw_distance_m,raw_distance_mm,confidence,confidence_level")</ID>
     <ID>MaxLineLength:ChannelSoundingDistanceMeasurementViewModel.kt:ChannelSoundingDistanceMeasurementViewModel.&lt;no name provided&gt;$Timber.tag(TAG).d("CS_DBG_012 onStop callback received, reason=$reason ($reasonName), isRecoverable=$isRecoverable, ignoreStopCallbacks=$ignoreStopCallbacks")</ID>
+    <ID>MaxLineLength:ChannelSoundingLogValueDecoder.kt:ChannelSoundingLogValueDecoder$fun oobPsmCharacteristicLabel: String</ID>
+    <ID>MaxLineLength:ChannelSoundingLogValueDecoder.kt:ChannelSoundingLogValueDecoder$fun oobServiceLabel: String</ID>
     <ID>MaxLineLength:ChannelSoundingModeDialog.kt:ChannelSoundingModeDialog$// Full window width so layout_constraintWidth_percent on the card is 90% of screen, not of the default 85% dialog width.</ID>
     <ID>MaxLineLength:Characteristic.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
     <ID>MaxLineLength:Characteristic.kt:Characteristic$if (value.contains(Property.Type.AUTHENTICATED)) result = result or BluetoothGattCharacteristic.PERMISSION_READ_ENCRYPTED_MITM</ID>
@@ -2128,6 +2180,7 @@
     <ID>MaxLineLength:CharacteristicItemContainer.kt:CharacteristicItemContainer$if</ID>
     <ID>MaxLineLength:CharacteristicWriteDialog.kt:CharacteristicWriteDialog$CustomToastManager.show(requireContext(), getString(R.string.You_cannot_send_empty_value_to_charac), 5000)</ID>
     <ID>MaxLineLength:CharacteristicWriteDialog.kt:CharacteristicWriteDialog$CustomToastManager.show(requireContext(), getString(R.string.characteristic_dialog_invalid_out_of_range), 5000)</ID>
+    <ID>MaxLineLength:ChatMessagesAdapter.kt:ChatMessagesAdapter.Diff$)</ID>
     <ID>MaxLineLength:ChildrenItemTestInfo.kt:ChildrenItemTestInfo$if</ID>
     <ID>MaxLineLength:ChildrenItemTestInfo.kt:ChildrenItemTestInfo$valueErrorLog?.append("(")?.append(testingTime + (endTimeTest - startTimeTest))?.append("ms;")?.append(acceptableTime)?.append(Common.TIME_OUT_NOTIFICATION_INDICATE_TEST)?.append("ms")?.append(")")</ID>
     <ID>MaxLineLength:ChildrenItemTestInfo.kt:ChildrenItemTestInfo$valueErrorLog?.append("Test 1: ")?.append(lstValueItemTest[0])?.append(";Test 2: ")?.append(lstValueItemTest[0])</ID>
@@ -2144,16 +2197,17 @@
     <ID>MaxLineLength:CommonUUID.kt:CommonUUID.Characteristic$IOP_TEST_PHASE3_CLIENT_SUPPORT_FEATURES : Characteristic</ID>
     <ID>MaxLineLength:CommonUUID.kt:CommonUUID.Characteristic$IOP_TEST_SECURITY_AUTHENTICATION : Characteristic</ID>
     <ID>MaxLineLength:CommonUUID.kt:CommonUUID.Characteristic$IOP_TEST_SERVICE_CHANGED_INDICATION : Characteristic</ID>
+    <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity$)</ID>
     <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity$Timber.tag(TAG).d("Forcing service discovery (force=$forceRediscover, servicesSize=${currentGatt.services?.size ?: 0}).")</ID>
     <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity$Timber.tag(TAG).i("Scheduling Light characteristic retry (attempt ${lightInitAttempts + 1}/$maxLightInitAttempts)")</ID>
-    <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity$Timber.tag(TAG).i("Scheduling service rediscovery attempt #$serviceDiscoveryAttempts in ${serviceRediscoveryDelayMs}ms (reason: $reason)")</ID>
     <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity$Timber.tag(TAG).w("Light characteristic read failed with status=$status (attempt $lightInitAttempts/$maxLightInitAttempts)")</ID>
     <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity$println("ConnectedLightingScreen ConnectedLightingActivity onCharacteristicUpdate: TriggerSource: $value")</ID>
+    <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity.&lt;no name provided&gt;$"ConnectedLightingActivity onCharacteristicRead: " + UuidUtils.getUuidText(characteristic.uuid) + " status: " + status</ID>
     <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity.&lt;no name provided&gt;$Timber.tag(TAG).i("Read not permitted for ${UuidUtils.getUuidText(characteristic.uuid)}, continuing gracefully")</ID>
     <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity.&lt;no name provided&gt;$Timber.tag(TAG).w("Characteristic read failed: ${UuidUtils.getUuidText(characteristic.uuid)} status: $status")</ID>
+    <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity.&lt;no name provided&gt;$Timber.tag(TAG).w("Failed to initiate SourceAddress read, setting up notifications directly")</ID>
     <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity.&lt;no name provided&gt;$Timber.tag(TAG).w("TriggerSource read failed (status=$status), skipping SourceAddress and setting up notifications")</ID>
-    <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity.&lt;no name provided&gt;$override</ID>
-    <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity.&lt;no name provided&gt;$println("ConnectedLightingActivity onCharacteristicRead: " + UuidUtils.getUuidText(characteristic.uuid) + " status: " + status)</ID>
+    <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity.&lt;no name provided&gt;$activityLogGattRequestLogger.logEnableNotificationsRequest(connectionAddress, gatt, sourceAddressChar)</ID>
     <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity.&lt;no name provided&gt;$scheduleServiceRediscovery(gatt, reason = "Light characteristic missing in service ${gattService?.name}")</ID>
     <ID>MaxLineLength:ConnectedLightingActivity.kt:ConnectedLightingActivity.&lt;no name provided&gt;$val sourceAddressChar = characteristic.service.getCharacteristic(GattCharacteristic.SourceAddress.uuid)</ID>
     <ID>MaxLineLength:ConnectedLightingFragment.kt:ConnectedLightingFragment$println("ConnectedLightingScreen showLightState: lightOn=$lightOn, trigger=$triggerSource, gatt=${gattService?.name}")</ID>
@@ -2161,9 +2215,7 @@
     <ID>MaxLineLength:ConnectionsAdapter.kt:ConnectionsAdapter.ConnectionViewHolder$tvInterval.text = itemView.context.getString(R.string.unit_value_ms, viewState.intervalNanos / 1_000_000)</ID>
     <ID>MaxLineLength:Consts.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
     <ID>MaxLineLength:Converters.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
-    <ID>MaxLineLength:DebugModeDeviceAdapter.kt:DebugModeDeviceAdapter$private</ID>
     <ID>MaxLineLength:DebugModeDeviceAdapter.kt:DebugModeDeviceAdapter.ViewHolder$(voltageValue / 1000).toString() + " " + context.getString(R.string.beacon_details_dialog_unit_volts)</ID>
-    <ID>MaxLineLength:DebugModeDeviceAdapter.kt:DebugModeDeviceAdapter.ViewHolder$if</ID>
     <ID>MaxLineLength:DebugModeDeviceAdapter.kt:DebugModeDeviceAdapter.ViewHolder$if (TextUtils.isEmpty(eddystoneTlm)) context.getString(R.string.beacon_details_dialog_unknown_value) else eddystoneTlm</ID>
     <ID>MaxLineLength:DebugModeDeviceAdapter.kt:DebugModeDeviceAdapter.ViewHolder$if (TextUtils.isEmpty(eddystoneUrl)) context.getString(R.string.beacon_details_dialog_unknown_value) else eddystoneUrl</ID>
     <ID>MaxLineLength:DebugModeDeviceAdapter.kt:DebugModeDeviceAdapter.ViewHolder$if (isEhSensor(newInfo) || !newInfo.isConnectable) R.string.non_connectible else R.string.connectible</ID>
@@ -2190,18 +2242,19 @@
     <ID>MaxLineLength:DeviceInformationDialog.kt:DeviceInformationDialog$DisplayMetrics.DENSITY_TV, DisplayMetrics.DENSITY_HIGH -&gt; requireContext().getString(R.string.device_information_hdpi)</ID>
     <ID>MaxLineLength:DeviceInformationDialog.kt:DeviceInformationDialog$if</ID>
     <ID>MaxLineLength:DeviceServicesActivity.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
+    <ID>MaxLineLength:DeviceServicesActivity.kt:DeviceServicesActivity$// this onclicklistener prevents services and characteristics from user interaction before ui is loaded</ID>
     <ID>MaxLineLength:DeviceServicesActivity.kt:DeviceServicesActivity$Timber.i("onServicesDiscovered(): service UUID = ${service.uuid}, char count = ${service.characteristics.size}")</ID>
-    <ID>MaxLineLength:DeviceServicesActivity.kt:DeviceServicesActivity$scanFragmentViewModel.setDeviceConnectionState(devicesAdapterRecyclerViewItemPos, connectionState = BluetoothDeviceInfo.ConnectionState.DISCONNECTED)</ID>
-    <ID>MaxLineLength:DeviceServicesActivity.kt:DeviceServicesActivity$setOnClickListener { /* this onclicklistener prevents services and characteristics from user interaction before ui is loaded*/ }</ID>
+    <ID>MaxLineLength:DeviceServicesActivity.kt:DeviceServicesActivity$override fun isLogHostDeviceConnected: Boolean</ID>
+    <ID>MaxLineLength:DeviceServicesActivity.kt:DeviceServicesActivity$private fun hasOtaFileCorrectExtension: Boolean</ID>
     <ID>MaxLineLength:DigitalKeyGattSubscription.kt:DigitalKeyGattSubscription$* @param resolved Result from [DigitalKeyGattResolver.resolve] on the same discovery pass (required for reliability).</ID>
     <ID>MaxLineLength:DishwasherViewModel.kt:DishwasherViewModel$val</ID>
     <ID>MaxLineLength:DishwasherViewModel.kt:DishwasherViewModel.&lt;no name provided&gt;$override</ID>
-    <ID>MaxLineLength:EVFragment.kt:EVFragment$c</ID>
+    <ID>MaxLineLength:EVFragment.kt:EVFragment.&lt;no name provided&gt;$Timber.d("changeToMode onSuccess status=$status text=${statusText.orElse("")} newModeId=$modeId")</ID>
     <ID>MaxLineLength:EVFragment.kt:EVFragment.&lt;no name provided&gt;$override</ID>
     <ID>MaxLineLength:EVFragment.kt:EVFragment.&lt;no name provided&gt;$println("EVSE changeToMode success newModeId=$modeId status=$status message=${statusText.orElse("")}")</ID>
+    <ID>MaxLineLength:EVFragment.kt:EVFragment.&lt;no name provided&gt;$val m = opt.javaClass.methods.firstOrNull { it.name.startsWith("getMode") }</ID>
     <ID>MaxLineLength:EVScreen.kt:/*if (remainingSeconds &gt; 0) { val mins = remainingSeconds / 60 val hrs = mins / 60 val remMins = mins % 60 val timeStr = if (hrs &gt; 0) String.format(Locale.getDefault(), "%dh %02dm", hrs, remMins) else String.format(Locale.getDefault(), "%dm", remMins) Text( timeStr, fontSize = 12.sp, color = Color.LightGray, modifier = Modifier .align(Alignment.CenterHorizontally) .offset(y = (-95).dp) ) }*/</ID>
-    <ID>MaxLineLength:EVScreen.kt:fontFamily = FontFamily(Font(R.font.stolzl_medium))</ID>
-    <ID>MaxLineLength:EVViewModel.kt:EVViewModel$fun</ID>
+    <ID>MaxLineLength:EVViewModel.kt:EVViewModel$}</ID>
     <ID>MaxLineLength:EditGattServerAdapter.kt:EditGattServerAdapter$class</ID>
     <ID>MaxLineLength:EditGattServerAdapter.kt:EditGattServerAdapter$return if (viewType == SERVICE_TYPE) EditGattServerViewHolder.create(parent, list, serviceListener) else AddServiceViewHolder.create(parent, addServiceListener)</ID>
     <ID>MaxLineLength:EditGattServerViewHolder.kt:EditGattServerViewHolder$class</ID>
@@ -2227,16 +2280,17 @@
     <ID>MaxLineLength:Engine.kt:Engine$units["org.bluetooth.unit.thermodynamic_temperature.degree_fahrenheit"] = Unit(0x00B0.toChar().toString() + "F", "Fahrenheit")</ID>
     <ID>MaxLineLength:Enumeration.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
     <ID>MaxLineLength:EnvironmentActivity.kt:EnvironmentActivity$private</ID>
+    <ID>MaxLineLength:EnvironmentActivity.kt:EnvironmentActivity$private fun isSettingsDialogVisible: Boolean</ID>
     <ID>MaxLineLength:EnvironmentControl.kt:EnvironmentControl$if</ID>
-    <ID>MaxLineLength:ErrorCodes.kt:ErrorCodes$0x10 -&gt; "The attribute type is not a supported grouping attribute as defined by a higher layer specification."</ID>
-    <ID>MaxLineLength:ErrorCodes.kt:ErrorCodes$0x86 -&gt; "Wrong type of bootloader. For example, target device has UART DFU bootloader instead of OTA bootloader installed."</ID>
     <ID>MaxLineLength:EslDemoActivity.kt:EslDemoActivity$(supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)</ID>
+    <ID>MaxLineLength:EslDemoViewModel.kt:EslDemoViewModel$fun membersOfSelectedGroup: List&lt;TagViewInfo&gt;</ID>
+    <ID>MaxLineLength:EslLogValueDecoder.kt:EslLogValueDecoder$fun formatNotifyResponseTitle: String</ID>
+    <ID>MaxLineLength:EslLogValueDecoder.kt:EslLogValueDecoder$fun isEslImageTransfer: Boolean</ID>
     <ID>MaxLineLength:Field.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
-    <ID>MaxLineLength:FilterFragment.kt:FilterFragment$seekBarRssi.seekControlText.text = "(${String.format(format, slider.values[0].toInt())}, ${String.format(format, slider.values[1].toInt())})"</ID>
+    <ID>MaxLineLength:FilterFragment.kt:FilterFragment$"(${String.format(format, slider.values[0].toInt())}, ${String.format(format, slider.values[1].toInt())})"</ID>
     <ID>MaxLineLength:FilterFragment.kt:FilterFragment$val initialBottomMargin = (bottomButtonContainer.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0</ID>
-    <ID>MaxLineLength:FilterFragment.kt:FilterFragment$viewModel.saveStartEndRssiRange("(${String.format(format, slider.values[0].toInt())}, ${String.format(format, slider.values[1].toInt())})")</ID>
-    <ID>MaxLineLength:FindHubAdvertisementDecoder.kt:FindHubAdvertisementDecoder$return</ID>
-    <ID>MaxLineLength:FragmentCharacteristicDetail.kt:FragmentCharacteristicDetail$Timber.d("Characteristic = ${mBluetoothCharact?.uuid.toString()}, instanceId = ${mBluetoothCharact?.instanceId}")</ID>
+    <ID>MaxLineLength:FindMyAdvertisementDecoder.kt:FindMyAdvertisementDecoder$private fun formatPublicKeyBits: String</ID>
+    <ID>MaxLineLength:FindMyInfo.kt:FindMyInfo.Companion$fun from: FindMyInfo?</ID>
     <ID>MaxLineLength:FragmentUtils.kt:FragmentUtils$val transaction: FragmentTransaction = fragment.requireActivity().supportFragmentManager.beginTransaction()</ID>
     <ID>MaxLineLength:GattCharacteristic.kt:GattCharacteristic$ApplicationVersion : GattCharacteristic</ID>
     <ID>MaxLineLength:GattCharacteristic.kt:GattCharacteristic$BootloaderVersion : GattCharacteristic</ID>
@@ -2274,8 +2328,9 @@
     <ID>MaxLineLength:GattStatus.kt:GattStatus.CANCEL$CANCEL</ID>
     <ID>MaxLineLength:GattStatus.kt:GattStatus.UNLIKELY_ERROR$* The attribute request that was requested has encountered an error that was unlikely, and therefore could not be completed as requested.</ID>
     <ID>MaxLineLength:GdxActivity.kt:GdxActivity$protected</ID>
-    <ID>MaxLineLength:GridAdapter.kt:GridAdapter$holder.valueTextView.text = String.format(holder.itemView.context.getString(R.string.environment_humidity_measure), item.value.toInt())</ID>
-    <ID>MaxLineLength:GridAdapter.kt:GridAdapter$holder.valueTextView.text = item.value.toString() + holder.itemView.context.getString(R.string.beacon_details_dialog_unit_degrees_celsius)</ID>
+    <ID>MaxLineLength:GdxAdapter.kt:GdxAdapter.EmissiveShaderProvider$constructor</ID>
+    <ID>MaxLineLength:GridAdapter.kt:GridAdapter$String.format(holder.itemView.context.getString(R.string.environment_humidity_measure), item.value.toInt())</ID>
+    <ID>MaxLineLength:GridAdapter.kt:GridAdapter$item.value.toString() + holder.itemView.context.getString(R.string.beacon_details_dialog_unit_degrees_celsius)</ID>
     <ID>MaxLineLength:GridAdapter.kt:GridAdapter$setLEDControl("", ledImageStatus, btnRedStatus, btnGreenStatus, btnBlueStatus, greenLEDBtn, redLEDBtn, blueLEDBtn, context)</ID>
     <ID>MaxLineLength:HealthThermometer.kt:HealthThermometer$class</ID>
     <ID>MaxLineLength:IAdvertiserConfigActivityView.kt:IAdvertiserConfigActivityView$fun onAdvertisingTypesPrepared</ID>
@@ -2287,34 +2342,34 @@
     <ID>MaxLineLength:IOPTestActivity.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$"Error Notification disable for throughput after $THROUGHPUT_NOTIFICATION_DISABLE_MAX_ATTEMPTS attempts"</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$"Notification disable for throughput failed (attempt $attempt/$THROUGHPUT_NOTIFICATION_DISABLE_MAX_ATTEMPTS), retrying"</ID>
-    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$"Run TestCase [7." + (matchChar - CommonUUID.ID_IOP_TEST_PHASE3_THROUGHPUT) + "] at Characteristic " + uuids[i].toString()</ID>
+    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$"Run TestCase [7." + (matchChar - CommonUUID.ID_IOP_TEST_PHASE3_THROUGHPUT) + "] at Characteristic "</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$"characteristicIOPPhase3IOPTestCaching " + characteristicIOPPhase3IOPTestCaching?.uuid.toString()</ID>
-    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$"characteristicIOPPhase3IOPTestServiceChangedIndication " + characteristicIOPPhase3IOPTestServiceChangedIndication?.uuid.toString()</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$"finishItemTest: POSITION_TEST_CONNECTION time " + (System.currentTimeMillis() - mStartTimeConnection)</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$"finishItemTest: POSITION_TEST_IOP3_THROUGHPUT mByteSpeed $mByteSpeed throughputAcceptable $throughputAcceptable"</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$"finishItemTest: POSITION_TEST_IOP3_THROUGHPUT notification disable failed, status $throughputDescriptorWriteStatus"</ID>
-    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$"onServicesDiscovered Characteristic UUID " + characteristicUUID + " - Properties: " + gattCharacteristic.properties</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$"recalculateFinalThroughputByteSpeed mByteNumReceived=$mByteNumReceived elapsedMs=$elapsedMs mByteSpeed=$mByteSpeed"</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$"removeBondAfterSecurityControlWrite: control=0x${securityControlByte.toString(16)} index=$iopPhase3IndexStartChildrenTest"</ID>
-    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$&amp;&amp;</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$/*else { finishItemTest(POSITION_TEST_IOP3_SECURITY, getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY]) }*/</ID>
+    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$CommonUUID.Characteristic.IOP_TEST_CONST_LENGTH_1.toString() == characteristic.uuid.toString()</ID>
+    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$CommonUUID.Characteristic.IOP_TEST_CONST_LENGTH_255.toString() == characteristic.uuid.toString()</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$CommonUUID.Characteristic.IOP_TEST_PHASE3_CLIENT_SUPPORT_FEATURES.toString() == item.uuid.toString()</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$CommonUUID.Characteristic.IOP_TEST_PHASE3_DATABASE_HASH.toString() == item.uuid.toString()</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$CommonUUID.Characteristic.IOP_TEST_PHASE3_SERVICE_CHANGED.toString() == item.uuid.toString()</ID>
-    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$CommonUUID.ID_IOP_TEST_LENGTH_1</ID>
-    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$CommonUUID.ID_IOP_TEST_LENGTH_255</ID>
-    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$CommonUUID.ID_IOP_TEST_LENGTH_VARIABLE_4</ID>
-    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$CommonUUID.ID_WRITE_ONLY_LENGTH_1</ID>
-    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$CommonUUID.ID_WRITE_ONLY_LENGTH_255</ID>
+    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$CommonUUID.Characteristic.IOP_TEST_USER_LEN_VARIABLE_4.toString() == characteristic.uuid.toString()</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$getItemTestCaseInfo(POSITION_TEST_IOP3_CACHING).setStatusTest(Common.IOP3_TC_STATUS_PASS)</ID>
+    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_LE_PRIVACY].getStatusTest() != Common.IOP3_TC_STATUS_PROCESSING</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$if</ID>
+    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$itemChildrenTest.characteristic?.uuid.toString() == CommonUUID.Characteristic.INDICATE_LENGTH_1.toString()</ID>
+    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$itemChildrenTest.characteristic?.uuid.toString() == CommonUUID.Characteristic.INDICATE_LENGTH_MTU_3.toString()</ID>
+    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$itemChildrenTest.characteristic?.uuid.toString() == CommonUUID.Characteristic.NOTIFICATION_LENGTH_MTU_3.toString()</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$otaFileManager?.uploadMode == OtaFileManager.UploadMode.AUTO &amp;&amp; mIndexRunning == POSITION_TEST_IOP3_OTA_ACK</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$otaFileManager?.uploadMode == OtaFileManager.UploadMode.AUTO &amp;&amp; mIndexRunning == POSITION_TEST_IOP3_OTA_WITHOUT_ACK</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$otaFileManager?.uploadMode == OtaFileManager.UploadMode.USER &amp;&amp; mIndexRunning == POSITION_TEST_IOP3_OTA_ACK</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$otaFileManager?.uploadMode == OtaFileManager.UploadMode.USER &amp;&amp; mIndexRunning == POSITION_TEST_IOP3_OTA_WITHOUT_ACK</ID>
+    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$private</ID>
+    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$private fun iopThroughputUnitAsString: String</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity$}</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity.&lt;no name provided&gt;$if</ID>
-    <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity.&lt;no name provided&gt;$||</ID>
     <ID>MaxLineLength:IOPTestActivity.kt:IOPTestActivity.&lt;no name provided&gt;$}</ID>
     <ID>MaxLineLength:IOPTestFragment.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
     <ID>MaxLineLength:ItemTestCaseInfo.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
@@ -2324,43 +2379,78 @@
     <ID>MaxLineLength:KalmanFilterConfig.kt:KalmanFilterConfig.Companion$outlierThreshold = prefs.getFloat(KEY_OUTLIER_THRESHOLD, DistanceKalmanFilter.Defaults.outlierThresholdPerSecond.toFloat()).toDouble()</ID>
     <ID>MaxLineLength:LeaveAdvertiserConfigDialog.kt:LeaveAdvertiserConfigDialog$if (binding.cbDontShowAgain.isChecked) AdvertiserStorage(requireContext()).setShouldDisplayLeaveAdvertiserConfigDialog(false)</ID>
     <ID>MaxLineLength:LinearLayoutManagerWithHidingUIElements.kt:LinearLayoutManagerWithHidingUIElements$class</ID>
+    <ID>MaxLineLength:LogFragment.kt:LogFragment$private fun isMatterDemoSession: Boolean</ID>
     <ID>MaxLineLength:MainActivity.kt:MainActivity$val navController = (supportFragmentManager.findFragmentById(R.id.main_fragment) as NavHostFragment).navController</ID>
     <ID>MaxLineLength:Manufacturer.kt:Manufacturer$return "Company Code: ".plus(getCompanyIdentifierAsString()).plus("\n").plus("Data: ").plus(getCompanyDataAsString())</ID>
     <ID>MaxLineLength:ManufacturerDataDialog.kt:ManufacturerDataDialog.&lt;no name provided&gt;$(</ID>
+    <ID>MaxLineLength:MatterActivityLogBack.kt:fun</ID>
     <ID>MaxLineLength:MatterDemoActivity.kt:MatterDemoActivity$Timber.tag(TAG).v("Debouncing attempt for $deviceId (interval ${(attemptMinIntervalMs - (now - lastAttempt))}ms left)")</ID>
-    <ID>MaxLineLength:MatterDemoActivity.kt:MatterDemoActivity$val fragment = supportFragmentManager.findFragmentById(R.id.matter_container) as? com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment</ID>
+    <ID>MaxLineLength:MatterDemoActivity.kt:MatterDemoActivity$private fun isDeviceStatusProbeAllowed: Boolean</ID>
     <ID>MaxLineLength:MatterDishWasherRepository.kt:MatterDishWasherRepository$suspend</ID>
     <ID>MaxLineLength:MatterDishwasherFragment.kt:MatterDishwasherFragment$binding.tvAverageEnergyPerCycle.text = "${String.format("%.3f", averageCurrentEnergyPerCycle)} kWh"</ID>
-    <ID>MaxLineLength:MatterDishwasherFragment.kt:MatterDishwasherFragment$binding.tvAverageEnergyPerCycle.text = "${String.format("%.3f", formattedEnergyValue.toFloat().div(cycleCounter!!))} kWh"</ID>
     <ID>MaxLineLength:MatterDishwasherFragment.kt:MatterDishwasherFragment$binding.tvCurrentCycleEnergyComp.text = "${String.format("%.3f", currentInCycleEnergy)} kWh"</ID>
     <ID>MaxLineLength:MatterDishwasherFragment.kt:MatterDishwasherFragment$binding.tvCurrentCycleEnergyComp.text = "${String.format("%.3f", currentTotalEnergy)} kWh"</ID>
     <ID>MaxLineLength:MatterDishwasherFragment.kt:MatterDishwasherFragment$if</ID>
     <ID>MaxLineLength:MatterDishwasherFragment.kt:MatterDishwasherFragment$viewModel.saveInCurrentCycleEnergyConsumed(String.format("%.3f", currentInCycleEnergy).toFloat())</ID>
     <ID>MaxLineLength:MatterDishwasherFragment.kt:MatterDishwasherFragment$viewModel.saveInCurrentCycleEnergyConsumed(String.format("%.3f", currentTotalEnergy).toFloat())</ID>
+    <ID>MaxLineLength:MatterDishwasherFragment.kt:MatterDishwasherFragment.&lt;no name provided&gt;$matterLogListener()?.onMatterDishwasherOperationalStateObservationStarted()</ID>
+    <ID>MaxLineLength:MatterDishwasherFragment.kt:MatterDishwasherFragment.&lt;no name provided&gt;$matterLogListener()?.onMatterDishwasherOperationalStateReceived(state, "Read")</ID>
     <ID>MaxLineLength:MatterDishwasherFragment.kt:MatterDishwasherFragment.&lt;no name provided&gt;$matterLogListener()?.onMatterDishwasherOperationalStateReceived(state, "Subscription")</ID>
-    <ID>MaxLineLength:MatterItemViewModel.kt:MatterItemViewModel$DIMMABLE_Light_TYPE</ID>
-    <ID>MaxLineLength:MatterItemViewModel.kt:MatterItemViewModel$DIMMABLE_PLUG_IN_UNIT_TYPE, ON_OFF_PLUG_IN_UNIT_TYPE -&gt; binding.imageView.setImageResource(R.drawable.matter_plug_list)</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$context.getString(R.string.activity_log_matter_label_device_type_with_name, deviceType, deviceTypeLabel)</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$context.getString(R.string.activity_log_matter_label_transport, context.getString(R.string.matter_thread))</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$context.getString(R.string.activity_log_matter_label_transport, context.getString(R.string.matter_wifi))</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$fun createDishwasherControlClosedEntry: ActivityLogEntry</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$fun createDoorControlClosedEntry: ActivityLogEntry</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$fun createEvseControlClosedEntry: ActivityLogEntry</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$fun createLightControlClosedEntry: ActivityLogEntry</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$fun createOvenControlClosedEntry: ActivityLogEntry</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$fun createPlugControlClosedEntry: ActivityLogEntry</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$fun createQrInfoConfirmedEntry: ActivityLogEntry</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$fun createRangeHoodControlClosedEntry: ActivityLogEntry</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$fun createSwitchControlClosedEntry: ActivityLogEntry</ID>
+    <ID>MaxLineLength:MatterIosActivityLogFormatter.kt:MatterIosActivityLogFormatter$fun createThermostatControlClosedEntry: ActivityLogEntry</ID>
     <ID>MaxLineLength:MatterLightControlSwitchFragment.kt:MatterLightControlSwitchFragment$"Binding failed due to resource exhaustion.Communication may still work temporarily,but binding is not secure.Hence please reset the "</ID>
     <ID>MaxLineLength:MatterLightControlSwitchFragment.kt:MatterLightControlSwitchFragment$"boards(Light &amp; Light Switch (Both)) as well as delete the matter commissioned devices(Light &amp; Light Switch(Both) from the MatterList Screen)and "</ID>
+    <ID>MaxLineLength:MatterLightControlSwitchFragment.kt:MatterLightControlSwitchFragment$if (device.isBindingInProgress || device.isAclWriteInProgress) return@MatterLightSwitchRVAdapter</ID>
     <ID>MaxLineLength:MatterLightSwitchViewModel.kt:MatterLightSwitchViewModel$_deviceStates.value</ID>
+    <ID>MaxLineLength:MatterLogValueFormatter.kt:MatterLogValueFormatter$fun airQualityClusterName: String</ID>
+    <ID>MaxLineLength:MatterLogValueFormatter.kt:MatterLogValueFormatter$fun contactSensorClusterName: String</ID>
+    <ID>MaxLineLength:MatterLogValueFormatter.kt:MatterLogValueFormatter$fun dishwasherClusterName: String</ID>
+    <ID>MaxLineLength:MatterLogValueFormatter.kt:MatterLogValueFormatter$fun doorLockClusterName: String</ID>
+    <ID>MaxLineLength:MatterLogValueFormatter.kt:MatterLogValueFormatter$fun evseModeClusterName: String</ID>
+    <ID>MaxLineLength:MatterLogValueFormatter.kt:MatterLogValueFormatter$fun occupancySensorClusterName: String</ID>
+    <ID>MaxLineLength:MatterLogValueFormatter.kt:MatterLogValueFormatter$fun ovenModeClusterName: String</ID>
+    <ID>MaxLineLength:MatterLogValueFormatter.kt:MatterLogValueFormatter$fun rangeHoodFanClusterName: String</ID>
+    <ID>MaxLineLength:MatterLogValueFormatter.kt:MatterLogValueFormatter$fun temperatureSensorClusterName: String</ID>
+    <ID>MaxLineLength:MatterLogValueFormatter.kt:MatterLogValueFormatter$fun thermostatClusterName: String</ID>
+    <ID>MaxLineLength:MatterLogValueFormatter.kt:MatterLogValueFormatter$fun windowCoverClusterName: String</ID>
+    <ID>MaxLineLength:MatterMultipleSensorFragment.kt:MatterMultipleSensorFragment$private fun formatHumidity: String?</ID>
+    <ID>MaxLineLength:MatterMultipleSensorFragment.kt:MatterMultipleSensorFragment$private fun formatTemperature: String?</ID>
     <ID>MaxLineLength:MatterOvenFragment.kt:MatterOvenFragment$.</ID>
     <ID>MaxLineLength:MatterOvenFragment.kt:MatterOvenFragment$getString(R.string.matter_range_hood_device) + " " + getString(R.string.matter_device_commissioning_failed)</ID>
+    <ID>MaxLineLength:MatterOvenFragment.kt:MatterOvenFragment.&lt;no name provided&gt;$"subjects=${entry.subjects}, targets=${entry.targets}, fabricIndex=${entry.fabricIndex}"</ID>
     <ID>MaxLineLength:MatterOvenFragment.kt:MatterOvenFragment.&lt;no name provided&gt;$.</ID>
-    <ID>MaxLineLength:MatterOvenFragment.kt:MatterOvenFragment.&lt;no name provided&gt;$//Toast.makeText(requireContext(), "Failed to read RangeHood ACL", Toast.LENGTH_SHORT).show()</ID>
+    <ID>MaxLineLength:MatterOvenFragment.kt:MatterOvenFragment.&lt;no name provided&gt;$// Toast.makeText(requireContext(), "Failed to read RangeHood ACL", Toast.LENGTH_SHORT).show()</ID>
     <ID>MaxLineLength:MatterScannedResultAdapter.kt:MatterScannedResultAdapter$// holder.binding.cardView.setBackgroundColor(ContextCompat.getColor(context, R.color.silabs_inactive_light));</ID>
     <ID>MaxLineLength:MatterScannedResultAdapter.kt:MatterScannedResultAdapter$// holder.binding.imageView.setBackgroundColor(ContextCompat.getColor(context, R.color.silabs_inactive_light));</ID>
     <ID>MaxLineLength:MatterScannedResultAdapter.kt:MatterScannedResultAdapter$// holder.binding.itemViewHolder.setBackgroundColor(ContextCompat.getColor(context, R.color.silabs_inactive_light));</ID>
+    <ID>MaxLineLength:MatterScannedResultFragment.kt:MatterScannedResultFragment.&lt;no name provided&gt;$ds.color = ContextCompat.getColor(requireContext(), R.color.silabs_rebranding_2373_hyperlink_text_color)</ID>
     <ID>MaxLineLength:MatterScannerFragment.kt:MatterScannerFragment$"Device attestation errorCode: $errorCode, \nLook at 'src/credentials/attestation_verifier/DeviceAttestationVerifier.h' \nAttestationVerificationResult enum to understand the errors"</ID>
     <ID>MaxLineLength:MatterScannerFragment.kt:MatterScannerFragment$)</ID>
     <ID>MaxLineLength:MatterScannerFragment.kt:MatterScannerFragment$.</ID>
+    <ID>MaxLineLength:MatterScannerFragment.kt:MatterScannerFragment$matterLogListener()?.onMatterProductIdentityRead(payload.vendorId, payload.productId)</ID>
     <ID>MaxLineLength:MatterScannerFragment.kt:MatterScannerFragment.ConnectionCallback.&lt;no name provided&gt;$DIMMABLE_Light_TYPE</ID>
+    <ID>MaxLineLength:MatterScannerFragment.kt:MatterScannerFragment.ConnectionCallback.&lt;no name provided&gt;$matterLogListener()?.onMatterDeviceSaved(deviceName, deviceId, deviceType, transport)</ID>
+    <ID>MaxLineLength:MatterScannerFragment.kt:MatterScannerFragment.ConnectionCallback.&lt;no name provided&gt;$override</ID>
     <ID>MaxLineLength:Migrator.kt:Migrator$characteristic.copy(descriptors = migratedDescriptors, importedData = CharacteristicImportData())</ID>
+    <ID>MaxLineLength:Models.kt:GattDiscoveryUtils$fun deviceFingerprint: String</ID>
     <ID>MaxLineLength:MqttRepository.kt:MqttRepository$// MqttAndroidClient(context, "ssl://$AWS_END_POINT:8883", UUID.randomUUID().toString(),null,MqttAndroidClient.Ack.AUTO_ACK)</ID>
     <ID>MaxLineLength:MtuRequestDialog.kt:MtuRequestDialog$seekControlBar.max = resources.getInteger(R.integer.mtu_max_value) - resources.getInteger(R.integer.mtu_min_value)</ID>
     <ID>MaxLineLength:NormalValueView.kt:NormalValueView$InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED</ID>
     <ID>MaxLineLength:NormalValueView.kt:NormalValueView$currentInputAsValue = round(currentInputAsValue * 1000000) / 1000000</ID>
     <ID>MaxLineLength:OobBleServer.kt:OobBleServer.OobBleServerThread$if</ID>
     <ID>MaxLineLength:OvenRangeHoodBindingBottomSheetFragment.kt:OvenRangeHoodBindingBottomSheetFragment$*</ID>
+    <ID>MaxLineLength:PeripheralBle.kt:PeripheralBle$private fun writeOnly: BluetoothGattCharacteristic</ID>
     <ID>MaxLineLength:PeripheralBle.kt:PeripheralBle.&lt;no name provided&gt;$Timber.i("[Peripheral] Legacy connectable advertising started, CBAP UUID in adv data, name in scan response")</ID>
     <ID>MaxLineLength:PeripheralBleManager.kt:PeripheralBleManager$"[CBAP] pairing_parameters_server plaintext io=${CBAPPlusPasskey.IO_KEYBOARD_DISPLAY}, ciphertext ${ciphertext.size} B"</ID>
     <ID>MaxLineLength:PeripheralManager.kt:PeripheralManager$val service = BluetoothGattService(GattService.ThroughputTestService.number, BluetoothGattService.SERVICE_TYPE_PRIMARY)</ID>
@@ -2370,23 +2460,19 @@
     <ID>MaxLineLength:RangeTestAdvertisementHandler.kt:RangeTestAdvertisementHandler$protected abstract fun handleAdvertisementRecord</ID>
     <ID>MaxLineLength:RangeTestLogValueDecoder.kt:RangeTestLogValueDecoder$GattCharacteristic.RangeTestDestinationId -&gt; context.getString(R.string.activity_log_range_test_destination_id)</ID>
     <ID>MaxLineLength:RangeTestLogValueDecoder.kt:RangeTestLogValueDecoder$GattCharacteristic.RangeTestPacketsRequired -&gt; context.getString(R.string.activity_log_range_test_packets_required)</ID>
-    <ID>MaxLineLength:RangeTestPresenter.kt:RangeTestPresenter$if (currentDevice.maWindowSize != null &amp;&amp; currentDevice.maWindowSizeValues != null) view.showMaWindowSize(currentDevice.maWindowSize!!, currentDevice.maWindowSizeValues!!)</ID>
-    <ID>MaxLineLength:RangeTestPresenter.kt:RangeTestPresenter$if (currentDevice.payloadLength != null &amp;&amp; currentDevice.payloadLengthValues != null) view.showPayloadLength(currentDevice.payloadLength!!, currentDevice.payloadLengthValues!!)</ID>
     <ID>MaxLineLength:RangeTestPresenter.kt:RangeTestPresenter$if (currentDevice.phy != null &amp;&amp; currentDevice.phyMap != null) view.showPhy(currentDevice.phy!!, currentDevice.phyMap!!)</ID>
-    <ID>MaxLineLength:RangeTestPresenter.kt:RangeTestPresenter$if (currentDevice.txPower != null &amp;&amp; currentDevice.txPowerValues != null) view.showTxPower(currentDevice.txPower, currentDevice.txPowerValues!!)</ID>
     <ID>MaxLineLength:RawValueView.kt:RawValueView$value[valLength - 1] == ' ' || value[valLength - 2] == ' ' || value[valLength - 3] == ' ' || value[valLength - 4] == ' '</ID>
+    <ID>MaxLineLength:ReflectorDashboardActivity.kt:ReflectorDashboardActivity$(supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)</ID>
     <ID>MaxLineLength:ReflectorPairingActivity.kt:ReflectorPairingActivity.&lt;no name provided&gt;$updateStep(1, StepState.COMPLETED, getString(R.string.reflector_pairing_step1_success, deviceName))</ID>
     <ID>MaxLineLength:ReflectorPairingDialog.kt:ReflectorPairingDialog.&lt;no name provided&gt;$updateStep(1, StepState.COMPLETED, getString(R.string.reflector_pairing_step1_success, deviceName))</ID>
-    <ID>MaxLineLength:ReflectorProximityForegroundService.kt:ReflectorProximityForegroundService.&lt;no name provided&gt;$override</ID>
     <ID>MaxLineLength:RemoveAdvertiserDialog.kt:RemoveAdvertiserDialog$if</ID>
-    <ID>MaxLineLength:ScanFragmentViewModel.kt:ScanFragmentViewModel$if</ID>
+    <ID>MaxLineLength:ScanFragmentViewModel.kt:ScanFragmentViewModel$fun findConnectionByAddress: ConnectedDeviceInfo?</ID>
     <ID>MaxLineLength:ScanFragmentViewModel.kt:ScanFragmentViewModel$private val _sliderValues: MutableLiveData&lt;Pair&lt;Float, Float&gt;&gt; = MutableLiveData&lt;Pair&lt;Float, Float&gt;&gt;(Pair(-130f, 0f)) // Default values for left and right</ID>
-    <ID>MaxLineLength:ScanRecordCompat.kt:ScanRecordCompat.Companion$DATA_TYPE_LOCAL_NAME_SHORT, DATA_TYPE_LOCAL_NAME_COMPLETE -&gt; localName = String(extractBytes(scanRecord, currentPos, dataLength))</ID>
-    <ID>MaxLineLength:ScanRecordCompat.kt:ScanRecordCompat.Companion$DATA_TYPE_SERVICE_UUIDS_128_BIT_PARTIAL, DATA_TYPE_SERVICE_UUIDS_128_BIT_COMPLETE -&gt; parseServiceUuid(scanRecord, currentPos, dataLength, BluetoothUuid.UUID_BYTES_128_BIT, serviceUuids)</ID>
-    <ID>MaxLineLength:ScanRecordCompat.kt:ScanRecordCompat.Companion$DATA_TYPE_SERVICE_UUIDS_16_BIT_PARTIAL, DATA_TYPE_SERVICE_UUIDS_16_BIT_COMPLETE -&gt; parseServiceUuid(scanRecord, currentPos, dataLength, BluetoothUuid.UUID_BYTES_16_BIT, serviceUuids)</ID>
-    <ID>MaxLineLength:ScanRecordCompat.kt:ScanRecordCompat.Companion$DATA_TYPE_SERVICE_UUIDS_32_BIT_PARTIAL, DATA_TYPE_SERVICE_UUIDS_32_BIT_COMPLETE -&gt; parseServiceUuid(scanRecord, currentPos, dataLength, BluetoothUuid.UUID_BYTES_32_BIT, serviceUuids)</ID>
+    <ID>MaxLineLength:ScanRecordCompat.kt:ScanRecordCompat.Companion$(scanRecord[currentPos + 1].toInt() and 0xFF shl 8) + (scanRecord[currentPos].toInt() and 0xFF)</ID>
     <ID>MaxLineLength:ScanRecordCompat.kt:ScanRecordCompat.Companion$ScanRecordCompat(serviceUuids, manufacturerData, serviceData, advertiseFlag, txPowerLevel, localName, scanRecord)</ID>
-    <ID>MaxLineLength:ScanRecordCompat.kt:ScanRecordCompat.Companion$val manufacturerId: Int = (scanRecord[currentPos + 1].toInt() and 0xFF shl 8) + (scanRecord[currentPos].toInt() and 0xFF)</ID>
+    <ID>MaxLineLength:ScanRecordCompat.kt:ScanRecordCompat.Companion$parseServiceUuid(scanRecord, currentPos, dataLength, BluetoothUuid.UUID_BYTES_128_BIT, serviceUuids)</ID>
+    <ID>MaxLineLength:ScanRecordCompat.kt:ScanRecordCompat.Companion$parseServiceUuid(scanRecord, currentPos, dataLength, BluetoothUuid.UUID_BYTES_16_BIT, serviceUuids)</ID>
+    <ID>MaxLineLength:ScanRecordCompat.kt:ScanRecordCompat.Companion$parseServiceUuid(scanRecord, currentPos, dataLength, BluetoothUuid.UUID_BYTES_32_BIT, serviceUuids)</ID>
     <ID>MaxLineLength:ScanRecordCompat.kt:ScanRecordCompat.Companion$val serviceDataArray = extractBytes(scanRecord, currentPos + serviceUuidLength, dataLength - serviceUuidLength)</ID>
     <ID>MaxLineLength:ScanRecordParser.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
     <ID>MaxLineLength:ScanRecordParser.kt:ScanRecordParser$builder.append(" (Peripheral and Central Role supported, Central Role preferred for connection establishment)")</ID>
@@ -2396,6 +2482,19 @@
     <ID>MaxLineLength:ScanRecordParser.kt:ScanRecordParser$builder.append("Company Code: 0x").append(Converters.getHexValue(data[1])).append(Converters.getHexValue(data[0])).append("").append("&lt;br/&gt;")</ID>
     <ID>MaxLineLength:ScannedDevicesAdapter.kt:ScannedDevicesAdapter$/** When true (Connected Device demo), show protocol icon ([android.R.id.icon2]) beside RSSI ([android.R.id.icon]). */</ID>
     <ID>MaxLineLength:ScannedDevicesAdapter.kt:ScannedDevicesAdapter$if</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_CONNECTION_DURATION)</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_CONNECT_RETRY)</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_CONNECT_TIMEOUT)</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_CONSECUTIVE_FAILS)</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_DELAY_GATT)</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_DELAY_MAIN_LOOPS)</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_DISCONNECT_TIMEOUT)</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_DISCOVER_TIMEOUT)</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_EXPECTED_NOTIFY_SIZE)</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_GATT_ITERATIONS)</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_PAYLOAD_SEED)</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_SCAN_TIMEOUT)</ID>
+    <ID>MaxLineLength:Screens.kt:maxLength = ConfigurationValidation.maxDigitsFor(ConfigurationValidation.KEY_WRITE_SIZE)</ID>
     <ID>MaxLineLength:SelectDeviceDialog.kt:SelectDeviceDialog$// Priority: TheDMP -&gt; WifiCommissioningActivity; otherwise any listed lighting protocol -&gt; ConnectedLightingActivity.</ID>
     <ID>MaxLineLength:SelectDeviceDialog.kt:SelectDeviceDialog$// Returns true if current selected LIGHT device advertises the DMP service UUID (unused after refactor but kept if needed elsewhere)</ID>
     <ID>MaxLineLength:SelectDeviceDialog.kt:SelectDeviceDialog.Companion$"[newDialog] Creating dialog. titleInfo=$titleInfo, descriptionInfo=$descriptionInfo, profilesInfo=$profilesInfo"</ID>
@@ -2406,6 +2505,7 @@
     <ID>MaxLineLength:ServiceDialog.kt:ServiceDialog$if</ID>
     <ID>MaxLineLength:ServiceItemContainer.kt:ServiceItemContainer$private val _binding: ServiceContainerBinding = ServiceContainerBinding.inflate(LayoutInflater.from(context), this, true)</ID>
     <ID>MaxLineLength:ServicesFragment.kt:ServicesFragment$protected val bluetoothGatt get() = (activity as? DeviceServicesActivity)?.bluetoothGatt // prevent from crashes when clicking "back" when still loading</ID>
+    <ID>MaxLineLength:ShareLogServices.kt:ShareLogServices$CustomToastManager.show(applicationContext, resources.getString(R.string.Logs_cannot_be_generated), 5000)</ID>
     <ID>MaxLineLength:SiliconLabsTestInfo.kt:SiliconLabsTestInfo$append("\t").append("&lt;firmware_ic_name&gt;").append(iopBoard.toString().replace("_", "")).append("&lt;/firmware_ic_name&gt;").append("\n")</ID>
     <ID>MaxLineLength:SiliconLabsTestInfo.kt:SiliconLabsTestInfo$append("\t").append("&lt;firmware_original_version&gt;").append(firmwareVersion).append("&lt;/firmware_original_version&gt;").append("\n")</ID>
     <ID>MaxLineLength:SiliconLabsTestInfo.kt:SiliconLabsTestInfo$append("\t").append("&lt;firmware_ota_ack_version&gt;").append(firmwareAckVersion).append("&lt;/firmware_ota_ack_version&gt;").append("\n")</ID>
@@ -2413,11 +2513,13 @@
     <ID>MaxLineLength:SiliconLabsTestInfo.kt:SiliconLabsTestInfo$append("\t").append("&lt;latency&gt;").append(connectionParameters?.slaveLatency).append("&lt;/latency&gt;").append("\n")</ID>
     <ID>MaxLineLength:SiliconLabsTestInfo.kt:SiliconLabsTestInfo$append("\t").append("&lt;supervision_timeout&gt;").append(connectionParameters?.supervisionTimeout).append("&lt;/supervision_timeout&gt;").append("\n")</ID>
     <ID>MaxLineLength:SiliconLabsTestInfo.kt:SiliconLabsTestInfo$class</ID>
+    <ID>MaxLineLength:SmartLockActivity.kt:SmartLockActivity$fun</ID>
+    <ID>MaxLineLength:SmartLockActivity.kt:SmartLockActivity$private fun readSmartLockStatus: BluetoothGattCharacteristic?</ID>
     <ID>MaxLineLength:SmartLockActivity.kt:SmartLockActivity.&lt;no name provided&gt;$if</ID>
-    <ID>MaxLineLength:SmartLockActivity.kt:SmartLockActivity.GattProcessor$"SmartLockActivity: Writing UNLOCK (${byteArray}) to characteristic: ${characteristicToWrite.uuid} value: ${characteristicToWrite.value?.contentToString()}"</ID>
+    <ID>MaxLineLength:SmartLockActivity.kt:SmartLockActivity.GattProcessor$"SmartLockActivity: Writing LOCK ($res) to characteristic: ${characteristicToWrite.uuid} value: ${characteristicToWrite.value?.contentToString()}"</ID>
+    <ID>MaxLineLength:SmartLockActivity.kt:SmartLockActivity.GattProcessor$"SmartLockActivity: Writing QUERY $res payload to characteristic: ${characteristicToWrite.uuid} value: ${characteristicToWrite.value?.contentToString()}"</ID>
+    <ID>MaxLineLength:SmartLockActivity.kt:SmartLockActivity.GattProcessor$"SmartLockActivity: Writing UNLOCK ($byteArray) to characteristic: ${characteristicToWrite.uuid} value: ${characteristicToWrite.value?.contentToString()}"</ID>
     <ID>MaxLineLength:SmartLockActivity.kt:SmartLockActivity.GattProcessor$// println("SmartLockActivity: onCharacteristicRead: ${gattCharacteristic?.name} - value: ${value.contentToString()}")</ID>
-    <ID>MaxLineLength:SmartLockActivity.kt:SmartLockActivity.GattProcessor$println("SmartLockActivity: Writing LOCK (${res}) to characteristic: ${characteristicToWrite.uuid} value: ${characteristicToWrite.value?.contentToString()}")</ID>
-    <ID>MaxLineLength:SmartLockActivity.kt:SmartLockActivity.GattProcessor$println("SmartLockActivity: Writing QUERY ${res} payload to characteristic: ${characteristicToWrite.uuid} value: ${characteristicToWrite.value?.contentToString()}")</ID>
     <ID>MaxLineLength:SmartLockBleViewModel.kt:SmartLockBleViewModel$"SmartLockActivity: Unrecognized lock state bytes: v0=$value0 v1=$value1 v2=$value2 size=${valueArray.size}"</ID>
     <ID>MaxLineLength:SmartLockFragment.kt:SmartLockFragment$requireActivity().getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager</ID>
     <ID>MaxLineLength:SmartLockRepository.kt:SmartLockRepository.&lt;no name provided&gt;$.</ID>
@@ -2425,24 +2527,14 @@
     <ID>MaxLineLength:SmartLockRepository.kt:SmartLockRepository.&lt;no name provided&gt;$}</ID>
     <ID>MaxLineLength:SpeedView.kt:SpeedView$canvas.drawBitmap(Bitmap.createScaledBitmap(bitmap, (mWidth * 0.05 * 5.0 / 6.0).toInt(), (mWidth * 0.05).toInt(), false), (mWidth * 0.41).toFloat(), (mHeight * 0.85).toFloat(), null)</ID>
     <ID>MaxLineLength:SpeedView.kt:SpeedView$drawLine((mWidth * 0.39).toFloat(), (mHeight * 0.83).toFloat(), (mWidth * 0.61).toFloat(), (mHeight * 0.83).toFloat(), linePaint)</ID>
+    <ID>MaxLineLength:StressTestViewModel.kt:StressTestViewModel$mainLoopNumber = sanitizeNonNegativeNumeric(config.mainLoopNumber, "5", ConfigurationValidation.MAX_COUNT.toLong())</ID>
+    <ID>MaxLineLength:StressTestViewModel.kt:StressTestViewModel$numLoopsGattTest = sanitizeNonNegativeNumeric(config.numLoopsGattTest, "3", ConfigurationValidation.MAX_COUNT.toLong())</ID>
+    <ID>MaxLineLength:StressTestViewModel.kt:StressTestViewModel$writeDataSize = sanitizeNonNegativeNumeric(config.writeDataSize, "5", ConfigurationValidation.MAX_DATA_SIZE.toLong())</ID>
     <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity$private</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattCommand$private</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Indicate, gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputIndications)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputNotifications)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputTransmissionOn)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputConnectionInterval)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputMtuSize)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputPduSize)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputPhyStatus)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputSlaveLatency)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputSupervisionTimeout)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Read, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputConnectionInterval)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Read, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputMtuSize)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Read, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputPduSize)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Read, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputPhyStatus)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Read, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputSlaveLatency)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$addToQueue(GattCommand(GattCommand.Type.Read, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputSupervisionTimeout)))</ID>
-    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$override</ID>
+    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$GattCommand(GattCommand.Type.Indicate, gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputIndications))</ID>
+    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputNotifications))</ID>
+    <ID>MaxLineLength:ThroughputActivity.kt:ThroughputActivity.GattProcessor$GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputTransmissionOn))</ID>
+    <ID>MaxLineLength:ThroughputLogValueDecoder.kt:ThroughputLogValueDecoder$fun throughputResultCharacteristicLabel: String</ID>
     <ID>MaxLineLength:TrackerAdvertisementFormatter.kt:TrackerAdvertisementFormatter$appendLine(context, R.string.adv_label_frame_type, "${info.frameTypeHex} (${frameTypeLabel(context, info.frameType)})")</ID>
     <ID>MaxLineLength:Translator.kt:Translator$AdvertisingMode.CONNECTABLE_NON_SCANNABLE -&gt; context.getString(R.string.advertiser_mode_connectable_non_scannable)</ID>
     <ID>MaxLineLength:Translator.kt:Translator$AdvertisingMode.NON_CONNECTABLE_NON_SCANNABLE -&gt; context.getString(R.string.advertiser_mode_non_connectable_non_scannable)</ID>
@@ -2455,20 +2547,19 @@
     <ID>MaxLineLength:Translator.kt:Translator$if (elem == AdvertisingMode.NON_CONNECTABLE_NON_SCANNABLE) result.add(context.getString(R.string.advertiser_mode_non_connectable_non_scannable))</ID>
     <ID>MaxLineLength:Translator.kt:Translator$if (elem == AdvertisingMode.NON_CONNECTABLE_SCANNABLE) result.add(context.getString(R.string.advertiser_mode_non_connectable_scannable))</ID>
     <ID>MaxLineLength:Unit.kt:/* * Bluegiga’s Bluetooth Smart Android SW for Bluegiga BLE modules * Contact: support@bluegiga.com. * * This is free software distributed under the terms of the MIT license reproduced below. * * Copyright (c) 2013, Bluegiga Technologies * * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files ("Software") * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: * * THIS CODE AND INFORMATION ARE PROVIDED "AS IS" WITHOUT WARRANTY OF * ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING BUT * NOT LIMITED TO THE IMPLIED WARRANTIES OF MERCHANTABILITY AND/OR FITNESS FOR A PARTICULAR PURPOSE. */</ID>
+    <ID>MaxLineLength:UpdateTest.kt:UpdateTest$service?.bluetoothGattServer?.notifyCharacteristicChanged(service.connectedGatt?.device ?: return@execute, it, false)</ID>
+    <ID>MaxLineLength:UuidUtils.kt:UuidUtils$fun</ID>
     <ID>MaxLineLength:Validator.kt:Validator.Companion$private const val UUID_128BIT_PATTERN = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"</ID>
     <ID>MaxLineLength:WiFiProvisioning.kt:WiFiProvisioning$class</ID>
     <ID>MaxLineLength:WiFiThroughput.kt:WiFiThroughput$class</ID>
     <ID>MaxLineLength:WifiCommissioning.kt:WifiCommissioning$class</ID>
-    <ID>MaxLineLength:WifiCommissioningActivity.kt:WifiCommissioningActivity$||</ID>
-    <ID>MaxLineLength:WifiCommissioningActivity.kt:WifiCommissioningActivity.&lt;no name provided&gt;$BoardCommand.Send.DISCONNECTION -&gt; readOperation(WifiCommissioningLogValueDecoder.ReadContext.SINGLE_AFTER_WRITE)</ID>
+    <ID>MaxLineLength:WifiCommissioningActivity.kt:WifiCommissioningActivity$connectType == BluetoothService.GattConnectType.SMART_LOCK</ID>
     <ID>MaxLineLength:WifiCommissioningActivity.kt:WifiCommissioningActivity.&lt;no name provided&gt;$Timber.d("onCharacteristicRead; characteristic = ${characteristic.uuid}, readCommand = $readCommand, status = $status")</ID>
     <ID>MaxLineLength:WifiCommissioningActivity.kt:WifiCommissioningActivity.&lt;no name provided&gt;$Timber.d("onCharacteristicWrite; characteristic = ${characteristic.uuid}, sendCommand = $sendCommand, status = $status")</ID>
-    <ID>MaxLineLength:WifiCommissioningActivity.kt:WifiCommissioningActivity.&lt;no name provided&gt;$for</ID>
+    <ID>MaxLineLength:WifiCommissioningActivity.kt:WifiCommissioningActivity.&lt;no name provided&gt;$append(".${byte.toUByte()}")</ID>
     <ID>MaxLineLength:WifiThroughPutDetailScreen.kt:WifiThroughPutDetailScreen$(activity as? WifiThroughputActivity)?.updateActionBarTitle(requireContext().getString(R.string.wifi_title_Throughput))</ID>
-    <ID>MaxLineLength:WifiThroughPutDetailScreen.kt:WifiThroughPutDetailScreen$binding.finalAcheievedBandvidth.text = Html.fromHtml(throughPutAchieved,HtmlCompat.FROM_HTML_MODE_LEGACY)</ID>
-    <ID>MaxLineLength:WifiThroughPutDetailScreen.kt:WifiThroughPutDetailScreen$val finalBytesSent = "&lt;font color=${context?.getColor(R.color.masala)}&gt;${getString(R.string.total_bytes_received)}&lt;/font&gt;: ${it.get("transfer")}"</ID>
-    <ID>MaxLineLength:WifiThroughPutDetailScreen.kt:WifiThroughPutDetailScreen$val throughPutAchieved = "&lt;font color=${context?.getColor(R.color.masala)}&gt;${getString(R.string.throughput_achieved)}&lt;/font&gt;: @ ${it.get("bandwidth")} ${getString(R.string.mbps_in_30_successfully)}"</ID>
-    <ID>MaxLineLength:WifiThroughPutDetailScreen.kt:WifiThroughPutDetailScreen$val totalBytesSent = "&lt;font color=${context?.getColor(R.color.masala)}&gt;${getString(R.string.total_bytes_sent)}&lt;/font&gt;: ${it.get("transfer")}"</ID>
+    <ID>MaxLineLength:WifiThroughPutDetailScreen.kt:WifiThroughPutDetailScreen$binding.finalAcheievedBandvidth.text = Html.fromHtml(throughPutAchieved, HtmlCompat.FROM_HTML_MODE_LEGACY)</ID>
+    <ID>MaxLineLength:WifiThroughPutDetailScreen.kt:WifiThroughPutDetailScreen$private fun activityLogListener: WifiThroughputActivityLogListener?</ID>
     <ID>MaxLineLength:WifiThroughputAdapter.kt:WifiThroughputAdapter$class</ID>
     <ID>MaxLineLength:WifiThroughputViewModel.kt:WifiThroughputViewModel$_updateFinalPackets.value?.put("bandwidth", String.format("%.2f", throughputInMbps).toString())</ID>
     <ID>MaxLineLength:WifiThroughputViewModel.kt:WifiThroughputViewModel$_waitingForConnection.value = "server"</ID>
@@ -2530,8 +2621,6 @@
     <ID>NewLineAtEndOfFile:AmbientLightResponse.kt:com.siliconlabs.bledemo.features.demo.devkitsensor917.model.AmbientLightResponse.kt</ID>
     <ID>NewLineAtEndOfFile:AppModule.kt:com.siliconlabs.bledemo.dependency_injection.AppModule.kt</ID>
     <ID>NewLineAtEndOfFile:AttributeMap.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.import_export.data.AttributeMap.kt</ID>
-    <ID>NewLineAtEndOfFile:BaseActivity.kt:com.siliconlabs.bledemo.base.activities.BaseActivity.kt</ID>
-    <ID>NewLineAtEndOfFile:BaseDemoActivity.kt:com.siliconlabs.bledemo.base.activities.BaseDemoActivity.kt</ID>
     <ID>NewLineAtEndOfFile:BaseDialogFragment.kt:com.siliconlabs.bledemo.base.fragments.BaseDialogFragment.kt</ID>
     <ID>NewLineAtEndOfFile:BaseMainMenuFragment.kt:com.siliconlabs.bledemo.home_screen.base.BaseMainMenuFragment.kt</ID>
     <ID>NewLineAtEndOfFile:BaseServiceDependentMainMenuFragment.kt:com.siliconlabs.bledemo.home_screen.base.BaseServiceDependentMainMenuFragment.kt</ID>
@@ -2551,15 +2640,11 @@
     <ID>NewLineAtEndOfFile:BluetoothEnableBar.kt:com.siliconlabs.bledemo.home_screen.views.BluetoothEnableBar.kt</ID>
     <ID>NewLineAtEndOfFile:BluetoothGattServicesCreator.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.utils.BluetoothGattServicesCreator.kt</ID>
     <ID>NewLineAtEndOfFile:BluetoothInfo.kt:com.siliconlabs.bledemo.features.configure.advertiser.models.BluetoothInfo.kt</ID>
-    <ID>NewLineAtEndOfFile:BluetoothManager.kt:com.siliconlabs.bledemo.features.demo.matter_demo.manager.BluetoothManager.kt</ID>
     <ID>NewLineAtEndOfFile:BluetoothPermissionsBar.kt:com.siliconlabs.bledemo.home_screen.views.BluetoothPermissionsBar.kt</ID>
     <ID>NewLineAtEndOfFile:BluetoothScanCallback.kt:com.siliconlabs.bledemo.bluetooth.ble.BluetoothScanCallback.kt</ID>
     <ID>NewLineAtEndOfFile:BluetoothUuid.kt:com.siliconlabs.bledemo.bluetooth.ble.BluetoothUuid.kt</ID>
     <ID>NewLineAtEndOfFile:ByteArrayValue.kt:com.siliconlabs.bledemo.bluetooth.ble.values.ByteArrayValue.kt</ID>
-    <ID>NewLineAtEndOfFile:CBAP_CPMSDemo.kt:com.siliconlabs.bledemo.home_screen.menu_items.CBAP_CPMSDemo.kt</ID>
-    <ID>NewLineAtEndOfFile:CHIPDeviceInfo.kt:com.siliconlabs.bledemo.features.demo.matter_demo.model.CHIPDeviceInfo.kt</ID>
     <ID>NewLineAtEndOfFile:CardViewListDecoration.kt:com.siliconlabs.bledemo.common.other.CardViewListDecoration.kt</ID>
-    <ID>NewLineAtEndOfFile:ChannelSoundingActivity.kt:com.siliconlabs.bledemo.features.demo.channel_sounding.activities.ChannelSoundingActivity.kt</ID>
     <ID>NewLineAtEndOfFile:ChannelSoundingConfigureFragment.kt:com.siliconlabs.bledemo.features.demo.channel_sounding.fragments.ChannelSoundingConfigureFragment.kt</ID>
     <ID>NewLineAtEndOfFile:ChannelSoundingConstant.kt:com.siliconlabs.bledemo.features.demo.channel_sounding.utils.ChannelSoundingConstant.kt</ID>
     <ID>NewLineAtEndOfFile:ChannelSoundingDetectorUtils.kt:com.siliconlabs.bledemo.features.demo.channel_sounding.utils.ChannelSoundingDetectorUtils.kt</ID>
@@ -2574,7 +2659,6 @@
     <ID>NewLineAtEndOfFile:CharacteristicWriteDialog.kt:com.siliconlabs.bledemo.features.scan.browser.dialogs.CharacteristicWriteDialog.kt</ID>
     <ID>NewLineAtEndOfFile:ChargingMode.kt:com.siliconlabs.bledemo.features.demo.matter_demo.evse.domain.entity.ChargingMode.kt</ID>
     <ID>NewLineAtEndOfFile:ChartView.kt:com.siliconlabs.bledemo.features.scan.rssi_graph.views.ChartView.kt</ID>
-    <ID>NewLineAtEndOfFile:ChipClient.kt:com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient.kt</ID>
     <ID>NewLineAtEndOfFile:ColorLEDControl.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.blinky_thunderboard.control.ColorLEDControl.kt</ID>
     <ID>NewLineAtEndOfFile:ColorLEDs.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.blinky_thunderboard.ui.ColorLEDs.kt</ID>
     <ID>NewLineAtEndOfFile:Common.kt:com.siliconlabs.bledemo.features.iop_test.models.Common.kt</ID>
@@ -2595,7 +2679,6 @@
     <ID>NewLineAtEndOfFile:DataTypeAdapter.kt:com.siliconlabs.bledemo.features.configure.advertiser.adapters.DataTypeAdapter.kt</ID>
     <ID>NewLineAtEndOfFile:DataTypeItem.kt:com.siliconlabs.bledemo.features.configure.advertiser.models.DataTypeItem.kt</ID>
     <ID>NewLineAtEndOfFile:DemoAdapter.kt:com.siliconlabs.bledemo.home_screen.adapters.DemoAdapter.kt</ID>
-    <ID>NewLineAtEndOfFile:DemoFragment.kt:com.siliconlabs.bledemo.home_screen.fragments.DemoFragment.kt</ID>
     <ID>NewLineAtEndOfFile:DemoItemProvider.kt:com.siliconlabs.bledemo.features.iop_test.models.DemoItemProvider.kt</ID>
     <ID>NewLineAtEndOfFile:DemoMenuItem.kt:com.siliconlabs.bledemo.home_screen.menu_items.DemoMenuItem.kt</ID>
     <ID>NewLineAtEndOfFile:Descriptor.kt:com.siliconlabs.bledemo.bluetooth.data_types.Descriptor.kt</ID>
@@ -2605,7 +2688,6 @@
     <ID>NewLineAtEndOfFile:DescriptorImportData.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.import_export.data.DescriptorImportData.kt</ID>
     <ID>NewLineAtEndOfFile:DetailsRow.kt:com.siliconlabs.bledemo.common.views.DetailsRow.kt</ID>
     <ID>NewLineAtEndOfFile:DevKitSensorChecker.kt:com.siliconlabs.bledemo.features.demo.devkitsensor917.utils.DevKitSensorChecker.kt</ID>
-    <ID>NewLineAtEndOfFile:DevKitSensorControl.kt:com.siliconlabs.bledemo.features.demo.devkitsensor917.utils.DevKitSensorControl.kt</ID>
     <ID>NewLineAtEndOfFile:DevKitSensorDemo.kt:com.siliconlabs.bledemo.home_screen.menu_items.DevKitSensorDemo.kt</ID>
     <ID>NewLineAtEndOfFile:DevKitSensorSharedData.kt:com.siliconlabs.bledemo.features.demo.devkitsensor917.utils.DevKitSensorSharedData.kt</ID>
     <ID>NewLineAtEndOfFile:DeviceIDUtil.kt:com.siliconlabs.bledemo.features.demo.matter_demo.utils.DeviceIDUtil.kt</ID>
@@ -2628,16 +2710,11 @@
     <ID>NewLineAtEndOfFile:Enumeration.kt:com.siliconlabs.bledemo.bluetooth.data_types.Enumeration.kt</ID>
     <ID>NewLineAtEndOfFile:EnumerationView.kt:com.siliconlabs.bledemo.features.scan.browser.views.EnumerationView.kt</ID>
     <ID>NewLineAtEndOfFile:Environment.kt:com.siliconlabs.bledemo.home_screen.menu_items.Environment.kt</ID>
-    <ID>NewLineAtEndOfFile:EnvironmentActivity.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.environment.activities.EnvironmentActivity.kt</ID>
     <ID>NewLineAtEndOfFile:EnvironmentControl.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.environment.control.EnvironmentControl.kt</ID>
     <ID>NewLineAtEndOfFile:EnvironmentViewModel.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.environment.viewmodels.EnvironmentViewModel.kt</ID>
     <ID>NewLineAtEndOfFile:EqualVerticalItemDecoration.kt:com.siliconlabs.bledemo.common.other.EqualVerticalItemDecoration.kt</ID>
     <ID>NewLineAtEndOfFile:ErrorCodes.kt:com.siliconlabs.bledemo.features.iop_test.utils.ErrorCodes.kt</ID>
-    <ID>NewLineAtEndOfFile:EslCommand.kt:com.siliconlabs.bledemo.features.demo.esl_demo.model.EslCommand.kt</ID>
     <ID>NewLineAtEndOfFile:EslDemo.kt:com.siliconlabs.bledemo.home_screen.menu_items.EslDemo.kt</ID>
-    <ID>NewLineAtEndOfFile:EslDemoViewModel.kt:com.siliconlabs.bledemo.features.demo.esl_demo.viewmodels.EslDemoViewModel.kt</ID>
-    <ID>NewLineAtEndOfFile:EslLoadedImagesDialog.kt:com.siliconlabs.bledemo.features.demo.esl_demo.dialogs.EslLoadedImagesDialog.kt</ID>
-    <ID>NewLineAtEndOfFile:EslLoadingDialog.kt:com.siliconlabs.bledemo.features.demo.esl_demo.dialogs.EslLoadingDialog.kt</ID>
     <ID>NewLineAtEndOfFile:EslPromptDialog.kt:com.siliconlabs.bledemo.features.demo.esl_demo.dialogs.EslPromptDialog.kt</ID>
     <ID>NewLineAtEndOfFile:EslRemoveTagDialog.kt:com.siliconlabs.bledemo.features.demo.esl_demo.dialogs.EslRemoveTagDialog.kt</ID>
     <ID>NewLineAtEndOfFile:ExampleAttestationTrustStoreDelegate.kt:com.siliconlabs.bledemo.features.demo.matter_demo.attestation.ExampleAttestationTrustStoreDelegate.kt</ID>
@@ -2648,11 +2725,8 @@
     <ID>NewLineAtEndOfFile:FieldView.kt:com.siliconlabs.bledemo.features.scan.browser.views.FieldView.kt</ID>
     <ID>NewLineAtEndOfFile:FieldViewHelper.kt:com.siliconlabs.bledemo.features.scan.browser.utils.FieldViewHelper.kt</ID>
     <ID>NewLineAtEndOfFile:FlyInBar.kt:com.siliconlabs.bledemo.common.views.FlyInBar.kt</ID>
-    <ID>NewLineAtEndOfFile:FragmentUtils.kt:com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils.kt</ID>
     <ID>NewLineAtEndOfFile:GattConfiguratorModule.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.di.GattConfiguratorModule.kt</ID>
     <ID>NewLineAtEndOfFile:GattDescriptorView.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.views.GattDescriptorView.kt</ID>
-    <ID>NewLineAtEndOfFile:GattOperationLog.kt:com.siliconlabs.bledemo.features.scan.browser.models.logs.GattOperationLog.kt</ID>
-    <ID>NewLineAtEndOfFile:GattOperationWithParameterLog.kt:com.siliconlabs.bledemo.features.scan.browser.models.logs.GattOperationWithParameterLog.kt</ID>
     <ID>NewLineAtEndOfFile:GattQueue.kt:com.siliconlabs.bledemo.utils.GattQueue.kt</ID>
     <ID>NewLineAtEndOfFile:GattServer.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.models.GattServer.kt</ID>
     <ID>NewLineAtEndOfFile:GattServerAdapter.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.adapters.GattServerAdapter.kt</ID>
@@ -2660,14 +2734,12 @@
     <ID>NewLineAtEndOfFile:GattServerViewHolder.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.viewholders.GattServerViewHolder.kt</ID>
     <ID>NewLineAtEndOfFile:GattServerViewModel.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.viewmodels.GattServerViewModel.kt</ID>
     <ID>NewLineAtEndOfFile:GdxActivity.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.motion.activities.GdxActivity.kt</ID>
-    <ID>NewLineAtEndOfFile:GdxAdapter.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.motion.adapters.GdxAdapter.kt</ID>
     <ID>NewLineAtEndOfFile:GenericChipDeviceListener.kt:com.siliconlabs.bledemo.features.demo.matter_demo.controller.GenericChipDeviceListener.kt</ID>
     <ID>NewLineAtEndOfFile:GlucoseManagement.kt:com.siliconlabs.bledemo.features.scan.browser.utils.GlucoseManagement.kt</ID>
     <ID>NewLineAtEndOfFile:GraphDataExporter.kt:com.siliconlabs.bledemo.features.scan.rssi_graph.utils.GraphDataExporter.kt</ID>
     <ID>NewLineAtEndOfFile:GraphInfo.kt:com.siliconlabs.bledemo.features.scan.browser.models.GraphInfo.kt</ID>
     <ID>NewLineAtEndOfFile:GraphLabelAdapter.kt:com.siliconlabs.bledemo.features.scan.rssi_graph.adapters.GraphLabelAdapter.kt</ID>
     <ID>NewLineAtEndOfFile:GraphPoint.kt:com.siliconlabs.bledemo.features.scan.rssi_graph.model.GraphPoint.kt</ID>
-    <ID>NewLineAtEndOfFile:GridAdapter.kt:com.siliconlabs.bledemo.features.demo.awsiot.adapter.GridAdapter.kt</ID>
     <ID>NewLineAtEndOfFile:HallState.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.environment.model.HallState.kt</ID>
     <ID>NewLineAtEndOfFile:HallStateControl.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.environment.control.HallStateControl.kt</ID>
     <ID>NewLineAtEndOfFile:HealthThermometer.kt:com.siliconlabs.bledemo.home_screen.menu_items.HealthThermometer.kt</ID>
@@ -2692,32 +2764,20 @@
     <ID>NewLineAtEndOfFile:LedState.kt:com.siliconlabs.bledemo.features.demo.esl_demo.model.LedState.kt</ID>
     <ID>NewLineAtEndOfFile:LightState.kt:com.siliconlabs.bledemo.features.demo.blinky.models.LightState.kt</ID>
     <ID>NewLineAtEndOfFile:LimitType.kt:com.siliconlabs.bledemo.features.configure.advertiser.enums.LimitType.kt</ID>
-    <ID>NewLineAtEndOfFile:LoadedImagesAdapter.kt:com.siliconlabs.bledemo.features.demo.esl_demo.adapters.LoadedImagesAdapter.kt</ID>
     <ID>NewLineAtEndOfFile:LocationDependent.kt:com.siliconlabs.bledemo.home_screen.base.LocationDependent.kt</ID>
     <ID>NewLineAtEndOfFile:LocationEnableBar.kt:com.siliconlabs.bledemo.home_screen.views.LocationEnableBar.kt</ID>
     <ID>NewLineAtEndOfFile:LocationPermissionBar.kt:com.siliconlabs.bledemo.home_screen.views.LocationPermissionBar.kt</ID>
     <ID>NewLineAtEndOfFile:LockState.kt:com.siliconlabs.bledemo.features.demo.smartlock.models.LockState.kt</ID>
     <ID>NewLineAtEndOfFile:MainActionButton.kt:com.siliconlabs.bledemo.common.views.MainActionButton.kt</ID>
-    <ID>NewLineAtEndOfFile:MainActivity.kt:com.siliconlabs.bledemo.home_screen.activities.MainActivity.kt</ID>
     <ID>NewLineAtEndOfFile:MainActivityViewModel.kt:com.siliconlabs.bledemo.home_screen.viewmodels.MainActivityViewModel.kt</ID>
-    <ID>NewLineAtEndOfFile:MatterAirQualitySensorFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterAirQualitySensorFragment.kt</ID>
     <ID>NewLineAtEndOfFile:MatterDemo.kt:com.siliconlabs.bledemo.home_screen.menu_items.MatterDemo.kt</ID>
     <ID>NewLineAtEndOfFile:MatterDialogDeviceInfoFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDialogDeviceInfoFragment.kt</ID>
     <ID>NewLineAtEndOfFile:MatterDishWasherRepository.kt:com.siliconlabs.bledemo.features.demo.matter_demo.dishwasher_demo.repo.MatterDishWasherRepository.kt</ID>
-    <ID>NewLineAtEndOfFile:MatterDishwasherFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.dishwasher_demo.view.MatterDishwasherFragment.kt</ID>
-    <ID>NewLineAtEndOfFile:MatterLightControlSwitchFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightControlSwitchFragment.kt</ID>
-    <ID>NewLineAtEndOfFile:MatterLightFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment.kt</ID>
     <ID>NewLineAtEndOfFile:MatterLightSwitchModel.kt:com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterLightSwitchModel.kt</ID>
     <ID>NewLineAtEndOfFile:MatterLightSwitchViewModel.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightSwitchViewModel.kt</ID>
     <ID>NewLineAtEndOfFile:MatterNetworkSelectionInputDialogFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterNetworkSelectionInputDialogFragment.kt</ID>
     <ID>NewLineAtEndOfFile:MatterOTBRInputDialogFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterOTBRInputDialogFragment.kt</ID>
-    <ID>NewLineAtEndOfFile:MatterPlugFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterPlugFragment.kt</ID>
-    <ID>NewLineAtEndOfFile:MatterScannedResultFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.kt</ID>
-    <ID>NewLineAtEndOfFile:MatterScannerFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannerFragment.kt</ID>
-    <ID>NewLineAtEndOfFile:MatterTemperatureSensorFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterTemperatureSensorFragment.kt</ID>
-    <ID>NewLineAtEndOfFile:MatterThermostatFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterThermostatFragment.kt</ID>
     <ID>NewLineAtEndOfFile:MatterWifiInputDialogFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterWifiInputDialogFragment.kt</ID>
-    <ID>NewLineAtEndOfFile:MatterWindowCoverFragment.kt:com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterWindowCoverFragment.kt</ID>
     <ID>NewLineAtEndOfFile:Migrator.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.import_export.migration.Migrator.kt</ID>
     <ID>NewLineAtEndOfFile:Mode.kt:com.siliconlabs.bledemo.features.demo.throughput.models.Mode.kt</ID>
     <ID>NewLineAtEndOfFile:Motion.kt:com.siliconlabs.bledemo.home_screen.menu_items.Motion.kt</ID>
@@ -2746,7 +2806,6 @@
     <ID>NewLineAtEndOfFile:Phy.kt:com.siliconlabs.bledemo.features.configure.advertiser.enums.Phy.kt</ID>
     <ID>NewLineAtEndOfFile:PhyStatus.kt:com.siliconlabs.bledemo.features.demo.throughput.models.PhyStatus.kt</ID>
     <ID>NewLineAtEndOfFile:PreferenceManager.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.environment.utils.PreferenceManager.kt</ID>
-    <ID>NewLineAtEndOfFile:ProgressDialogWithSpinner.kt:com.siliconlabs.bledemo.base.dialogs.ProgressDialogWithSpinner.kt</ID>
     <ID>NewLineAtEndOfFile:Property.kt:com.siliconlabs.bledemo.bluetooth.parsing.Property.kt</ID>
     <ID>NewLineAtEndOfFile:Property.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.models.Property.kt</ID>
     <ID>NewLineAtEndOfFile:ProvisionNetworkType.kt:com.siliconlabs.bledemo.features.demo.matter_demo.model.ProvisionNetworkType.kt</ID>
@@ -2755,7 +2814,6 @@
     <ID>NewLineAtEndOfFile:RangeTestAdvertisementHandler.kt:com.siliconlabs.bledemo.features.demo.range_test.models.RangeTestAdvertisementHandler.kt</ID>
     <ID>NewLineAtEndOfFile:RangeTestMode.kt:com.siliconlabs.bledemo.features.demo.range_test.models.RangeTestMode.kt</ID>
     <ID>NewLineAtEndOfFile:RangeTestModeDialog.kt:com.siliconlabs.bledemo.features.demo.range_test.dialogs.RangeTestModeDialog.kt</ID>
-    <ID>NewLineAtEndOfFile:RangeTestPresenter.kt:com.siliconlabs.bledemo.features.demo.range_test.presenters.RangeTestPresenter.kt</ID>
     <ID>NewLineAtEndOfFile:RangeTestValues.kt:com.siliconlabs.bledemo.features.demo.range_test.models.RangeTestValues.kt</ID>
     <ID>NewLineAtEndOfFile:RawValueView.kt:com.siliconlabs.bledemo.features.scan.browser.views.RawValueView.kt</ID>
     <ID>NewLineAtEndOfFile:RecyclerViewMargin.kt:com.siliconlabs.bledemo.features.demo.matter_demo.utils.RecyclerViewMargin.kt</ID>
@@ -2764,11 +2822,8 @@
     <ID>NewLineAtEndOfFile:RemoveServicesDialog.kt:com.siliconlabs.bledemo.features.configure.advertiser.dialogs.RemoveServicesDialog.kt</ID>
     <ID>NewLineAtEndOfFile:RssiGraphFragment.kt:com.siliconlabs.bledemo.features.scan.rssi_graph.fragments.RssiGraphFragment.kt</ID>
     <ID>NewLineAtEndOfFile:ScanFragment.kt:com.siliconlabs.bledemo.home_screen.fragments.ScanFragment.kt</ID>
-    <ID>NewLineAtEndOfFile:ScanFragmentViewModel.kt:com.siliconlabs.bledemo.home_screen.viewmodels.ScanFragmentViewModel.kt</ID>
-    <ID>NewLineAtEndOfFile:ScanRecordCompat.kt:com.siliconlabs.bledemo.bluetooth.ble.ScanRecordCompat.kt</ID>
     <ID>NewLineAtEndOfFile:ScanTimeoutHelpDialog.kt:com.siliconlabs.bledemo.home_screen.dialogs.ScanTimeoutHelpDialog.kt</ID>
     <ID>NewLineAtEndOfFile:ScannedDeviceInfo.kt:com.siliconlabs.bledemo.features.scan.browser.models.ScannedDeviceInfo.kt</ID>
-    <ID>NewLineAtEndOfFile:ScannerViewModel.kt:com.siliconlabs.bledemo.base.viewmodels.ScannerViewModel.kt</ID>
     <ID>NewLineAtEndOfFile:SearchMode.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.models.SearchMode.kt</ID>
     <ID>NewLineAtEndOfFile:SecurityMode.kt:com.siliconlabs.bledemo.features.demo.wifi_commissioning.models.SecurityMode.kt</ID>
     <ID>NewLineAtEndOfFile:SelectDeviceViewModel.kt:com.siliconlabs.bledemo.home_screen.viewmodels.SelectDeviceViewModel.kt</ID>
@@ -2789,7 +2844,6 @@
     <ID>NewLineAtEndOfFile:SettingsStorage.kt:com.siliconlabs.bledemo.home_screen.utils.SettingsStorage.kt</ID>
     <ID>NewLineAtEndOfFile:SharedPrefsUtils.kt:com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils.kt</ID>
     <ID>NewLineAtEndOfFile:SharedViewModel.kt:com.siliconlabs.bledemo.features.demo.channel_sounding.viewmodels.SharedViewModel.kt</ID>
-    <ID>NewLineAtEndOfFile:SiliconLabsDemoApplication.kt:com.siliconlabs.bledemo.application.SiliconLabsDemoApplication.kt</ID>
     <ID>NewLineAtEndOfFile:SiliconLabsTestInfo.kt:com.siliconlabs.bledemo.features.iop_test.models.SiliconLabsTestInfo.kt</ID>
     <ID>NewLineAtEndOfFile:SingleLiveEvent.kt:com.siliconlabs.bledemo.utils.SingleLiveEvent.kt</ID>
     <ID>NewLineAtEndOfFile:SmartLockAwsViewModel.kt:com.siliconlabs.bledemo.features.demo.smartlock.viewmodels.SmartLockAwsViewModel.kt</ID>
@@ -2804,21 +2858,16 @@
     <ID>NewLineAtEndOfFile:StatusViewModel.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.viewmodels.StatusViewModel.kt</ID>
     <ID>NewLineAtEndOfFile:SwipeToDeleteCallbackListener.kt:.SwipeToDeleteCallbackListener.kt</ID>
     <ID>NewLineAtEndOfFile:SwitchControl.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.blinky_thunderboard.control.SwitchControl.kt</ID>
-    <ID>NewLineAtEndOfFile:TagListItem.kt:com.siliconlabs.bledemo.features.demo.esl_demo.model.TagListItem.kt</ID>
     <ID>NewLineAtEndOfFile:TemperatureDisplay.kt:com.siliconlabs.bledemo.features.demo.health_thermometer.views.TemperatureDisplay.kt</ID>
     <ID>NewLineAtEndOfFile:TemperatureReading.kt:com.siliconlabs.bledemo.features.demo.health_thermometer.models.TemperatureReading.kt</ID>
     <ID>NewLineAtEndOfFile:TemperatureScale.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.environment.model.TemperatureScale.kt</ID>
     <ID>NewLineAtEndOfFile:TemperatureValue.kt:com.siliconlabs.bledemo.bluetooth.ble.values.TemperatureValue.kt</ID>
     <ID>NewLineAtEndOfFile:Throughput.kt:com.siliconlabs.bledemo.home_screen.menu_items.Throughput.kt</ID>
-    <ID>NewLineAtEndOfFile:ThroughputFragment.kt:com.siliconlabs.bledemo.features.demo.throughput.fragments.ThroughputFragment.kt</ID>
     <ID>NewLineAtEndOfFile:ThroughputUtils.kt:com.siliconlabs.bledemo.features.demo.wifi_throughput.utils.ThroughputUtils.kt</ID>
-    <ID>NewLineAtEndOfFile:ThunderBoardDevice.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.models.ThunderBoardDevice.kt</ID>
-    <ID>NewLineAtEndOfFile:ThunderboardActivity.kt:com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.activities.ThunderboardActivity.kt</ID>
     <ID>NewLineAtEndOfFile:TimeoutGattCallback.kt:com.siliconlabs.bledemo.bluetooth.ble.TimeoutGattCallback.kt</ID>
     <ID>NewLineAtEndOfFile:TriggerSource.kt:com.siliconlabs.bledemo.features.demo.connected_lighting.models.TriggerSource.kt</ID>
     <ID>NewLineAtEndOfFile:TxPower.kt:com.siliconlabs.bledemo.features.demo.range_test.models.TxPower.kt</ID>
     <ID>NewLineAtEndOfFile:Unit.kt:com.siliconlabs.bledemo.bluetooth.parsing.Unit.kt</ID>
-    <ID>NewLineAtEndOfFile:UpdateTest.kt:com.siliconlabs.bledemo.features.demo.throughput.models.UpdateTest.kt</ID>
     <ID>NewLineAtEndOfFile:UrlUtils.kt:com.siliconlabs.bledemo.bluetooth.beacon_utils.eddystone.UrlUtils.kt</ID>
     <ID>NewLineAtEndOfFile:Utils.kt:com.siliconlabs.bledemo.features.iop_test.utils.Utils.kt</ID>
     <ID>NewLineAtEndOfFile:Uuid.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.models.Uuid.kt</ID>
@@ -2831,13 +2880,9 @@
     <ID>NewLineAtEndOfFile:WiFiInputDialogFragment.kt:com.siliconlabs.bledemo.features.demo.wifi_provisioning.fragment.WiFiInputDialogFragment.kt</ID>
     <ID>NewLineAtEndOfFile:WiFiOtaFileManager.kt:com.siliconlabs.bledemo.features.demo.wifi_ota_update.WiFiOtaFileManager.kt</ID>
     <ID>NewLineAtEndOfFile:WiFiOtaFileSelectionDialog.kt:com.siliconlabs.bledemo.features.demo.wifi_ota_update.WiFiOtaFileSelectionDialog.kt</ID>
-    <ID>NewLineAtEndOfFile:WiFiOtaProgressDialog.kt:com.siliconlabs.bledemo.features.demo.wifi_ota_update.WiFiOtaProgressDialog.kt</ID>
-    <ID>NewLineAtEndOfFile:WiFiProvisionInterface.kt:com.siliconlabs.bledemo.features.demo.wifi_provisioning.interfaces.WiFiProvisionInterface.kt</ID>
     <ID>NewLineAtEndOfFile:WiFiProvisioning.kt:com.siliconlabs.bledemo.home_screen.menu_items.WiFiProvisioning.kt</ID>
     <ID>NewLineAtEndOfFile:WiFiThroughput.kt:com.siliconlabs.bledemo.home_screen.menu_items.WiFiThroughput.kt</ID>
     <ID>NewLineAtEndOfFile:WifiCommissioning.kt:com.siliconlabs.bledemo.home_screen.menu_items.WifiCommissioning.kt</ID>
-    <ID>NewLineAtEndOfFile:WifiCommissioningActivity.kt:com.siliconlabs.bledemo.features.demo.wifi_commissioning.activities.WifiCommissioningActivity.kt</ID>
-    <ID>NewLineAtEndOfFile:WifiThroughPutDetailScreen.kt:com.siliconlabs.bledemo.features.demo.wifi_throughput.fragments.WifiThroughPutDetailScreen.kt</ID>
     <ID>NewLineAtEndOfFile:WifiThroughputAdapter.kt:com.siliconlabs.bledemo.features.demo.wifi_throughput.adapter.WifiThroughputAdapter.kt</ID>
     <ID>NewLineAtEndOfFile:WithHidableUIElements.kt:com.siliconlabs.bledemo.common.other.WithHidableUIElements.kt</ID>
     <ID>NewLineAtEndOfFile:XmlConst.kt:com.siliconlabs.bledemo.features.configure.gatt_configurator.import_export.utils.XmlConst.kt</ID>
@@ -2885,6 +2930,7 @@
     <ID>ReturnCount:ActivityLogSessionDisplay.kt:ActivityLogSessionDisplay$private fun normalizeMatterSessionTitle: String</ID>
     <ID>ReturnCount:ActivityLogViewModel.kt:ActivityLogViewModel$fun clearLogs</ID>
     <ID>ReturnCount:ActivityLogViewModel.kt:ActivityLogViewModel$private fun startLivePolling</ID>
+    <ID>ReturnCount:AdvancedControlsState.kt:fun supportedOperationsForChar: GattSupportedOperations?</ID>
     <ID>ReturnCount:AdvertiserConfigActivity.kt:AdvertiserConfigActivity$private fun hasConfigurationChanged: Boolean</ID>
     <ID>ReturnCount:BLEUtils.kt:BLEUtils$fun getCharacteristic: BluetoothGattCharacteristic?</ID>
     <ID>ReturnCount:BLEUtils.kt:BLEUtils$fun setNotificationForCharacteristic: Boolean</ID>
@@ -2907,6 +2953,7 @@
     <ID>ReturnCount:BleStressEngine.kt:BleStressEngine$private fun executeMainLoop: Boolean</ID>
     <ID>ReturnCount:BleStressEngine.kt:BleStressEngine$private fun executeWriteNotify</ID>
     <ID>ReturnCount:BleStressEngine.kt:BleStressEngine$private fun executeWriteRead</ID>
+    <ID>ReturnCount:BleStressEngine.kt:BleStressEngine$private fun runGattLoops</ID>
     <ID>ReturnCount:BleStressEngine.kt:BleStressEngine$private fun runScenario</ID>
     <ID>ReturnCount:BleStressEngine.kt:BleStressEngine$private fun scanForDevice: BluetoothDevice?</ID>
     <ID>ReturnCount:BlinkyActivity.kt:BlinkyActivity$private fun onDemoDisconnected</ID>
@@ -2940,11 +2987,13 @@
     <ID>ReturnCount:CentralBleManager.kt:CentralBleManager.Session$private fun onValueComplete</ID>
     <ID>ReturnCount:CentralBleManager.kt:CentralBleManager.Session$private fun sendNext</ID>
     <ID>ReturnCount:CentralBleManager.kt:CentralBleManager.Session.&lt;no name provided&gt;$override fun onCharacteristicWrite</ID>
+    <ID>ReturnCount:CentralBleManager.kt:CentralBleManager.Session.&lt;no name provided&gt;$override fun onDescriptorWrite</ID>
     <ID>ReturnCount:CentralBleManager.kt:CentralBleManager.Session.&lt;no name provided&gt;$override fun onServicesDiscovered</ID>
     <ID>ReturnCount:CertificateImport.kt:CertificateChecker$private fun checkCertificate: String?</ID>
     <ID>ReturnCount:CertificateImport.kt:CertificateChecker$private fun checkPrivateKey: String?</ID>
     <ID>ReturnCount:CertificateImport.kt:CertificateChecker$private fun defaultDer: ByteArray?</ID>
-    <ID>ReturnCount:CertificateImport.kt:CertificateImport$fun import: Result&lt;Stored&gt;</ID>
+    <ID>ReturnCount:CertificateImport.kt:CertificateImport$fun validateDefaultCertificates: String?</ID>
+    <ID>ReturnCount:CertificateViewModel.kt:CertificateViewModel$private suspend fun seedBundledAssetDefaults</ID>
     <ID>ReturnCount:ChannelSoundingActivity.kt:ChannelSoundingActivity$private fun onDemoDisconnected</ID>
     <ID>ReturnCount:ChannelSoundingActivity.kt:ChannelSoundingActivity$private suspend fun archiveSessionIfNeeded</ID>
     <ID>ReturnCount:ChannelSoundingDetectorUtils.kt:ChannelSoundingDetectorUtils$fun hasFeatureFlag: Boolean</ID>
@@ -2956,9 +3005,8 @@
     <ID>ReturnCount:CharacteristicDialog.kt:CharacteristicDialog$private fun shouldSlideDialogForFocus: Boolean</ID>
     <ID>ReturnCount:CharacteristicWriteDialog.kt:CharacteristicWriteDialog$private fun isAnyInputInvalid: Boolean</ID>
     <ID>ReturnCount:ChipClient.kt:ChipClient$suspend fun probeDeviceConnection: Boolean</ID>
-    <ID>ReturnCount:ConfigurationValidation.kt:ConfigurationValidation$fun requireNonNegativeInt: String?</ID>
-    <ID>ReturnCount:ConfigurationValidation.kt:ConfigurationValidation$fun requireNonNegativeLong: String?</ID>
     <ID>ReturnCount:ConfigurationValidation.kt:ConfigurationValidation$fun validate: String?</ID>
+    <ID>ReturnCount:ConfigurationValidation.kt:ConfigurationValidation$private fun requireInRange: String?</ID>
     <ID>ReturnCount:ConnectedLightingActivity.kt:ConnectedLightingActivity$private fun getLightCharacteristic: BluetoothGattCharacteristic?</ID>
     <ID>ReturnCount:ConnectedLightingActivity.kt:ConnectedLightingActivity$private fun onDemoDisconnected</ID>
     <ID>ReturnCount:ConnectedLightingActivity.kt:ConnectedLightingActivity$private fun scheduleServiceRediscovery</ID>
@@ -3051,6 +3099,7 @@
     <ID>ReturnCount:LogFragment.kt:LogFragment$private fun hasMorePagedItems: Boolean</ID>
     <ID>ReturnCount:LogFragment.kt:LogFragment$private fun maybeShowDisconnectedDialog</ID>
     <ID>ReturnCount:LogFragment.kt:LogFragment$private fun pinItemToBottom</ID>
+    <ID>ReturnCount:MainViewModel.kt:MainViewModel$suspend fun startPeripheral: Boolean</ID>
     <ID>ReturnCount:ManufacturerDataDialog.kt:ManufacturerDataDialog$private fun identifierCurrentlyExists: Boolean</ID>
     <ID>ReturnCount:MatterAirQualitySensorFragment.kt:MatterAirQualitySensorFragment$private suspend fun checkForDeviceStatus: Boolean</ID>
     <ID>ReturnCount:MatterContactSensorFragment.kt:MatterContactSensorFragment$private suspend fun checkForDeviceStatus: Boolean</ID>
@@ -3059,6 +3108,7 @@
     <ID>ReturnCount:MatterDishwasherFragment.kt:MatterDishwasherFragment$private suspend fun checkForDeviceStatus: Boolean</ID>
     <ID>ReturnCount:MatterDoorLockFragment.kt:MatterDoorLockFragment$private fun onLockStateReported</ID>
     <ID>ReturnCount:MatterDoorLockFragment.kt:MatterDoorLockFragment$private suspend fun checkForDeviceStatus: Boolean</ID>
+    <ID>ReturnCount:MatterLightControlSwitchFragment.kt:MatterLightControlSwitchFragment$private fun refreshBindStripUi</ID>
     <ID>ReturnCount:MatterLightControlSwitchFragment.kt:MatterLightControlSwitchFragment$private suspend fun connectSwitchDevice: Boolean</ID>
     <ID>ReturnCount:MatterLightControlSwitchFragment.kt:MatterLightControlSwitchFragment.&lt;no name provided&gt;$override fun onSuccess</ID>
     <ID>ReturnCount:MatterLightFragment.kt:MatterLightFragment$private suspend fun checkForDeviceStatus: Boolean</ID>
@@ -3121,7 +3171,7 @@
     <ID>ReturnCount:ReflectorScanActivity.kt:ReflectorScanActivity$override fun handleScanResult</ID>
     <ID>ReturnCount:ReflectorSessionPreferences.kt:ReflectorSessionPreferences$fun getPairedDevice: Pair&lt;String, String?&gt;?</ID>
     <ID>ReturnCount:ReliabilityTestFragment.kt:ReliabilityTestFragment$private fun showActivityLog</ID>
-    <ID>ReturnCount:ScanFragmentViewModel.kt:ScanFragmentViewModel$@SuppressLint("MissingPermission") private fun doesDeviceMatchFilters : Boolean</ID>
+    <ID>ReturnCount:ScanFragmentViewModel.kt:ScanFragmentViewModel$@SuppressLint("MissingPermission") private fun doesDeviceMatchFilters: Boolean</ID>
     <ID>ReturnCount:ScanRecordCompat.kt:ScanRecordCompat.Companion$private fun &lt;T&gt; toString: String</ID>
     <ID>ReturnCount:ScanRecordCompat.kt:ScanRecordCompat.Companion$private fun toString: String</ID>
     <ID>ReturnCount:ScanResult.kt:ScanResult$fun requiresPassword: Boolean</ID>
@@ -3206,7 +3256,6 @@
     <ID>TooGenericExceptionCaught:CBAPPlusECDH.kt:CBAPPlusECDH$fallback: Exception</ID>
     <ID>TooGenericExceptionCaught:CertificateFragment.kt:CertificateFragment$e: Exception</ID>
     <ID>TooGenericExceptionCaught:CertificateImport.kt:CertificateChecker$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:CertificateImport.kt:CertificateImport$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ChannelSoundingActivity.kt:ChannelSoundingActivity$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ChannelSoundingDetectorUtils.kt:ChannelSoundingDetectorUtils$e: Throwable</ID>
     <ID>TooGenericExceptionCaught:ChannelSoundingDistanceMeasurementManager.kt:ChannelSoundingDistanceMeasurementManager$e: Exception</ID>
@@ -3387,7 +3436,7 @@
     <ID>TooManyFunctions:MatterPlugFragment.kt:MatterPlugFragment : Fragment</ID>
     <ID>TooManyFunctions:MatterRangeHoodFragment.kt:MatterRangeHoodFragment : Fragment</ID>
     <ID>TooManyFunctions:MatterScannedResultFragment.kt:MatterScannedResultFragment : Fragment</ID>
-    <ID>TooManyFunctions:MatterScannerFragment.kt:MatterScannerFragment : ICDCheckInCallbackFragment</ID>
+    <ID>TooManyFunctions:MatterScannerFragment.kt:MatterScannerFragment : FragmentICDCheckInCallback</ID>
     <ID>TooManyFunctions:MatterTemperatureSensorFragment.kt:MatterTemperatureSensorFragment : Fragment</ID>
     <ID>TooManyFunctions:MatterThermostatFragment.kt:MatterThermostatFragment : Fragment</ID>
     <ID>TooManyFunctions:MatterWindowCoverFragment.kt:MatterWindowCoverFragment : Fragment</ID>
@@ -3589,5 +3638,5 @@
     <ID>WildcardImport:ThroughputActivity.kt:import android.bluetooth.*</ID>
     <ID>WildcardImport:ThroughputActivity.kt:import android.os.*</ID>
     <ID>WildcardImport:XmlParser.kt:import com.siliconlabs.bledemo.features.configure.gatt_configurator.import_export.ImportException.ErrorType.*</ID>
-  </CurrentIssues>
+  <ID>LongMethod:ImportExportTest.kt:ImportExportTest$private fun prepareFirstServer : GattServer</ID><ID>NewLineAtEndOfFile:ExportTest.kt:com.siliconlabs.bledemo.import_export.ExportTest.kt</ID><ID>NewLineAtEndOfFile:ImportBaseTest.kt:com.siliconlabs.bledemo.import_export.ImportBaseTest.kt</ID><ID>NewLineAtEndOfFile:ImportCharacteristicTest.kt:com.siliconlabs.bledemo.import_export.ImportCharacteristicTest.kt</ID><ID>NewLineAtEndOfFile:ImportDescriptorTest.kt:com.siliconlabs.bledemo.import_export.ImportDescriptorTest.kt</ID><ID>NewLineAtEndOfFile:ImportExportTest.kt:com.siliconlabs.bledemo.import_export.ImportExportTest.kt</ID><ID>NewLineAtEndOfFile:ImportGattTest.kt:com.siliconlabs.bledemo.import_export.ImportGattTest.kt</ID><ID>NewLineAtEndOfFile:ImportServiceTest.kt:com.siliconlabs.bledemo.import_export.ImportServiceTest.kt</ID><ID>WildcardImport:ImportBaseTest.kt:import com.siliconlabs.bledemo.features.configure.gatt_configurator.import_export.*</ID><ID>WildcardImport:ImportBaseTest.kt:import java.io.*</ID><ID>WildcardImport:ImportBaseTest.kt:import org.junit.Assert.*</ID><ID>WildcardImport:ImportCharacteristicTest.kt:import com.siliconlabs.bledemo.features.configure.gatt_configurator.import_export.ImportException.ErrorType.*</ID><ID>WildcardImport:ImportDescriptorTest.kt:import com.siliconlabs.bledemo.features.configure.gatt_configurator.import_export.ImportException.ErrorType.*</ID><ID>WildcardImport:ImportExportTest.kt:import com.siliconlabs.bledemo.features.configure.gatt_configurator.import_export.*</ID><ID>WildcardImport:ImportExportTest.kt:import com.siliconlabs.bledemo.features.configure.gatt_configurator.models.*</ID><ID>WildcardImport:ImportExportTest.kt:import java.io.*</ID><ID>WildcardImport:ImportGattTest.kt:import com.siliconlabs.bledemo.features.configure.gatt_configurator.import_export.ImportException.ErrorType.*</ID><ID>WildcardImport:ImportGattTest.kt:import org.junit.Assert.*</ID><ID>WildcardImport:ImportServiceTest.kt:import com.siliconlabs.bledemo.features.configure.gatt_configurator.import_export.ImportException.ErrorType.*</ID></CurrentIssues>
 </SmellBaseline>

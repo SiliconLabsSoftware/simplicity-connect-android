@@ -3,14 +3,13 @@ package com.siliconlabs.bledemo.features.scan.browser.models.logs
 import android.bluetooth.BluetoothGatt
 
 abstract class GattOperationLog(
-        gatt : BluetoothGatt,
-        private val type: Type,
+    gatt: BluetoothGatt,
+    private val type: Type,
 ) : Log(gatt) {
-
     val operationType: Type get() = type
 
-    protected fun parseType() : String {
-        return when (type) {
+    protected fun parseType(): String =
+        when (type) {
             Type.READ_CHARACTERISTIC -> "onCharacteristicRead"
             Type.WRITE_CHARACTERISTIC -> "onCharacteristicWrite"
             Type.CHARACTERISTIC_CHANGED -> "onCharacteristicChanged"
@@ -22,7 +21,6 @@ abstract class GattOperationLog(
             Type.MTU_CHANGED -> "onMtuChanged"
             Type.PHY_UPDATED -> "onPhyUpdate"
         }
-    }
 
     enum class Type {
         READ_CHARACTERISTIC,
@@ -34,6 +32,6 @@ abstract class GattOperationLog(
         RELIABLE_WRITE_COMPLETED,
         READ_RSSI,
         MTU_CHANGED,
-        PHY_UPDATED
+        PHY_UPDATED,
     }
 }

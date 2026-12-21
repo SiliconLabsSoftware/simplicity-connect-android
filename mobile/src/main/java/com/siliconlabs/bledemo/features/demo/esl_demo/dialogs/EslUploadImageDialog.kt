@@ -25,7 +25,10 @@ class EslUploadImageDialog(
     /** Slot index → image chosen in this dialog (not yet uploaded). */
     private val pendingBySlot = linkedMapOf<Int, Uri>()
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         binding.cbDisplayAfterUpload.isChecked = true
         binding.cbDisplayAfterUpload.visibility = View.VISIBLE
@@ -46,26 +49,19 @@ class EslUploadImageDialog(
         binding.btnPositiveAction.isEnabled = pendingBySlot.isNotEmpty()
     }
 
-    override fun getDialogTitle(): String {
-        return getString(R.string.dialog_upload_image_title)
-    }
+    override fun getDialogTitle(): String = getString(R.string.dialog_upload_image_title)
 
-    override fun getDialogMessage(): String {
-        return getString(R.string.dialog_upload_image_message)
-    }
+    override fun getDialogMessage(): String = getString(R.string.dialog_upload_image_message)
 
-    override fun getDialogNote(): String {
-        return getString(R.string.dialog_upload_image_note)
-    }
+    override fun getDialogNote(): String = getString(R.string.dialog_upload_image_note)
 
-    override fun getPositiveButtonText(): String {
-        return getString(R.string.dialog_btn_upload)
-    }
+    override fun getPositiveButtonText(): String = getString(R.string.dialog_btn_upload)
 
     override fun onPositiveButtonClicked() {
-        val uploads = pendingBySlot.entries
-            .sortedBy { it.key }
-            .map { PendingImageUpload(it.key, it.value) }
+        val uploads =
+            pendingBySlot.entries
+                .sortedBy { it.key }
+                .map { PendingImageUpload(it.key, it.value) }
         if (uploads.isEmpty()) return
 
         val displayAfterUpload = binding.cbDisplayAfterUpload.isChecked
@@ -81,9 +77,10 @@ class EslUploadImageDialog(
             return
         }
 
-        val anyNeedsOpt = uploads.any {
-            EslImageOptimizer.info(requireContext(), it.uri)?.needsOptimization == true
-        }
+        val anyNeedsOpt =
+            uploads.any {
+                EslImageOptimizer.info(requireContext(), it.uri)?.needsOptimization == true
+            }
         if (anyNeedsOpt) {
             showMultiOptimizationChoices(uploads, displayAfterUpload)
         } else {
@@ -97,15 +94,17 @@ class EslUploadImageDialog(
         info: EslImageOptimizer.OptimizationInfo,
         displayAfterUpload: Boolean,
     ) {
-        val message = getString(
-            R.string.esl_optimize_image_message,
-            info.originalWidth,
-            info.originalHeight,
-            info.optimizedWidth,
-            info.optimizedHeight,
-            info.approximateOptimizedSizeKb.toInt(),
-        )
-        AlertDialog.Builder(requireContext())
+        val message =
+            getString(
+                R.string.esl_optimize_image_message,
+                info.originalWidth,
+                info.originalHeight,
+                info.optimizedWidth,
+                info.optimizedHeight,
+                info.approximateOptimizedSizeKb.toInt(),
+            )
+        AlertDialog
+            .Builder(requireContext())
             .setTitle(R.string.esl_optimize_image_title)
             .setMessage(message)
             .setPositiveButton(R.string.esl_optimize_and_upload) { dialog, _ ->
@@ -124,18 +123,15 @@ class EslUploadImageDialog(
                     listOf(PendingImageUpload(upload.slotIndex, optimizedUri ?: upload.uri)),
                     displayAfterUpload,
                 )
-            }
-            .setNeutralButton(R.string.esl_upload_original) { dialog, _ ->
+            }.setNeutralButton(R.string.esl_upload_original) { dialog, _ ->
                 dialog.dismiss()
                 showUploadOriginalWarning(listOf(upload), displayAfterUpload)
-            }
-            .setNegativeButton(R.string.button_cancel) { dialog, _ ->
+            }.setNegativeButton(R.string.button_cancel) { dialog, _ ->
                 dialog.dismiss()
                 dismiss()
                 (activity as? EslDemoActivity)?.logImageUploadCancelled()
                 callback.onShowingUploadDialogAgain()
-            }
-            .setCancelable(false)
+            }.setCancelable(false)
             .show()
     }
 
@@ -143,42 +139,41 @@ class EslUploadImageDialog(
         uploads: List<PendingImageUpload>,
         displayAfterUpload: Boolean,
     ) {
-        AlertDialog.Builder(requireContext())
+        AlertDialog
+            .Builder(requireContext())
             .setTitle(R.string.esl_optimize_image_title)
             .setMessage(R.string.esl_optimize_multiple_images_message)
             .setPositiveButton(R.string.esl_optimize_and_upload) { dialog, _ ->
                 dialog.dismiss()
-                val prepared = uploads.map { upload ->
-                    val info = EslImageOptimizer.info(requireContext(), upload.uri)
-                    if (info?.needsOptimization == true) {
-                        (activity as? EslDemoActivity)?.logImageOptimized(
-                            originalWidth = info.originalWidth,
-                            originalHeight = info.originalHeight,
-                            optimizedWidth = info.optimizedWidth,
-                            optimizedHeight = info.optimizedHeight,
-                            approximateSizeKb = info.approximateOptimizedSizeKb.toInt(),
-                        )
-                        val optimized =
-                            EslImageOptimizer.writeOptimizedVariant(requireContext(), upload.uri)
-                        PendingImageUpload(upload.slotIndex, optimized ?: upload.uri)
-                    } else {
-                        upload
+                val prepared =
+                    uploads.map { upload ->
+                        val info = EslImageOptimizer.info(requireContext(), upload.uri)
+                        if (info?.needsOptimization == true) {
+                            (activity as? EslDemoActivity)?.logImageOptimized(
+                                originalWidth = info.originalWidth,
+                                originalHeight = info.originalHeight,
+                                optimizedWidth = info.optimizedWidth,
+                                optimizedHeight = info.optimizedHeight,
+                                approximateSizeKb = info.approximateOptimizedSizeKb.toInt(),
+                            )
+                            val optimized =
+                                EslImageOptimizer.writeOptimizedVariant(requireContext(), upload.uri)
+                            PendingImageUpload(upload.slotIndex, optimized ?: upload.uri)
+                        } else {
+                            upload
+                        }
                     }
-                }
                 dismiss()
                 callback.onUploadButtonClicked(prepared, displayAfterUpload)
-            }
-            .setNeutralButton(R.string.esl_upload_original) { dialog, _ ->
+            }.setNeutralButton(R.string.esl_upload_original) { dialog, _ ->
                 dialog.dismiss()
                 showUploadOriginalWarning(uploads, displayAfterUpload)
-            }
-            .setNegativeButton(R.string.button_cancel) { dialog, _ ->
+            }.setNegativeButton(R.string.button_cancel) { dialog, _ ->
                 dialog.dismiss()
                 dismiss()
                 (activity as? EslDemoActivity)?.logImageUploadCancelled()
                 callback.onShowingUploadDialogAgain()
-            }
-            .setCancelable(false)
+            }.setCancelable(false)
             .show()
     }
 
@@ -186,7 +181,8 @@ class EslUploadImageDialog(
         uploads: List<PendingImageUpload>,
         displayAfterUpload: Boolean,
     ) {
-        AlertDialog.Builder(requireContext())
+        AlertDialog
+            .Builder(requireContext())
             .setTitle(R.string.esl_upload_original_title)
             .setMessage(R.string.esl_upload_original_warning)
             .setPositiveButton(R.string.esl_upload_original) { dialog, _ ->
@@ -194,14 +190,12 @@ class EslUploadImageDialog(
                 dismiss()
                 (activity as? EslDemoActivity)?.logImageUploadOriginal()
                 callback.onUploadButtonClicked(uploads, displayAfterUpload)
-            }
-            .setNegativeButton(R.string.button_cancel) { dialog, _ ->
+            }.setNegativeButton(R.string.button_cancel) { dialog, _ ->
                 dialog.dismiss()
                 dismiss()
                 (activity as? EslDemoActivity)?.logImageUploadCancelled()
                 callback.onShowingUploadDialogAgain()
-            }
-            .setCancelable(false)
+            }.setCancelable(false)
             .show()
     }
 

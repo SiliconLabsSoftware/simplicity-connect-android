@@ -7,21 +7,26 @@ import android.provider.MediaStore
 import java.io.IOException
 
 object ActivityLogFileExporter {
-
-    fun exportTextToDownloads(context: Context, fileName: String, content: String): Result<String> {
+    fun exportTextToDownloads(
+        context: Context,
+        fileName: String,
+        content: String,
+    ): Result<String> {
         if (content.isBlank()) {
             return Result.failure(IllegalArgumentException("empty content"))
         }
         val sanitizedName = sanitizeFileName(fileName)
         return try {
             val resolver = context.contentResolver
-            val contentValues = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, sanitizedName)
-                put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
-                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-            }
-            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
-                ?: return Result.failure(IOException("Failed to create file in Downloads"))
+            val contentValues =
+                ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, sanitizedName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                }
+            val uri =
+                resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
+                    ?: return Result.failure(IOException("Failed to create file in Downloads"))
             resolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
                 writer.write(content)
             } ?: return Result.failure(IOException("Failed to open output stream"))

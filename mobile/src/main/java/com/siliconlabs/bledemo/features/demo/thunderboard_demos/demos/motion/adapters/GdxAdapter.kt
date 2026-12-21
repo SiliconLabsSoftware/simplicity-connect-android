@@ -16,12 +16,14 @@ import com.badlogic.gdx.graphics.g3d.shaders.DefaultShader
 import com.badlogic.gdx.graphics.g3d.utils.BaseShaderProvider
 import com.badlogic.gdx.graphics.g3d.utils.CameraInputController
 import com.badlogic.gdx.math.Matrix4
-import com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.motion.ui.EmissiveShader
 import com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.models.ThunderBoardDevice
+import com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.motion.ui.EmissiveShader
 import java.util.*
 
-class GdxAdapter(private val backgroundColor: Int, modelType: String?) :
-        ApplicationAdapter() {
+class GdxAdapter(
+    private val backgroundColor: Int,
+    modelType: String?,
+) : ApplicationAdapter() {
     private val instances: ArrayList<ModelInstance>
     private var modelType: ModelType? = null
     private var modelBatch: ModelBatch? = null
@@ -42,15 +44,17 @@ class GdxAdapter(private val backgroundColor: Int, modelType: String?) :
     private var instance: ModelInstance? = null
     private var onSceneLoadedListener: OnSceneLoadedListener? = null
     private var ledColor = Color.CLEAR
-    private val materialIds: List<String> = listOf(
+    private val materialIds: List<String> =
+        listOf(
             "thunderboardsense_lowpoly_007:lambert28sg",
             "thunderboardsense_lowpoly_007:lambert32sg",
             "lambert25sg",
-            "lambert26sg"
-    )
+            "lambert26sg",
+        )
 
     private enum class ModelType {
-        SENSE, BLUE
+        SENSE,
+        BLUE,
     }
 
     interface OnSceneLoadedListener {
@@ -64,25 +68,26 @@ class GdxAdapter(private val backgroundColor: Int, modelType: String?) :
      * Creates the resources for the 3D display: camera, background color and object
      */
     override fun create() {
-
         /* TODO The pinewood model is not lit correctly using the EmissiveShader - need to
             troubleshoot so we can use the same shader for all models */
-        val config = DefaultShader.Config(
+        val config =
+            DefaultShader.Config(
                 EmissiveShader.defaultVertexShader,
-                EmissiveShader.defaultFragmentShader)
+                EmissiveShader.defaultFragmentShader,
+            )
         modelBatch = ModelBatch(EmissiveShaderProvider(config))
         environment = Environment()
         environment!!.set(ColorAttribute(ColorAttribute.AmbientLight, 1.0f, 1.0f, 1.0f, 1f))
         environment!!.add(DirectionalLight().set(1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 10.0f))
         val fieldOfView = 1.75f
-        cam = PerspectiveCamera(
-                fieldOfView, Gdx.graphics.width.toFloat(), Gdx.graphics.height.toFloat()).apply {
-            position[0f, 0f] = 175f
-            lookAt(0f, 0f, 0f)
-            near = 10f
-            far = 300f
-            update()
-        }
+        cam =
+            PerspectiveCamera(fieldOfView, Gdx.graphics.width.toFloat(), Gdx.graphics.height.toFloat()).apply {
+                position[0f, 0f] = 175f
+                lookAt(0f, 0f, 0f)
+                near = 10f
+                far = 300f
+                update()
+            }
 
         backgroundColorR = android.graphics.Color.red(backgroundColor) / 255f
         backgroundColorG = android.graphics.Color.green(backgroundColor) / 255f
@@ -100,11 +105,12 @@ class GdxAdapter(private val backgroundColor: Int, modelType: String?) :
     }
 
     private val modelFilename: String
-        private get() = when (modelType) {
-            ModelType.SENSE -> "data/TBSense_Rev_Lowpoly.g3dj"
-            ModelType.BLUE -> "data/BRD4184A_LowPoly.g3dj"
-            else -> "data/BRD4184A_LowPoly.g3dj"
-        }
+        private get() =
+            when (modelType) {
+                ModelType.SENSE -> "data/TBSense_Rev_Lowpoly.g3dj"
+                ModelType.BLUE -> "data/BRD4184A_LowPoly.g3dj"
+                else -> "data/BRD4184A_LowPoly.g3dj"
+            }
 
     private fun initOrientation() {
         initMatrix.setToRotation(1f, 0f, 0f, 90f)
@@ -120,6 +126,7 @@ class GdxAdapter(private val backgroundColor: Int, modelType: String?) :
     }
 
     var lightMaterials: MutableList<Material>? = null
+
     private fun doneLoading() {
         lightMaterials = ArrayList()
         model = assets.get(modelFilename, Model::class.java)
@@ -128,8 +135,12 @@ class GdxAdapter(private val backgroundColor: Int, modelType: String?) :
         for (node in instance!!.nodes) {
             for (child in node.children) {
                 for (part in child.parts) {
-                    if (part.material.id != null && materialIds.contains(part.material.id
-                                    .lowercase())) {
+                    if (part.material.id != null &&
+                        materialIds.contains(
+                            part.material.id
+                                .lowercase(),
+                        )
+                    ) {
                         val material = part.material
                         lightMaterials?.add(material)
                     }
@@ -191,46 +202,84 @@ class GdxAdapter(private val backgroundColor: Int, modelType: String?) :
      * @param y
      * @param z
      */
-    fun setOrientation(x: Float, y: Float, z: Float) {
+    fun setOrientation(
+        x: Float,
+        y: Float,
+        z: Float,
+    ) {
         this.x = x
         this.y = y
         this.z = z
     }
 
-
     // An input processor that doesn't do anything
     internal inner class NullInputProcessor : InputProcessor {
         override fun keyDown(i: Int): Boolean = false
+
         override fun keyUp(i: Int): Boolean = false
+
         override fun keyTyped(c: Char): Boolean = false
-        override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean = false
-        override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean = false
-        override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean = false
-        override fun mouseMoved(screenX: Int, screenY: Int): Boolean = false
-        override fun scrolled(amountX: Float, amountY: Float): Boolean = false
-        override fun touchCancelled(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean = false
+
+        override fun touchDown(
+            screenX: Int,
+            screenY: Int,
+            pointer: Int,
+            button: Int,
+        ): Boolean = false
+
+        override fun touchUp(
+            screenX: Int,
+            screenY: Int,
+            pointer: Int,
+            button: Int,
+        ): Boolean = false
+
+        override fun touchDragged(
+            screenX: Int,
+            screenY: Int,
+            pointer: Int,
+        ): Boolean = false
+
+        override fun mouseMoved(
+            screenX: Int,
+            screenY: Int,
+        ): Boolean = false
+
+        override fun scrolled(
+            amountX: Float,
+            amountY: Float,
+        ): Boolean = false
+
+        override fun touchCancelled(
+            screenX: Int,
+            screenY: Int,
+            pointer: Int,
+            button: Int,
+        ): Boolean = false
     }
 
-    internal inner class EmissiveShaderProvider @JvmOverloads constructor(
-            config: DefaultShader.Config? = null as DefaultShader.Config?) : BaseShaderProvider() {
-        val config: DefaultShader.Config
+    internal inner class EmissiveShaderProvider
+        @JvmOverloads
+        constructor(
+            config: DefaultShader.Config? = null as DefaultShader.Config?,
+        ) : BaseShaderProvider() {
+            val config: DefaultShader.Config
 
-        constructor(vertexShader: String?, fragmentShader: String?) : this(
-                DefaultShader.Config(vertexShader, fragmentShader)) {
-        }
+            constructor(vertexShader: String?, fragmentShader: String?) : this(DefaultShader.Config(vertexShader, fragmentShader)) {
+            }
 
-        constructor(vertexShader: FileHandle, fragmentShader: FileHandle) : this(
-                vertexShader.readString(), fragmentShader.readString()) {
-        }
+            constructor(vertexShader: FileHandle, fragmentShader: FileHandle) : this(
+                vertexShader.readString(),
+                fragmentShader.readString(),
+            ) {
+            }
 
-        override fun createShader(renderable: Renderable): Shader {
-            return EmissiveShader(renderable, config)
-        }
+            override fun createShader(renderable: Renderable): Shader = EmissiveShader(renderable, config)
 
-        init {
-            this.config = config ?: DefaultShader.Config()
+            init {
+                this.config = config ?: DefaultShader.Config()
+            }
         }
-    }
 
     init {
         initMatrix = Matrix4()
@@ -238,14 +287,18 @@ class GdxAdapter(private val backgroundColor: Int, modelType: String?) :
         instances = ArrayList()
         when (modelType) {
             ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V1,
-            ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V2 -> this.modelType = ModelType.BLUE
+            ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V2,
+            -> this.modelType = ModelType.BLUE
+
             ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V3,
             ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V4,
             ThunderBoardDevice.THUNDERBOARD_MODEL_SENSE,
             ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V1,
             ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V2,
             ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_2602A,
-            ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_2602B -> this.modelType = ModelType.SENSE
+            ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_2602B,
+            -> this.modelType = ModelType.SENSE
+
             else -> this.modelType = ModelType.SENSE
         }
     }

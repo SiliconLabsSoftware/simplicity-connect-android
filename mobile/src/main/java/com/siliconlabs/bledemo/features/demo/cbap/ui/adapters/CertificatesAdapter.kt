@@ -21,7 +21,6 @@ class CertificatesAdapter(
     private val onSelect: (CertificateItem) -> Unit,
     private val onDelete: (CertificateItem) -> Unit,
 ) : RecyclerView.Adapter<CertificatesAdapter.VH>() {
-
     private val items = mutableListOf<CertificateItem>()
     private var activePopup: PopupWindow? = null
 
@@ -36,18 +35,25 @@ class CertificatesAdapter(
         return items.indexOfFirst { it.uri == uri }
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-        val binding = ItemCbapCertificateBinding.inflate(
-            LayoutInflater.from(parent.context),
-            parent,
-            false
-        )
+    override fun onCreateViewHolder(
+        parent: ViewGroup,
+        viewType: Int,
+    ): VH {
+        val binding =
+            ItemCbapCertificateBinding.inflate(
+                LayoutInflater.from(parent.context),
+                parent,
+                false,
+            )
         return VH(binding)
     }
 
     override fun getItemCount(): Int = items.size
 
-    override fun onBindViewHolder(holder: VH, position: Int) {
+    override fun onBindViewHolder(
+        holder: VH,
+        position: Int,
+    ) {
         holder.bind(items[position])
     }
 
@@ -58,28 +64,30 @@ class CertificatesAdapter(
     }
 
     inner class VH(
-        private val binding: ItemCbapCertificateBinding
+        private val binding: ItemCbapCertificateBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
-
         fun bind(item: CertificateItem) {
             val context = binding.root.context
 
             binding.tvCertificateName.text = item.name
-            binding.tvCertificateDetails.text = when (item.type) {
-                CertType.ROOT -> context.getString(R.string.cbap_root_certificate)
-                CertType.FACTORY -> context.getString(R.string.cbap_factory_certificate)
-                CertType.BATCH -> context.getString(R.string.cbap_batch_certificate)
-                CertType.DEVICE -> context.getString(R.string.cbap_device_certificate)
-                CertType.PRIVATE_KEY -> context.getString(R.string.cbap_private_key)
-            }
+            binding.tvCertificateDetails.text =
+                when (item.type) {
+                    CertType.ROOT -> context.getString(R.string.cbap_root_certificate)
+                    CertType.FACTORY -> context.getString(R.string.cbap_factory_certificate)
+                    CertType.BATCH -> context.getString(R.string.cbap_batch_certificate)
+                    CertType.DEVICE -> context.getString(R.string.cbap_device_certificate)
+                    CertType.PRIVATE_KEY -> context.getString(R.string.cbap_private_key)
+                }
 
-            val isDefault = item.statusDefault || when (item.type) {
-                CertType.ROOT -> CertificateStore.defaultRoot?.uri == item.uri
-                CertType.FACTORY -> CertificateStore.defaultFactory?.uri == item.uri
-                CertType.BATCH -> CertificateStore.defaultBatch?.uri == item.uri
-                CertType.DEVICE -> CertificateStore.defaultDevice?.uri == item.uri
-                CertType.PRIVATE_KEY -> CertificateStore.defaultDevicePrivateKey?.uri == item.uri
-            }
+            val isDefault =
+                item.statusDefault ||
+                    when (item.type) {
+                        CertType.ROOT -> CertificateStore.defaultRoot?.uri == item.uri
+                        CertType.FACTORY -> CertificateStore.defaultFactory?.uri == item.uri
+                        CertType.BATCH -> CertificateStore.defaultBatch?.uri == item.uri
+                        CertType.DEVICE -> CertificateStore.defaultDevice?.uri == item.uri
+                        CertType.PRIVATE_KEY -> CertificateStore.defaultDevicePrivateKey?.uri == item.uri
+                    }
             binding.ivCertificateStatus.visibility =
                 if (isDefault) View.VISIBLE else View.INVISIBLE
 
@@ -88,11 +96,16 @@ class CertificatesAdapter(
             }
         }
 
-        private fun showSettingsMenu(anchor: View, item: CertificateItem) {
+        private fun showSettingsMenu(
+            anchor: View,
+            item: CertificateItem,
+        ) {
             activePopup?.dismiss()
 
-            val content = LayoutInflater.from(anchor.context)
-                .inflate(R.layout.popup_cbap_certificate_menu, null, false)
+            val content =
+                LayoutInflater
+                    .from(anchor.context)
+                    .inflate(R.layout.popup_cbap_certificate_menu, null, false)
 
             val screenWidth = anchor.resources.displayMetrics.widthPixels
             // Slightly wider menu so larger touch targets are comfortable
@@ -100,19 +113,20 @@ class CertificatesAdapter(
 
             content.measure(
                 View.MeasureSpec.makeMeasureSpec(popupWidth, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
             )
 
-            val popup = PopupWindow(
-                content,
-                popupWidth,
-                content.measuredHeight,
-                true
-            ).apply {
-                elevation = 8f
-                isOutsideTouchable = true
-                setBackgroundDrawable(null)
-            }
+            val popup =
+                PopupWindow(
+                    content,
+                    popupWidth,
+                    content.measuredHeight,
+                    true,
+                ).apply {
+                    elevation = 8f
+                    isOutsideTouchable = true
+                    setBackgroundDrawable(null)
+                }
 
             content.findViewById<View>(R.id.tv_menu_set_default).setOnClickListener {
                 popup.dismiss()
@@ -133,7 +147,6 @@ class CertificatesAdapter(
                 }
             }
 
-
             popup.setOnDismissListener { activePopup = null }
             activePopup = popup
 
@@ -142,7 +155,7 @@ class CertificatesAdapter(
                 anchor,
                 -popupWidth + anchor.width,
                 0,
-                Gravity.START
+                Gravity.START,
             )
         }
     }

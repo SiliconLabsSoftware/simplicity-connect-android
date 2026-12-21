@@ -47,10 +47,14 @@ import java.util.UUID
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListener, ActivityLogHost {
-
+class BlinkyThunderboardActivity :
+    ThunderboardActivity(),
+    ColorLEDControlListener,
+    ActivityLogHost {
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+
     @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
 
     private lateinit var ledsControl: View
@@ -76,9 +80,10 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
             onExitToDemos = { onDisconnectedExitToDemos() },
             onPrepareForDisconnect = { disconnectGatt ->
                 val digitalNotify = getDigitalNotifyCharacteristic()
-                val batteryLevel = disconnectGatt
-                    .getService(GattService.BatteryService.number)
-                    ?.getCharacteristic(GattCharacteristic.BatteryLevel.uuid)
+                val batteryLevel =
+                    disconnectGatt
+                        .getService(GattService.BatteryService.number)
+                        ?.getCharacteristic(GattCharacteristic.BatteryLevel.uuid)
                 digitalNotify?.let { gattQueue.queueCancelNotifications(it) }
                 batteryLevel?.let { gattQueue.queueCancelNotifications(it) }
             },
@@ -118,19 +123,22 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@BlinkyThunderboardActivity,
-                        binding.logFragmentContainer,
-                        this@BlinkyThunderboardActivity,
-                    )
-                } else {
-                    exitDemo()
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@BlinkyThunderboardActivity,
+                            binding.logFragmentContainer,
+                            this@BlinkyThunderboardActivity,
+                        )
+                    } else {
+                        exitDemo()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun exitDemo() {
@@ -156,15 +164,17 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
         binding.showLogs.visibility = if (isLogVisible) View.GONE else View.VISIBLE
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun showActivityLog() {
         activityLogCoordinator.showLogFragment(
@@ -196,9 +206,7 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
 
     override fun getLiveLogDeviceAddress(): String? = connectionAddress
 
-    override fun isLogHostDeviceConnected(): Boolean {
-        return service?.isGattConnected(connectionAddress) == true
-    }
+    override fun isLogHostDeviceConnected(): Boolean = service?.isGattConnected(connectionAddress) == true
 
     override fun onDisconnectedExitToDemos() {
         exitToDemosAfterDisconnect()
@@ -231,7 +239,7 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
         if (exitingToDemos || isFinishing) return
         exitingToDemos = true
         lifecycleScope.launch {
-            archiveSessionIfNeeded(String.format(Locale.US,END_REASON_DISCONNECT, 0))
+            archiveSessionIfNeeded(String.format(Locale.US, END_REASON_DISCONNECT, 0))
             gattExitHelper.releaseGatt()
             navigateToMainActivityDemos()
         }
@@ -260,17 +268,18 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
         val sessionId = currentSessionId ?: return
         val address = connectionAddress ?: return
         activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.BLINKY_THUNDERBOARD,
-            demoName = getString(R.string.thunderboard_io_demo_title),
-            deviceName = gatt?.device?.name ?: getString(R.string.unknown),
-            deviceAddress = address,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.BLINKY_THUNDERBOARD,
+                demoName = getString(R.string.thunderboard_io_demo_title),
+                deviceName = gatt?.device?.name ?: getString(R.string.unknown),
+                deviceAddress = address,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
@@ -328,10 +337,12 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
             dialogBinding.btnCancel.setText(R.string.return_to_demos)
             dialogBinding.btnOk.setText(R.string.view_activity_log)
 
-            val dialog = AlertDialog.Builder(this)
-                .setView(dialogBinding.root)
-                .setCancelable(false)
-                .create()
+            val dialog =
+                AlertDialog
+                    .Builder(this)
+                    .setView(dialogBinding.root)
+                    .setCancelable(false)
+                    .create()
 
             dialogBinding.btnOk.setOnClickListener {
                 dialog.dismiss()
@@ -371,7 +382,7 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
         if (serviceHasBeenSet && (
                 service == null ||
                     service?.isGattConnected(connectionAddress) != true
-                )
+            )
         ) {
             onDemoDisconnected(0)
         }
@@ -434,38 +445,51 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
     private fun setupDataListeners(modelNumber: String?) {
         viewModel.button0.observe(this, Observer { binding.switch0.setChecked(it) })
         viewModel.button1.observe(this, Observer { binding.switch1.setChecked(it) })
-        viewModel.led0.observe(this, Observer {
-            if (it != binding.led0.isChecked) binding.led0.isChecked = it
-        })
-        viewModel.led1.observe(this, Observer {
-            if (it != binding.led1.isChecked) binding.led1.isChecked = it
-        })
+        viewModel.led0.observe(
+            this,
+            Observer {
+                if (it != binding.led0.isChecked) binding.led0.isChecked = it
+            },
+        )
+        viewModel.led1.observe(
+            this,
+            Observer {
+                if (it != binding.led1.isChecked) binding.led1.isChecked = it
+            },
+        )
 
         if (modelNumber in ThunderBoardDevice.BLINKY_THUNDERBOARD_MODELS) {
-            viewModel.colorLed.observe(this, Observer {
-                colorLEDControl.setColorLEDsUI(it)
-            })
+            viewModel.colorLed.observe(
+                this,
+                Observer {
+                    colorLEDControl.setColorLEDsUI(it)
+                },
+            )
         }
-        viewModel.rgbLedMask.observe(this, Observer {
-            getRgbLedCharacteristic()?.let { characteristic ->
-                logRead(characteristic)
-                gattQueue.queueRead(characteristic)
-            }
-            getDigitalNotifyCharacteristic()?.let { characteristic ->
-                logEnableNotifications(characteristic)
-                gattQueue.queueNotify(characteristic)
-            }
-            dismissModalDialog()
-        })
+        viewModel.rgbLedMask.observe(
+            this,
+            Observer {
+                getRgbLedCharacteristic()?.let { characteristic ->
+                    logRead(characteristic)
+                    gattQueue.queueRead(characteristic)
+                }
+                getDigitalNotifyCharacteristic()?.let { characteristic ->
+                    logEnableNotifications(characteristic)
+                    gattQueue.queueNotify(characteristic)
+                }
+                dismissModalDialog()
+            },
+        )
     }
 
     private fun sendColorLedCommand(rgbState: LedRGBState) {
-        val data = byteArrayOf(
-            (if (rgbState.on) viewModel.rgbLedMask.value!! else 0x00).toByte(),
-            (rgbState.red and 0xff).toByte(),
-            (rgbState.green and 0xff).toByte(),
-            (rgbState.blue and 0xff).toByte(),
-        )
+        val data =
+            byteArrayOf(
+                (if (rgbState.on) viewModel.rgbLedMask.value!! else 0x00).toByte(),
+                (rgbState.red and 0xff).toByte(),
+                (rgbState.green and 0xff).toByte(),
+                (rgbState.blue and 0xff).toByte(),
+            )
         getRgbLedCharacteristic()?.apply {
             value = data
             logWrite(this)
@@ -473,7 +497,10 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
         }
     }
 
-    private fun setControlsVisibility(powerSource: ThunderBoardDevice.PowerSource, modelNumber: String?) {
+    private fun setControlsVisibility(
+        powerSource: ThunderBoardDevice.PowerSource,
+        modelNumber: String?,
+    ) {
         if (modelNumber == ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V1 ||
             modelNumber == ThunderBoardDevice.THUNDERBOARD_MODEL_DEV_KIT_V2
         ) {
@@ -489,10 +516,10 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
 
     @SuppressLint("MissingPermission")
     private fun initControls() {
-        if (statusFragment.viewModel.thunderboardDevice.value?.
-            boardType != ThunderBoardDevice.Type.THUNDERBOARD_SENSE &&
-            statusFragment.viewModel.thunderboardDevice.value?.
-            boardType != ThunderBoardDevice.Type.THUNDERBOARD_DEV_KIT
+        if (statusFragment.viewModel.thunderboardDevice.value
+                ?.boardType != ThunderBoardDevice.Type.THUNDERBOARD_SENSE &&
+            statusFragment.viewModel.thunderboardDevice.value
+                ?.boardType != ThunderBoardDevice.Type.THUNDERBOARD_DEV_KIT
         ) {
             runOnUiThread { colorLEDControl.visibility = View.GONE }
         }
@@ -515,7 +542,9 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
 
     override fun queueReadingDeviceCharacteristics() {
         gattQueue.let {
-            if (statusFragment.viewModel.thunderboardDevice.value?.name == null) {
+            if (statusFragment.viewModel.thunderboardDevice.value
+                    ?.name == null
+            ) {
                 getDeviceCharacteristicForLog(GattService.GenericAccess, GattCharacteristic.DeviceName)
                     ?.let { characteristic ->
                         logRead(characteristic)
@@ -553,9 +582,7 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
     private fun getDeviceCharacteristicForLog(
         gattService: GattService,
         characteristic: GattCharacteristic,
-    ): BluetoothGattCharacteristic? {
-        return gatt?.getService(gattService.number)?.getCharacteristic(characteristic.uuid)
-    }
+    ): BluetoothGattCharacteristic? = gatt?.getService(gattService.number)?.getCharacteristic(characteristic.uuid)
 
     private fun logRead(characteristic: BluetoothGattCharacteristic) {
         activityLogGattRequestLogger.logReadRequest(connectionAddress, gatt, characteristic)
@@ -569,7 +596,10 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
         activityLogGattRequestLogger.logEnableNotificationsRequest(connectionAddress, gatt, characteristic)
     }
 
-    private fun logBtnStateIfChanged(button0: Boolean, button1: Boolean) {
+    private fun logBtnStateIfChanged(
+        button0: Boolean,
+        button1: Boolean,
+    ) {
         val address = connectionAddress ?: return
         if (lastButton0 != null && lastButton0 != button0) {
             activityLogRepository.addBtnStateEntry(address, 0, button0)
@@ -581,173 +611,196 @@ class BlinkyThunderboardActivity : ThunderboardActivity(), ColorLEDControlListen
         lastButton1 = button1
     }
 
-    private fun getDigitalWriteCharacteristic(): BluetoothGattCharacteristic? {
-        return gatt?.getService(
-            GattService.AutomationIo.number,
-        )?.characteristics
+    private fun getDigitalWriteCharacteristic(): BluetoothGattCharacteristic? =
+        gatt
+            ?.getService(
+                GattService.AutomationIo.number,
+            )?.characteristics
             ?.filter { it.uuid == GattCharacteristic.Digital.uuid }
             ?.first { it.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0 }
-    }
 
-    private fun getDigitalNotifyCharacteristic(): BluetoothGattCharacteristic? {
-        return gatt?.getService(
-            GattService.AutomationIo.number,
-        )?.characteristics
+    private fun getDigitalNotifyCharacteristic(): BluetoothGattCharacteristic? =
+        gatt
+            ?.getService(
+                GattService.AutomationIo.number,
+            )?.characteristics
             ?.filter { it.uuid == GattCharacteristic.Digital.uuid }
             ?.first { it.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0 }
-    }
 
-    private fun getRgbLedCharacteristic(): BluetoothGattCharacteristic? {
-        return gatt?.getService(GattService.UserInterface.number)
+    private fun getRgbLedCharacteristic(): BluetoothGattCharacteristic? =
+        gatt
+            ?.getService(GattService.UserInterface.number)
             ?.getCharacteristic(GattCharacteristic.RgbLeds.uuid)
-    }
 
-    private fun getRgbLedMaskDescriptor(): BluetoothGattDescriptor? {
-        return gatt?.getService(GattService.UserInterface.number)
+    private fun getRgbLedMaskDescriptor(): BluetoothGattDescriptor? =
+        gatt
+            ?.getService(GattService.UserInterface.number)
             ?.getCharacteristic(GattCharacteristic.RgbLeds.uuid)
             ?.getDescriptor(LED_MASK_DESCRIPTOR)
-    }
 
-    override val gattCallback: TimeoutGattCallback = object : TimeoutGattCallback() {
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            super.onConnectionStateChange(gatt, status, newState)
-            if (newState == BluetoothGatt.STATE_DISCONNECTED) {
-                onDemoDisconnected(status)
-            }
-        }
-
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            super.onServicesDiscovered(gatt, status)
-            if (status != BluetoothGatt.GATT_SUCCESS) return
-
-            queueReadingDeviceCharacteristics()
-        }
-
-        override fun onCharacteristicRead(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int,
-        ) {
-            super.onCharacteristicRead(gatt, characteristic, status)
-            gattQueue.handleCommandProcessed()
-            if (status != BluetoothGatt.GATT_SUCCESS) return
-
-            val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
-
-            when (gattCharacteristic) {
-                GattCharacteristic.DeviceName,
-                GattCharacteristic.ModelNumberString,
-                GattCharacteristic.BatteryLevel,
-                GattCharacteristic.PowerSource,
-                GattCharacteristic.FirmwareRevision -> statusFragment.handleBaseCharacteristic(characteristic)
-
-                GattCharacteristic.RgbLeds -> {
-                    val on = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    val red = characteristic.getIntValue(gattCharacteristic.format, 1)
-                    val green = characteristic.getIntValue(gattCharacteristic.format, 2)
-                    val blue = characteristic.getIntValue(gattCharacteristic.format, 3)
-                    val ledState = LedRGBState(
-                        on != null && on != 0,
-                        red ?: 0,
-                        green ?: 0,
-                        blue ?: 0,
-                    )
-                    viewModel.colorLed.postValue(ledState)
+    override val gattCallback: TimeoutGattCallback =
+        object : TimeoutGattCallback() {
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt,
+                status: Int,
+                newState: Int,
+            ) {
+                super.onConnectionStateChange(gatt, status, newState)
+                if (newState == BluetoothGatt.STATE_DISCONNECTED) {
+                    onDemoDisconnected(status)
                 }
-                else -> {}
             }
-        }
 
-        override fun onCharacteristicWrite(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int,
-        ) {
-            super.onCharacteristicWrite(gatt, characteristic, status)
-            gattQueue.handleCommandProcessed()
-            if (status != BluetoothGatt.GATT_SUCCESS) return
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt,
+                status: Int,
+            ) {
+                super.onServicesDiscovered(gatt, status)
+                if (status != BluetoothGatt.GATT_SUCCESS) return
 
-            val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
+                queueReadingDeviceCharacteristics()
+            }
 
-            when (gattCharacteristic) {
-                GattCharacteristic.Digital -> {
-                    val led0State =
-                        (characteristic.value[0].toInt() and BlinkyThunderboardViewModel.LED_0_ON) != 0
-                    val led1State =
-                        (characteristic.value[0].toInt() and BlinkyThunderboardViewModel.LED_1_ON) != 0
-                    viewModel.led0.postValue(led0State)
-                    viewModel.led1.postValue(led1State)
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicRead(gatt, characteristic, status)
+                gattQueue.handleCommandProcessed()
+                if (status != BluetoothGatt.GATT_SUCCESS) return
+
+                val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
+
+                when (gattCharacteristic) {
+                    GattCharacteristic.DeviceName,
+                    GattCharacteristic.ModelNumberString,
+                    GattCharacteristic.BatteryLevel,
+                    GattCharacteristic.PowerSource,
+                    GattCharacteristic.FirmwareRevision,
+                    -> {
+                        statusFragment.handleBaseCharacteristic(characteristic)
+                    }
+
+                    GattCharacteristic.RgbLeds -> {
+                        val on = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        val red = characteristic.getIntValue(gattCharacteristic.format, 1)
+                        val green = characteristic.getIntValue(gattCharacteristic.format, 2)
+                        val blue = characteristic.getIntValue(gattCharacteristic.format, 3)
+                        val ledState =
+                            LedRGBState(
+                                on != null && on != 0,
+                                red ?: 0,
+                                green ?: 0,
+                                blue ?: 0,
+                            )
+                        viewModel.colorLed.postValue(ledState)
+                    }
+
+                    else -> {}
                 }
-                GattCharacteristic.RgbLeds -> {
-                    val on = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    val red = characteristic.getIntValue(gattCharacteristic.format, 1)
-                    val green = characteristic.getIntValue(gattCharacteristic.format, 2)
-                    val blue = characteristic.getIntValue(gattCharacteristic.format, 3)
-                    val ledState = LedRGBState(
-                        on != null && on != 0,
-                        red ?: 0,
-                        green ?: 0,
-                        blue ?: 0,
-                    )
-                    viewModel.colorLed.postValue(ledState)
+            }
+
+            override fun onCharacteristicWrite(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicWrite(gatt, characteristic, status)
+                gattQueue.handleCommandProcessed()
+                if (status != BluetoothGatt.GATT_SUCCESS) return
+
+                val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
+
+                when (gattCharacteristic) {
+                    GattCharacteristic.Digital -> {
+                        val led0State =
+                            (characteristic.value[0].toInt() and BlinkyThunderboardViewModel.LED_0_ON) != 0
+                        val led1State =
+                            (characteristic.value[0].toInt() and BlinkyThunderboardViewModel.LED_1_ON) != 0
+                        viewModel.led0.postValue(led0State)
+                        viewModel.led1.postValue(led1State)
+                    }
+
+                    GattCharacteristic.RgbLeds -> {
+                        val on = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        val red = characteristic.getIntValue(gattCharacteristic.format, 1)
+                        val green = characteristic.getIntValue(gattCharacteristic.format, 2)
+                        val blue = characteristic.getIntValue(gattCharacteristic.format, 3)
+                        val ledState =
+                            LedRGBState(
+                                on != null && on != 0,
+                                red ?: 0,
+                                green ?: 0,
+                                blue ?: 0,
+                            )
+                        viewModel.colorLed.postValue(ledState)
+                    }
+
+                    else -> {}
                 }
-                else -> {}
             }
-        }
 
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-        ) {
-            super.onCharacteristicChanged(gatt, characteristic)
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                super.onCharacteristicChanged(gatt, characteristic)
 
-            val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
+                val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
 
-            when (gattCharacteristic) {
-                GattCharacteristic.BatteryLevel,
-                GattCharacteristic.PowerSource -> statusFragment.handleBaseCharacteristic(characteristic)
+                when (gattCharacteristic) {
+                    GattCharacteristic.BatteryLevel,
+                    GattCharacteristic.PowerSource,
+                    -> {
+                        statusFragment.handleBaseCharacteristic(characteristic)
+                    }
 
-                GattCharacteristic.Digital -> {
-                    val button0State =
-                        (characteristic.value[0].toInt() and BlinkyThunderboardViewModel.BUTTON_0_ON) != 0
-                    val button1State =
-                        (characteristic.value[0].toInt() and BlinkyThunderboardViewModel.BUTTON_1_ON) != 0
-                    logBtnStateIfChanged(button0State, button1State)
-                    viewModel.button0.postValue(button0State)
-                    viewModel.button1.postValue(button1State)
+                    GattCharacteristic.Digital -> {
+                        val button0State =
+                            (characteristic.value[0].toInt() and BlinkyThunderboardViewModel.BUTTON_0_ON) != 0
+                        val button1State =
+                            (characteristic.value[0].toInt() and BlinkyThunderboardViewModel.BUTTON_1_ON) != 0
+                        logBtnStateIfChanged(button0State, button1State)
+                        viewModel.button0.postValue(button0State)
+                        viewModel.button1.postValue(button1State)
+                    }
+
+                    else -> {}
                 }
-                else -> {}
+            }
+
+            override fun onDescriptorRead(
+                gatt: BluetoothGatt?,
+                descriptor: BluetoothGattDescriptor?,
+                status: Int,
+            ) {
+                super.onDescriptorRead(gatt, descriptor, status)
+
+                if (descriptor?.uuid == LED_MASK_DESCRIPTOR) {
+                    val mask = descriptor?.value?.getOrNull(0)?.toInt() ?: 0
+                    viewModel.rgbLedMask.postValue(mask)
+                }
+            }
+
+            override fun onDescriptorWrite(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                super.onDescriptorWrite(gatt, descriptor, status)
+                gattQueue.handleCommandProcessed()
+                if (status != BluetoothGatt.GATT_SUCCESS) return
+
+                when (descriptor.characteristic.uuid) {
+                    GattCharacteristic.BatteryLevel.uuid -> {
+                        initControls()
+                    }
+
+                    else -> {}
+                }
             }
         }
-
-        override fun onDescriptorRead(
-            gatt: BluetoothGatt?,
-            descriptor: BluetoothGattDescriptor?,
-            status: Int,
-        ) {
-            super.onDescriptorRead(gatt, descriptor, status)
-
-            if (descriptor?.uuid == LED_MASK_DESCRIPTOR) {
-                val mask = descriptor?.value?.getOrNull(0)?.toInt() ?: 0
-                viewModel.rgbLedMask.postValue(mask)
-            }
-        }
-
-        override fun onDescriptorWrite(
-            gatt: BluetoothGatt,
-            descriptor: BluetoothGattDescriptor,
-            status: Int,
-        ) {
-            super.onDescriptorWrite(gatt, descriptor, status)
-            gattQueue.handleCommandProcessed()
-            if (status != BluetoothGatt.GATT_SUCCESS) return
-
-            when (descriptor.characteristic.uuid) {
-                GattCharacteristic.BatteryLevel.uuid -> initControls()
-                else -> {}
-            }
-        }
-    }
 
     companion object {
         private val LED_MASK_DESCRIPTOR: UUID? = UUID.fromString("1c694489-8825-45cc-8720-28b54b1fbf00")

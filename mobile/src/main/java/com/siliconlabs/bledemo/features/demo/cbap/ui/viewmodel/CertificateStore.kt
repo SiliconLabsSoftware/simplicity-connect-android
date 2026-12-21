@@ -5,27 +5,44 @@ import timber.log.Timber
 /** Defaults for the CBAP+ Full role. All five materials are required. */
 object CertificateStore {
     @Volatile private var _defaultRoot: CertificateItem? = null
+
     @Volatile private var _defaultFactory: CertificateItem? = null
+
     @Volatile private var _defaultBatch: CertificateItem? = null
+
     @Volatile private var _defaultDevice: CertificateItem? = null
+
     @Volatile private var _defaultDevicePrivateKey: CertificateItem? = null
+
     @Volatile private var initialized: Boolean = false
 
     var defaultRoot: CertificateItem?
         get() = _defaultRoot
-        set(value) { _defaultRoot = value; Timber.i("[CertStore] defaultRoot -> %s", value?.name) }
+        set(value) {
+            _defaultRoot = value
+            Timber.i("[CertStore] defaultRoot -> %s", value?.name)
+        }
 
     var defaultFactory: CertificateItem?
         get() = _defaultFactory
-        set(value) { _defaultFactory = value; Timber.i("[CertStore] defaultFactory -> %s", value?.name) }
+        set(value) {
+            _defaultFactory = value
+            Timber.i("[CertStore] defaultFactory -> %s", value?.name)
+        }
 
     var defaultBatch: CertificateItem?
         get() = _defaultBatch
-        set(value) { _defaultBatch = value; Timber.i("[CertStore] defaultBatch -> %s", value?.name) }
+        set(value) {
+            _defaultBatch = value
+            Timber.i("[CertStore] defaultBatch -> %s", value?.name)
+        }
 
     var defaultDevice: CertificateItem?
         get() = _defaultDevice
-        set(value) { _defaultDevice = value; Timber.i("[CertStore] defaultDevice -> %s", value?.name) }
+        set(value) {
+            _defaultDevice = value
+            Timber.i("[CertStore] defaultDevice -> %s", value?.name)
+        }
 
     var defaultDevicePrivateKey: CertificateItem?
         get() = _defaultDevicePrivateKey
@@ -36,11 +53,12 @@ object CertificateStore {
 
     /** True only when ROOT, FACTORY, BATCH, DEVICE, and private key are all set as defaults. */
     val hasAllDefaults: Boolean
-        get() = _defaultRoot != null &&
-            _defaultFactory != null &&
-            _defaultBatch != null &&
-            _defaultDevice != null &&
-            _defaultDevicePrivateKey != null
+        get() =
+            _defaultRoot != null &&
+                _defaultFactory != null &&
+                _defaultBatch != null &&
+                _defaultDevice != null &&
+                _defaultDevicePrivateKey != null
 
     val missingDefaultsDescription: String
         get() {

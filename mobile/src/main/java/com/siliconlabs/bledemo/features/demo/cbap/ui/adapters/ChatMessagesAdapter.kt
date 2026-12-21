@@ -15,16 +15,22 @@ class ChatMessagesAdapter : ListAdapter<Command, ChatMessagesAdapter.VH>(Diff) {
     // DiffUtil for efficient list updates
     object Diff : DiffUtil.ItemCallback<Command>() {
         // Check if items are the same
-        override fun areItemsTheSame(oldItem: Command, newItem: Command): Boolean =
-            oldItem === newItem || (oldItem.text == newItem.text && oldItem.isFromDevice == newItem.isFromDevice)
+        override fun areItemsTheSame(
+            oldItem: Command,
+            newItem: Command,
+        ): Boolean = oldItem === newItem || (oldItem.text == newItem.text && oldItem.isFromDevice == newItem.isFromDevice)
 
         // Check if contents are the same
-        override fun areContentsTheSame(oldItem: Command, newItem: Command): Boolean =
-            oldItem == newItem
+        override fun areContentsTheSame(
+            oldItem: Command,
+            newItem: Command,
+        ): Boolean = oldItem == newItem
     }
 
     // ViewHolder for a chat message item
-    class VH(itemView: View) : RecyclerView.ViewHolder(itemView) {
+    class VH(
+        itemView: View,
+    ) : RecyclerView.ViewHolder(itemView) {
         private val title: TextView = itemView.findViewById(R.id.tv_item_title)
         private val subtitle: TextView = itemView.findViewById(R.id.tv_item_subtitle)
 
@@ -36,15 +42,19 @@ class ChatMessagesAdapter : ListAdapter<Command, ChatMessagesAdapter.VH>(Diff) {
     }
 
     // Create ViewHolder for a chat message
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+    override fun onCreateViewHolder(
+        parent: ViewGroup,
+        viewType: Int,
+    ): VH {
         val v = LayoutInflater.from(parent.context).inflate(R.layout.item_cbap_chat_message, parent, false)
         return VH(v)
     }
 
     // Bind data to ViewHolder
-    override fun onBindViewHolder(holder: VH, position: Int) {
+    override fun onBindViewHolder(
+        holder: VH,
+        position: Int,
+    ) {
         holder.bind(getItem(position))
     }
 }
-
-

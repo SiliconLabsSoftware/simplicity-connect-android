@@ -6,8 +6,6 @@ enum class CbapLogBucket {
     ;
 
     companion object {
-        fun fromName(name: String?): CbapLogBucket? {
-            return entries.firstOrNull { it.name == name }
-        }
+        fun fromName(name: String?): CbapLogBucket? = entries.firstOrNull { it.name == name }
     }
 }

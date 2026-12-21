@@ -18,19 +18,25 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResu
 class MatterLightSwitchRVAdapter(
     private var deviceList: ArrayList<MatterScannedResultModel>,
     private var selectedMatterName: String?,
-    private val onLightSelected: (MatterScannedResultModel) -> Unit
+    private val onLightSelected: (MatterScannedResultModel) -> Unit,
 ) : RecyclerView.Adapter<MatterLightSwitchRVAdapter.DeviceViewHolder>() {
-
-    inner class DeviceViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+    inner class DeviceViewHolder(
+        itemView: View,
+    ) : RecyclerView.ViewHolder(itemView) {
         val icon: ImageView = itemView.findViewById(R.id.iconLight)
         val name: TextView = itemView.findViewById(R.id.deviceName)
         val checkMark: ImageView = itemView.findViewById(R.id.checkmark)
         val progressBar: ProgressBar = itemView.findViewById(R.id.progressBar)
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): DeviceViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_light_switch_controller, parent, false)
+    override fun onCreateViewHolder(
+        parent: ViewGroup,
+        viewType: Int,
+    ): DeviceViewHolder {
+        val view =
+            LayoutInflater
+                .from(parent.context)
+                .inflate(R.layout.item_light_switch_controller, parent, false)
         return DeviceViewHolder(view)
     }
 
@@ -44,7 +50,10 @@ class MatterLightSwitchRVAdapter(
         notifyDataSetChanged()
     }
 
-    override fun onBindViewHolder(holder: DeviceViewHolder, position: Int) {
+    override fun onBindViewHolder(
+        holder: DeviceViewHolder,
+        position: Int,
+    ) {
         val device = deviceList[position]
         if (device.deviceType == DIMMER_SWITCH) {
             holder.itemView.visibility = View.GONE
@@ -60,11 +69,12 @@ class MatterLightSwitchRVAdapter(
             val isBusy = device.isBindingInProgress || device.isAclWriteInProgress
 
             holder.progressBar.visibility = if (isBusy) View.VISIBLE else View.GONE
-            holder.checkMark.visibility = when {
-                isBusy -> View.GONE
-                isBound || isSelected -> View.VISIBLE
-                else -> View.GONE
-            }
+            holder.checkMark.visibility =
+                when {
+                    isBusy -> View.GONE
+                    isBound || isSelected -> View.VISIBLE
+                    else -> View.GONE
+                }
             holder.itemView.isActivated = isSelected
             holder.itemView.setOnClickListener {
                 if (device.isBindingInProgress || device.isAclWriteInProgress) return@setOnClickListener
@@ -79,13 +89,14 @@ class MatterLightSwitchRVAdapter(
 
     override fun getItemCount(): Int = deviceList.size
 
-    private fun isValidDeviceType(deviceType: Int): Boolean {
-        return when (deviceType) {
+    private fun isValidDeviceType(deviceType: Int): Boolean =
+        when (deviceType) {
             DIMMABLE_Light_TYPE,
             ENHANCED_COLOR_LIGHT_TYPE,
             ON_OFF_LIGHT_TYPE,
-            COLOR_TEMPERATURE_LIGHT_TYPE -> true
+            COLOR_TEMPERATURE_LIGHT_TYPE,
+            -> true
+
             else -> false
         }
-    }
 }

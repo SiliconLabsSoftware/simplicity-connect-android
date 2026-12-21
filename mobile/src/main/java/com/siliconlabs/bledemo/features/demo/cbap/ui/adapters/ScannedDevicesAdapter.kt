@@ -18,18 +18,23 @@ import java.util.TimerTask
  * Handles device sorting, filtering, and periodic cleanup of outdated devices.
  */
 open class ScannedDevicesAdapter(
-    private val generator: DeviceInfoViewHolder.Generator
-) : RecyclerView.Adapter<DeviceInfoViewHolder>(), Discovery.DeviceContainer<BluetoothDeviceInfo> {
+    private val generator: DeviceInfoViewHolder.Generator,
+) : RecyclerView.Adapter<DeviceInfoViewHolder>(),
+    Discovery.DeviceContainer<BluetoothDeviceInfo> {
     // Handler for posting UI updates
     private val handler = Handler()
+
     // Timer for periodic device cleanup
     private var timer = Timer()
+
     // Flags for update state
     private var updatePending = false
     private var runUpdater = true
     private var comp = 5 // Current comparator index
+
     // Filtering parameters
     private var filterDeviceParams: FilterDeviceParams? = null
+
     // Device info tracking
     private val mostRecentInfoAge: MutableMap<BluetoothDeviceInfo, Long> = HashMap()
     private val mostRecentDevicesInfo: MutableList<BluetoothDeviceInfo> = ArrayList()
@@ -37,36 +42,45 @@ open class ScannedDevicesAdapter(
     private var currentDevicesInfo: List<BluetoothDeviceInfo>? = null
 
     // Comparators for sorting devices
-    private val reverseItemsComparator = Comparator<BluetoothDeviceInfo> { lhs, rhs ->
-        val lName = lhs?.scanInfo?.getDisplayName()!!
-        val rName = rhs?.scanInfo?.getDisplayName()
-        rName?.compareTo(lName)!!
-    }
-    private val rssiComparator = Comparator<BluetoothDeviceInfo> { lhs, rhs ->
-        val lrssi = lhs?.scanInfo?.rssi
-        val rrssi = rhs?.scanInfo?.rssi!!
-        lrssi?.compareTo(rrssi)!!
-    }
-    private val reverseRssiComparator = Comparator<BluetoothDeviceInfo> { lhs, rhs ->
-        val lrssi = lhs?.scanInfo?.rssi!!
-        val rrssi = rhs?.scanInfo?.rssi
-        rrssi?.compareTo(lrssi)!!
-    }
-    private val itemsComparator = Comparator<BluetoothDeviceInfo> { lhs, rhs ->
-        val lName = lhs?.scanInfo?.getDisplayName()
-        val rName = rhs?.scanInfo?.getDisplayName()!!
-        lName?.compareTo(rName)!!
-    }
-    private val timeComparator = Comparator<BluetoothDeviceInfo> { lhs, rhs ->
-        val lTimestampNanos = lhs?.scanInfo?.timestampNanos
-        val rTimestampNanos = rhs?.scanInfo?.timestampNanos!!
-        lTimestampNanos?.compareTo(rTimestampNanos)!!
-    }
+    private val reverseItemsComparator =
+        Comparator<BluetoothDeviceInfo> { lhs, rhs ->
+            val lName = lhs?.scanInfo?.getDisplayName()!!
+            val rName = rhs?.scanInfo?.getDisplayName()
+            rName?.compareTo(lName)!!
+        }
+    private val rssiComparator =
+        Comparator<BluetoothDeviceInfo> { lhs, rhs ->
+            val lrssi = lhs?.scanInfo?.rssi
+            val rrssi = rhs?.scanInfo?.rssi!!
+            lrssi?.compareTo(rrssi)!!
+        }
+    private val reverseRssiComparator =
+        Comparator<BluetoothDeviceInfo> { lhs, rhs ->
+            val lrssi = lhs?.scanInfo?.rssi!!
+            val rrssi = rhs?.scanInfo?.rssi
+            rrssi?.compareTo(lrssi)!!
+        }
+    private val itemsComparator =
+        Comparator<BluetoothDeviceInfo> { lhs, rhs ->
+            val lName = lhs?.scanInfo?.getDisplayName()
+            val rName = rhs?.scanInfo?.getDisplayName()!!
+            lName?.compareTo(rName)!!
+        }
+    private val timeComparator =
+        Comparator<BluetoothDeviceInfo> { lhs, rhs ->
+            val lTimestampNanos = lhs?.scanInfo?.timestampNanos
+            val rTimestampNanos = rhs?.scanInfo?.timestampNanos!!
+            lTimestampNanos?.compareTo(rTimestampNanos)!!
+        }
+
     // Runnable for delayed device list update
     private val delayedUpdater = Runnable { updateDevicesInfo() }
 
     // Sort devices using selected comparator
-    private fun sort(comparator: Int, resetDeviceList: Boolean) {
+    private fun sort(
+        comparator: Int,
+        resetDeviceList: Boolean,
+    ) {
         comp = comparator
         when (comparator) {
             0 -> sortDevices(itemsComparator, resetDeviceList)
@@ -82,14 +96,20 @@ open class ScannedDevicesAdapter(
 
     override fun getItemId(position: Int): Long {
         val info: BluetoothDeviceInfo = devicesInfo[position]
-        return info.device.address.hashCode().toLong()
+        return info.device.address
+            .hashCode()
+            .toLong()
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): DeviceInfoViewHolder {
-        return generator.generate(parent)
-    }
+    override fun onCreateViewHolder(
+        parent: ViewGroup,
+        viewType: Int,
+    ): DeviceInfoViewHolder = generator.generate(parent)
 
-    override fun onBindViewHolder(holder: DeviceInfoViewHolder, position: Int) {
+    override fun onBindViewHolder(
+        holder: DeviceInfoViewHolder,
+        position: Int,
+    ) {
         // Only bind if Bluetooth is enabled
         if (BluetoothAdapter.getDefaultAdapter() != null && !BluetoothAdapter.getDefaultAdapter().isEnabled) {
             return
@@ -104,11 +124,15 @@ open class ScannedDevicesAdapter(
     fun setTimer() {
         timer.cancel()
         timer = Timer()
-        timer.schedule(object : TimerTask() {
-            override fun run() {
-                removeOldDevices()
-            }
-        }, 0, PERIOD_UPDATE_REMOVE_OUTDATED_HTM)
+        timer.schedule(
+            object : TimerTask() {
+                override fun run() {
+                    removeOldDevices()
+                }
+            },
+            0,
+            PERIOD_UPDATE_REMOVE_OUTDATED_HTM,
+        )
     }
 
     // Update device list with new scan results
@@ -212,7 +236,10 @@ open class ScannedDevicesAdapter(
     }
 
     // Sort devices using the provided comparator
-    private fun sortDevices(comparator: java.util.Comparator<BluetoothDeviceInfo>?, resetDeviceList: Boolean) {
+    private fun sortDevices(
+        comparator: java.util.Comparator<BluetoothDeviceInfo>?,
+        resetDeviceList: Boolean,
+    ) {
         if (resetDeviceList) {
             resetDeviceList()
         }
@@ -222,7 +249,10 @@ open class ScannedDevicesAdapter(
     }
 
     // Filter devices based on filter parameters
-    private fun filterDevices(filterDeviceParams: FilterDeviceParams, resetDeviceList: Boolean) {
+    private fun filterDevices(
+        filterDeviceParams: FilterDeviceParams,
+        resetDeviceList: Boolean,
+    ) {
         this.filterDeviceParams = filterDeviceParams
         if (resetDeviceList) {
             resetDeviceList()
@@ -238,10 +268,21 @@ open class ScannedDevicesAdapter(
             if (filterDeviceParams.advertising != null && filterDeviceParams.advertising != "") {
                 if (device.scanInfo != null && device.scanInfo?.advertData != null && device.scanInfo?.advertData?.isNotEmpty() == true) {
                     var containText = false
-                    if (device.rawData?.lowercase(Locale.getDefault())?.contains(filterDeviceParams.advertising!!.lowercase(Locale.getDefault())) == true) {
+                    if (device.rawData
+                            ?.lowercase(
+                                Locale.getDefault(),
+                            )?.contains(filterDeviceParams.advertising!!.lowercase(Locale.getDefault())) ==
+                        true
+                    ) {
                         containText = true
                     }
-                    if (device.address != null && device.address != "" && device.address?.lowercase(Locale.getDefault())?.contains(filterDeviceParams.advertising?.lowercase(Locale.getDefault())!!) == true) {
+                    if (device.address != null && device.address != "" &&
+                        device.address
+                            ?.lowercase(
+                                Locale.getDefault(),
+                            )?.contains(filterDeviceParams.advertising?.lowercase(Locale.getDefault())!!) ==
+                        true
+                    ) {
                         containText = true
                     }
                     if (!containText) {
@@ -275,21 +316,17 @@ open class ScannedDevicesAdapter(
     override fun flushContainer() {
         clear()
     }
+
     override fun updateWithDevices(devices: List<BluetoothDeviceInfo>) {
         updateWith(devices)
     }
 
     // Get current list of devices
-    fun getDevicesInfo(): List<BluetoothDeviceInfo> {
-        return devicesInfo
-    }
+    fun getDevicesInfo(): List<BluetoothDeviceInfo> = devicesInfo
 
     companion object {
         private const val MAX_AGE: Long = 15000 // Max age for device info in ms
         private const val PERIOD_UPDATE_REMOVE_OUTDATED_HTM: Long = 6000 // Cleanup period in ms
         private const val DISCOVERY_UPDATE_PERIOD: Long = 4000 // Update period in ms
     }
-
 }
-
-

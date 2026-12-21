@@ -12,9 +12,10 @@ import com.siliconlabs.bledemo.bluetooth.beacon_utils.findmy.FindMyInfo
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.findmy.FindMySubtype
 import kotlin.math.min
 
-class BluetoothDeviceInfo(var device: BluetoothDevice, var isFavorite: Boolean = false) :
-    Cloneable {
-
+class BluetoothDeviceInfo(
+    var device: BluetoothDevice,
+    var isFavorite: Boolean = false,
+) : Cloneable {
     var connectionState = ConnectionState.DISCONNECTED
     var isConnectable = false
 
@@ -55,13 +56,9 @@ class BluetoothDeviceInfo(var device: BluetoothDevice, var isFavorite: Boolean =
         return device == other.device
     }
 
-    override fun hashCode(): Int {
-        return device.hashCode()
-    }
+    override fun hashCode(): Int = device.hashCode()
 
-    override fun toString(): String {
-        return scanInfo.toString()
-    }
+    override fun toString(): String = scanInfo.toString()
 
     fun getBleFormat(shouldCheckAgain: Boolean): BleFormat {
         if (bleFormat == null || shouldCheckAgain) {
@@ -72,10 +69,11 @@ class BluetoothDeviceInfo(var device: BluetoothDevice, var isFavorite: Boolean =
 
     fun setIntervalIfLower(intervalNanos: Long) {
         if (intervalNanos <= 0L) return
-        if (this.intervalNanos == 0L) this.intervalNanos = intervalNanos
-        else if (intervalNanos < this.intervalNanos * 0.7 && count < 10)
+        if (this.intervalNanos == 0L) {
             this.intervalNanos = intervalNanos
-        else if (intervalNanos < this.intervalNanos + 3000000) {
+        } else if (intervalNanos < this.intervalNanos * 0.7 && count < 10) {
+            this.intervalNanos = intervalNanos
+        } else if (intervalNanos < this.intervalNanos + 3000000) {
             val limitedCount = min(count, 10)
             this.intervalNanos =
                 (this.intervalNanos * (limitedCount - 1) + intervalNanos) / limitedCount
@@ -85,7 +83,12 @@ class BluetoothDeviceInfo(var device: BluetoothDevice, var isFavorite: Boolean =
     }
 
     fun rememberAdvertisedNameFrom(result: ScanResultCompat?) {
-        val fromLocal = result?.scanRecord?.deviceName?.trim()?.takeIf { it.isNotEmpty() }
+        val fromLocal =
+            result
+                ?.scanRecord
+                ?.deviceName
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
         if (fromLocal != null) {
             cachedAdvertisedName = fromLocal
         }
@@ -110,19 +113,23 @@ class BluetoothDeviceInfo(var device: BluetoothDevice, var isFavorite: Boolean =
 
     val name: String
         @SuppressLint("MissingPermission")
-        get() = advertisedOrCachedName()
-            ?: when (findMySubtype()) {
-                FindMySubtype.AIR_TAG -> "AirTag"
-                else -> null
-            }
-            ?: "N/A"
+        get() =
+            advertisedOrCachedName()
+                ?: when (findMySubtype()) {
+                    FindMySubtype.AIR_TAG -> "AirTag"
+                    else -> null
+                }
+                ?: "N/A"
 
     @SuppressLint("MissingPermission")
-    private fun advertisedOrCachedName(): String? {
-        return cachedAdvertisedName?.takeIf { it.isNotBlank() }
-            ?: scanInfo?.scanRecord?.deviceName?.trim()?.takeIf { it.isNotEmpty() }
+    private fun advertisedOrCachedName(): String? =
+        cachedAdvertisedName?.takeIf { it.isNotBlank() }
+            ?: scanInfo
+                ?.scanRecord
+                ?.deviceName
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
             ?: device.name?.trim()?.takeIf { it.isNotEmpty() }
-    }
 
     private fun findMySubtype(): FindMySubtype? {
         if ((bleFormat ?: getBleFormat(shouldCheckAgain = false)) != BleFormat.FIND_MY) return null
@@ -142,29 +149,32 @@ class BluetoothDeviceInfo(var device: BluetoothDevice, var isFavorite: Boolean =
         get() = device.address
 
     val manufacturer: DeviceManufacturer
-        get() = scanInfo?.scanRecord?.manufacturerSpecificData?.let {
-            println("---------------MAnufacture:$it")
-            if (it.isEmpty()) DeviceManufacturer.UNKNOWN
-            else when (it.keyAt(0)) {
-                MANUFACTURER_VALUE_WINDOWS -> DeviceManufacturer.WINDOWS
-                else -> DeviceManufacturer.UNKNOWN
-            }
-        } ?: DeviceManufacturer.UNKNOWN
+        get() =
+            scanInfo?.scanRecord?.manufacturerSpecificData?.let {
+                println("---------------MAnufacture:$it")
+                if (it.isEmpty()) {
+                    DeviceManufacturer.UNKNOWN
+                } else {
+                    when (it.keyAt(0)) {
+                        MANUFACTURER_VALUE_WINDOWS -> DeviceManufacturer.WINDOWS
+                        else -> DeviceManufacturer.UNKNOWN
+                    }
+                }
+            } ?: DeviceManufacturer.UNKNOWN
 
     enum class DeviceManufacturer {
         WINDOWS,
         ANDROID,
-        UNKNOWN
+        UNKNOWN,
     }
 
     enum class ConnectionState {
         CONNECTED,
         CONNECTING,
-        DISCONNECTED
+        DISCONNECTED,
     }
 
     companion object {
         private const val MANUFACTURER_VALUE_WINDOWS = 6
     }
-
 }

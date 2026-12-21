@@ -16,8 +16,9 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class WifiOtaLiveLogActivity : AppCompatActivity(), ActivityLogHost {
-
+class WifiOtaLiveLogActivity :
+    AppCompatActivity(),
+    ActivityLogHost {
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
 
     private lateinit var binding: ActivityWifiOtaLiveLogBinding
@@ -49,16 +50,19 @@ class WifiOtaLiveLogActivity : AppCompatActivity(), ActivityLogHost {
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    finish()
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        finish()
+                    } else {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun showActivityLog() {
@@ -92,25 +96,30 @@ class WifiOtaLiveLogActivity : AppCompatActivity(), ActivityLogHost {
         finish()
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 finish()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     companion object {
         const val EXTRA_DEVICE_ADDRESS = "device_address"
         const val EXTRA_DEMO_TITLE = "demo_title"
 
-        fun createIntent(context: Context, deviceAddress: String, demoTitle: String): Intent {
-            return Intent(context, WifiOtaLiveLogActivity::class.java).apply {
+        fun createIntent(
+            context: Context,
+            deviceAddress: String,
+            demoTitle: String,
+        ): Intent =
+            Intent(context, WifiOtaLiveLogActivity::class.java).apply {
                 putExtra(EXTRA_DEVICE_ADDRESS, deviceAddress)
                 putExtra(EXTRA_DEMO_TITLE, demoTitle)
             }
-        }
     }
 }

@@ -20,13 +20,13 @@ class ScanRecordCompat {
 
     internal constructor()
     private constructor(
-            serviceUuids: List<ParcelUuid>?,
-            manufacturerData: SparseArray<ByteArray>?,
-            serviceData: Map<ParcelUuid, ByteArray>?,
-            advertiseFlag: Int,
-            txPowerLevel: Int,
-            deviceName: String?,
-            bytes: ByteArray
+        serviceUuids: List<ParcelUuid>?,
+        manufacturerData: SparseArray<ByteArray>?,
+        serviceData: Map<ParcelUuid, ByteArray>?,
+        advertiseFlag: Int,
+        txPowerLevel: Int,
+        deviceName: String?,
+        bytes: ByteArray,
     ) {
         this.serviceUuids = serviceUuids
         this.manufacturerSpecificData = manufacturerData
@@ -37,18 +37,18 @@ class ScanRecordCompat {
         this.bytes = bytes
     }
 
-
     fun getManufacturerSpecificData(manufacturer: Int): ByteArray? {
         sr?.getManufacturerSpecificData(manufacturer)?.let { return it }
         return manufacturerSpecificData?.get(manufacturer)
     }
 
-    override fun toString(): String {
-        return ("ScanRecord [advertiseFlags=" + advertiseFlags + ", serviceUuids=" + serviceUuids
-                + ", manufacturerSpecificData=" + toString(manufacturerSpecificData)
-                + ", serviceData=" + toString(serviceData)
-                + ", txPowerLevel=" + txPowerLevel + ", deviceName=" + deviceName + "]")
-    }
+    override fun toString(): String =
+        (
+            "ScanRecord [advertiseFlags=" + advertiseFlags + ", serviceUuids=" + serviceUuids +
+                ", manufacturerSpecificData=" + toString(manufacturerSpecificData) +
+                ", serviceData=" + toString(serviceData) +
+                ", txPowerLevel=" + txPowerLevel + ", deviceName=" + deviceName + "]"
+        )
 
     companion object {
         // The following data type values are assigned by Bluetooth SIG.
@@ -67,8 +67,8 @@ class ScanRecordCompat {
         private const val DATA_TYPE_MANUFACTURER_SPECIFIC_DATA = 0xFF
         private var sr: ScanRecord? = null
 
-        fun from(bleScanRecord: ScanRecord?): ScanRecordCompat? {
-            return bleScanRecord?.let {
+        fun from(bleScanRecord: ScanRecord?): ScanRecordCompat? =
+            bleScanRecord?.let {
                 sr = bleScanRecord
 
                 ScanRecordCompat().apply {
@@ -81,7 +81,6 @@ class ScanRecordCompat {
                     txPowerLevel = it.txPowerLevel
                 }
             }
-        }
 
         fun parseFromBytes(scanRecord: ByteArray?): ScanRecordCompat? {
             if (scanRecord == null) {
@@ -109,12 +108,31 @@ class ScanRecordCompat {
                     // fieldType is unsigned int.
                     val fieldType: Int = scanRecord[currentPos++].toInt() and 0xFF
                     when (fieldType) {
-                        DATA_TYPE_FLAGS -> advertiseFlag = scanRecord[currentPos].toInt() and 0xFF
-                        DATA_TYPE_SERVICE_UUIDS_16_BIT_PARTIAL, DATA_TYPE_SERVICE_UUIDS_16_BIT_COMPLETE -> parseServiceUuid(scanRecord, currentPos, dataLength, BluetoothUuid.UUID_BYTES_16_BIT, serviceUuids)
-                        DATA_TYPE_SERVICE_UUIDS_32_BIT_PARTIAL, DATA_TYPE_SERVICE_UUIDS_32_BIT_COMPLETE -> parseServiceUuid(scanRecord, currentPos, dataLength, BluetoothUuid.UUID_BYTES_32_BIT, serviceUuids)
-                        DATA_TYPE_SERVICE_UUIDS_128_BIT_PARTIAL, DATA_TYPE_SERVICE_UUIDS_128_BIT_COMPLETE -> parseServiceUuid(scanRecord, currentPos, dataLength, BluetoothUuid.UUID_BYTES_128_BIT, serviceUuids)
-                        DATA_TYPE_LOCAL_NAME_SHORT, DATA_TYPE_LOCAL_NAME_COMPLETE -> localName = String(extractBytes(scanRecord, currentPos, dataLength))
-                        DATA_TYPE_TX_POWER_LEVEL -> txPowerLevel = scanRecord[currentPos].toInt()
+                        DATA_TYPE_FLAGS -> {
+                            advertiseFlag = scanRecord[currentPos].toInt() and 0xFF
+                        }
+
+                        DATA_TYPE_SERVICE_UUIDS_16_BIT_PARTIAL, DATA_TYPE_SERVICE_UUIDS_16_BIT_COMPLETE -> {
+                            parseServiceUuid(scanRecord, currentPos, dataLength, BluetoothUuid.UUID_BYTES_16_BIT, serviceUuids)
+                        }
+
+                        DATA_TYPE_SERVICE_UUIDS_32_BIT_PARTIAL, DATA_TYPE_SERVICE_UUIDS_32_BIT_COMPLETE -> {
+                            parseServiceUuid(scanRecord, currentPos, dataLength, BluetoothUuid.UUID_BYTES_32_BIT, serviceUuids)
+                        }
+
+                        DATA_TYPE_SERVICE_UUIDS_128_BIT_PARTIAL, DATA_TYPE_SERVICE_UUIDS_128_BIT_COMPLETE -> {
+                            parseServiceUuid(scanRecord, currentPos, dataLength, BluetoothUuid.UUID_BYTES_128_BIT, serviceUuids)
+                        }
+
+                        DATA_TYPE_LOCAL_NAME_SHORT, DATA_TYPE_LOCAL_NAME_COMPLETE -> {
+                            localName =
+                                String(extractBytes(scanRecord, currentPos, dataLength))
+                        }
+
+                        DATA_TYPE_TX_POWER_LEVEL -> {
+                            txPowerLevel = scanRecord[currentPos].toInt()
+                        }
+
                         DATA_TYPE_SERVICE_DATA -> {
                             // The first two bytes of the service data are service data UUID in little
                             // endian. The rest bytes are service data.
@@ -124,13 +142,16 @@ class ScanRecordCompat {
                             val serviceDataArray = extractBytes(scanRecord, currentPos + serviceUuidLength, dataLength - serviceUuidLength)
                             serviceData[serviceDataUuid] = serviceDataArray
                         }
+
                         DATA_TYPE_MANUFACTURER_SPECIFIC_DATA -> {
                             // The first two bytes of the manufacturer specific data are
                             // manufacturer ids in little endian.
-                            val manufacturerId: Int = (scanRecord[currentPos + 1].toInt() and 0xFF shl 8) + (scanRecord[currentPos].toInt() and 0xFF)
+                            val manufacturerId: Int =
+                                (scanRecord[currentPos + 1].toInt() and 0xFF shl 8) + (scanRecord[currentPos].toInt() and 0xFF)
                             val manufacturerDataBytes = extractBytes(scanRecord, currentPos + 2, dataLength - 2)
                             manufacturerData.put(manufacturerId, manufacturerDataBytes)
                         }
+
                         else -> {
                         }
                     }
@@ -149,8 +170,13 @@ class ScanRecordCompat {
         }
 
         // Parse service UUIDs.
-        private fun parseServiceUuid(scanRecord: ByteArray, currentPos: Int, dataLength: Int,
-                                     uuidLength: Int, serviceUuids: MutableList<ParcelUuid>?): Int {
+        private fun parseServiceUuid(
+            scanRecord: ByteArray,
+            currentPos: Int,
+            dataLength: Int,
+            uuidLength: Int,
+            serviceUuids: MutableList<ParcelUuid>?,
+        ): Int {
             var tmpCurrentPos = currentPos
             var tmpDataLength = dataLength
 
@@ -164,7 +190,11 @@ class ScanRecordCompat {
         }
 
         // Helper method to extract bytes from byte array.
-        private fun extractBytes(scanRecord: ByteArray, start: Int, length: Int): ByteArray {
+        private fun extractBytes(
+            scanRecord: ByteArray,
+            start: Int,
+            length: Int,
+        ): ByteArray {
             val bytes = ByteArray(length)
             System.arraycopy(scanRecord, start, bytes, 0, length)
             return bytes

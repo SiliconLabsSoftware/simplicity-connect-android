@@ -25,12 +25,12 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResu
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
-import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterLogValueFormatter
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -67,10 +67,11 @@ class MatterMultipleSensorFragment : Fragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mPrefs = requireContext().getSharedPreferences(
-            MatterDemoActivity.MATTER_PREF,
-            AppCompatActivity.MODE_PRIVATE,
-        )
+        mPrefs =
+            requireContext().getSharedPreferences(
+                MatterDemoActivity.MATTER_PREF,
+                AppCompatActivity.MODE_PRIVATE,
+            )
         model = requireArguments().getParcelable(ARG_DEVICE_MODEL)!!
         deviceId = model.deviceId
         Timber.tag(TAG).d("deviceID: $model")
@@ -85,7 +86,10 @@ class MatterMultipleSensorFragment : Fragment() {
         return binding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         operationsActive = true
         (activity as MatterDemoActivity).hideQRScanner()
@@ -136,32 +140,34 @@ class MatterMultipleSensorFragment : Fragment() {
 
     private fun startOfflineWatcher() {
         offlineWatcher?.cancel()
-        offlineWatcher = MatterOfflineWatcher(
-            scope = viewLifecycleOwner.lifecycleScope,
-            context = requireContext(),
-            nodeId = deviceId,
-            isActive = { isAdded && operationsActive },
-            onOffline = { handleDeviceOffline() },
-        ).also { it.start() }
+        offlineWatcher =
+            MatterOfflineWatcher(
+                scope = viewLifecycleOwner.lifecycleScope,
+                context = requireContext(),
+                nodeId = deviceId,
+                isActive = { isAdded && operationsActive },
+                onOffline = { handleDeviceOffline() },
+            ).also { it.start() }
     }
 
     private fun startBackgroundTask() {
         startOfflineWatcher()
-        observationJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            while (coroutineContext.isActive && operationsActive) {
-                try {
-                    readOccupancyValue()
-                    readTemperatureValue()
-                    readHumidityValue()
-                } catch (error: Exception) {
-                    if (operationsActive && isAdded) {
-                        Timber.tag(TAG).w(error, "Multiple sensor read failed")
+        observationJob =
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                while (coroutineContext.isActive && operationsActive) {
+                    try {
+                        readOccupancyValue()
+                        readTemperatureValue()
+                        readHumidityValue()
+                    } catch (error: Exception) {
+                        if (operationsActive && isAdded) {
+                            Timber.tag(TAG).w(error, "Multiple sensor read failed")
+                        }
+                        offlineWatcher?.recordFailure()
                     }
-                    offlineWatcher?.recordFailure()
+                    delay(STATE_POLL_INTERVAL_MS)
                 }
-                delay(STATE_POLL_INTERVAL_MS)
             }
-        }
     }
 
     private fun stopBackgroundTask() {
@@ -171,9 +177,7 @@ class MatterMultipleSensorFragment : Fragment() {
         offlineWatcher = null
     }
 
-    private fun matterLogListener(): MatterActivityLogListener? {
-        return activity as? MatterActivityLogListener
-    }
+    private fun matterLogListener(): MatterActivityLogListener? = activity as? MatterActivityLogListener
 
     private fun handleDeviceOffline() {
         if (!operationsActive) return
@@ -189,68 +193,73 @@ class MatterMultipleSensorFragment : Fragment() {
 
     private suspend fun readOccupancyValue() {
         val devicePointer = ChipClient.getConnectedDevicePointer(requireContext(), deviceId)
-        ChipClusters.OccupancySensingCluster(devicePointer, OCCUPANCY_ENDPOINT)
-            .readOccupancyAttribute(object : ChipClusters.IntegerAttributeCallback {
-                override fun onSuccess(value: Int) {
-                    offlineWatcher?.recordSuccess()
-                    if (!operationsActive || !isAdded) return
-                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-                    val isOccupied = value > 0
-                    val state = MatterLogValueFormatter.occupancyStateLabel(requireContext(), isOccupied)
-                    when {
-                        !occupancyReadLogged -> {
-                            occupancyReadLogged = true
-                            matterLogListener()?.onMatterOccupancySensorStateReceived(state, "Read")
-                            lastOccupancyState = isOccupied
-                            if (!occupancySubscriptionStartedLogged) {
-                                occupancySubscriptionStartedLogged = true
-                                matterLogListener()?.onMatterOccupancySensorSubscriptionStarted()
+        ChipClusters
+            .OccupancySensingCluster(devicePointer, OCCUPANCY_ENDPOINT)
+            .readOccupancyAttribute(
+                object : ChipClusters.IntegerAttributeCallback {
+                    override fun onSuccess(value: Int) {
+                        offlineWatcher?.recordSuccess()
+                        if (!operationsActive || !isAdded) return
+                        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                        val isOccupied = value > 0
+                        val state = MatterLogValueFormatter.occupancyStateLabel(requireContext(), isOccupied)
+                        when {
+                            !occupancyReadLogged -> {
+                                occupancyReadLogged = true
+                                matterLogListener()?.onMatterOccupancySensorStateReceived(state, "Read")
+                                lastOccupancyState = isOccupied
+                                if (!occupancySubscriptionStartedLogged) {
+                                    occupancySubscriptionStartedLogged = true
+                                    matterLogListener()?.onMatterOccupancySensorSubscriptionStarted()
+                                }
+                            }
+
+                            lastOccupancyState != isOccupied -> {
+                                lastOccupancyState = isOccupied
+                                matterLogListener()?.onMatterOccupancySensorStateReceived(state, "Subscription")
                             }
                         }
-
-                        lastOccupancyState != isOccupied -> {
-                            lastOccupancyState = isOccupied
-                            matterLogListener()?.onMatterOccupancySensorStateReceived(state, "Subscription")
+                        Timber.tag(TAG).d("Occupancy Value (ep%d): %d", OCCUPANCY_ENDPOINT, value)
+                        requireActivity().runOnUiThread {
+                            if (!operationsActive || !isAdded) return@runOnUiThread
+                            binding.txtOccupancyCurrent.text = state
+                            if (isOccupied) {
+                                binding.imageOccupancyNo.visibility = View.GONE
+                                binding.imageOccupancyDetected.visibility = View.VISIBLE
+                            } else {
+                                binding.imageOccupancyNo.visibility = View.VISIBLE
+                                binding.imageOccupancyDetected.visibility = View.GONE
+                            }
                         }
                     }
-                    Timber.tag(TAG).d("Occupancy Value (ep%d): %d", OCCUPANCY_ENDPOINT, value)
-                    requireActivity().runOnUiThread {
-                        if (!operationsActive || !isAdded) return@runOnUiThread
-                        binding.txtOccupancyCurrent.text = state
-                        if (isOccupied) {
-                            binding.imageOccupancyNo.visibility = View.GONE
-                            binding.imageOccupancyDetected.visibility = View.VISIBLE
-                        } else {
-                            binding.imageOccupancyNo.visibility = View.VISIBLE
-                            binding.imageOccupancyDetected.visibility = View.GONE
-                        }
-                    }
-                }
 
-                override fun onError(error: Exception?) {
-                    Timber.tag(TAG).e(error, "Occupancy read failed on endpoint %d", OCCUPANCY_ENDPOINT)
-                    offlineWatcher?.recordFailure()
-                }
-            })
+                    override fun onError(error: Exception?) {
+                        Timber.tag(TAG).e(error, "Occupancy read failed on endpoint %d", OCCUPANCY_ENDPOINT)
+                        offlineWatcher?.recordFailure()
+                    }
+                },
+            )
     }
 
     private suspend fun readTemperatureValue() {
         try {
             val devicePointer = ChipClient.getConnectedDevicePointer(requireContext(), deviceId)
-            val rawValue = suspendCancellableCoroutine { continuation ->
-                ChipClusters.TemperatureMeasurementCluster(devicePointer, TEMPERATURE_ENDPOINT)
-                    .readMeasuredValueAttribute(
-                        object : ChipClusters.TemperatureMeasurementCluster.MeasuredValueAttributeCallback {
-                            override fun onSuccess(value: Int?) {
-                                if (continuation.isActive) continuation.resume(value)
-                            }
+            val rawValue =
+                suspendCancellableCoroutine { continuation ->
+                    ChipClusters
+                        .TemperatureMeasurementCluster(devicePointer, TEMPERATURE_ENDPOINT)
+                        .readMeasuredValueAttribute(
+                            object : ChipClusters.TemperatureMeasurementCluster.MeasuredValueAttributeCallback {
+                                override fun onSuccess(value: Int?) {
+                                    if (continuation.isActive) continuation.resume(value)
+                                }
 
-                            override fun onError(error: Exception?) {
-                                if (continuation.isActive) continuation.resume(null)
-                            }
-                        },
-                    )
-            }
+                                override fun onError(error: Exception?) {
+                                    if (continuation.isActive) continuation.resume(null)
+                                }
+                            },
+                        )
+                }
             val label = formatTemperature(rawValue) ?: return
             if (!temperatureReadLogged) {
                 temperatureReadLogged = true
@@ -270,20 +279,22 @@ class MatterMultipleSensorFragment : Fragment() {
     private suspend fun readHumidityValue() {
         try {
             val devicePointer = ChipClient.getConnectedDevicePointer(requireContext(), deviceId)
-            val rawValue = suspendCancellableCoroutine { continuation ->
-                ChipClusters.RelativeHumidityMeasurementCluster(devicePointer, HUMIDITY_ENDPOINT)
-                    .readMeasuredValueAttribute(
-                        object : ChipClusters.RelativeHumidityMeasurementCluster.MeasuredValueAttributeCallback {
-                            override fun onSuccess(value: Int?) {
-                                if (continuation.isActive) continuation.resume(value)
-                            }
+            val rawValue =
+                suspendCancellableCoroutine { continuation ->
+                    ChipClusters
+                        .RelativeHumidityMeasurementCluster(devicePointer, HUMIDITY_ENDPOINT)
+                        .readMeasuredValueAttribute(
+                            object : ChipClusters.RelativeHumidityMeasurementCluster.MeasuredValueAttributeCallback {
+                                override fun onSuccess(value: Int?) {
+                                    if (continuation.isActive) continuation.resume(value)
+                                }
 
-                            override fun onError(error: Exception?) {
-                                if (continuation.isActive) continuation.resume(null)
-                            }
-                        },
-                    )
-            }
+                                override fun onError(error: Exception?) {
+                                    if (continuation.isActive) continuation.resume(null)
+                                }
+                            },
+                        )
+                }
             val label = formatHumidity(rawValue) ?: return
             if (!humidityReadLogged) {
                 humidityReadLogged = true
@@ -303,28 +314,25 @@ class MatterMultipleSensorFragment : Fragment() {
     private fun parseTemperature(rawValue: Int?): Double? {
         if (rawValue == null || rawValue == MATTER_NULL_MEASURED_VALUE) return null
         val inputString = rawValue.toString().padStart(2, '0')
-        val formatted = if (inputString.length == 2) {
-            inputString
-        } else if (rawValue < 0) {
-            "-${inputString.substring(1, inputString.length - 2)}.${inputString.takeLast(2)}"
-        } else {
-            "${inputString.substring(0, inputString.length - 2)}.${inputString.takeLast(2)}"
-        }
+        val formatted =
+            if (inputString.length == 2) {
+                inputString
+            } else if (rawValue < 0) {
+                "-${inputString.substring(1, inputString.length - 2)}.${inputString.takeLast(2)}"
+            } else {
+                "${inputString.substring(0, inputString.length - 2)}.${inputString.takeLast(2)}"
+            }
         return formatted.toDoubleOrNull()
     }
 
-    private fun formatTemperature(rawValue: Int?): String? {
-        return parseTemperature(rawValue)?.let { String.format(Locale.US, "%.2f", it) }
-    }
+    private fun formatTemperature(rawValue: Int?): String? = parseTemperature(rawValue)?.let { String.format(Locale.US, "%.2f", it) }
 
     private fun parseHumidity(rawValue: Int?): Double? {
         if (rawValue == null || rawValue == MATTER_NULL_MEASURED_VALUE) return null
         return rawValue / 100.0
     }
 
-    private fun formatHumidity(rawValue: Int?): String? {
-        return parseHumidity(rawValue)?.let { String.format(Locale.US, "%.1f", it) }
-    }
+    private fun formatHumidity(rawValue: Int?): String? = parseHumidity(rawValue)?.let { String.format(Locale.US, "%.1f", it) }
 
     private fun resetEnvironmentalCards() {
         val unavailable = getString(R.string.matter_multiple_sensor_unavailable)
@@ -340,16 +348,18 @@ class MatterMultipleSensorFragment : Fragment() {
         requireActivity().runOnUiThread {
             if (!operationsActive || !isAdded) return@runOnUiThread
             temperatureLabel?.let {
-                binding.txtTemperatureCurrent.text = getString(
-                    R.string.matter_multiple_sensor_temperature_current,
-                    it,
-                )
+                binding.txtTemperatureCurrent.text =
+                    getString(
+                        R.string.matter_multiple_sensor_temperature_current,
+                        it,
+                    )
             }
             humidityLabel?.let {
-                binding.txtHumidityCurrent.text = getString(
-                    R.string.matter_multiple_sensor_humidity_current,
-                    it,
-                )
+                binding.txtHumidityCurrent.text =
+                    getString(
+                        R.string.matter_multiple_sensor_humidity_current,
+                        it,
+                    )
             }
         }
     }
@@ -367,10 +377,11 @@ class MatterMultipleSensorFragment : Fragment() {
                         if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
                             requireActivity().supportFragmentManager.popBackStack()
                         } else {
-                            FragmentUtils.getHost(
-                                this@MatterMultipleSensorFragment,
-                                CallBackHandler::class.java,
-                            ).onBackHandler()
+                            FragmentUtils
+                                .getHost(
+                                    this@MatterMultipleSensorFragment,
+                                    CallBackHandler::class.java,
+                                ).onBackHandler()
                         }
                     }
                     val transaction: FragmentTransaction =
@@ -404,24 +415,29 @@ class MatterMultipleSensorFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private val onBackPressedCallback = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {
-            if (this@MatterMultipleSensorFragment.consumeMatterActivityLogBack()) return
-            if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
-                requireActivity().supportFragmentManager.popBackStack()
-            } else {
-                FragmentUtils.getHost(
-                    this@MatterMultipleSensorFragment,
-                    CallBackHandler::class.java,
-                ).onBackHandler()
+    private val onBackPressedCallback =
+        object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (this@MatterMultipleSensorFragment.consumeMatterActivityLogBack()) return
+                if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
+                    requireActivity().supportFragmentManager.popBackStack()
+                } else {
+                    FragmentUtils
+                        .getHost(
+                            this@MatterMultipleSensorFragment,
+                            CallBackHandler::class.java,
+                        ).onBackHandler()
+                }
             }
         }
-    }
 
     inner class MultipleSensorChipControllerCallback : GenericChipDeviceListener() {
         override fun onConnectDeviceComplete() {}
 
-        override fun onCommissioningComplete(nodeId: Long, errorCode: Long) {
+        override fun onCommissioningComplete(
+            nodeId: Long,
+            errorCode: Long,
+        ) {
             Timber.tag(TAG).d("onCommissioningComplete for nodeId $nodeId: $errorCode")
         }
 

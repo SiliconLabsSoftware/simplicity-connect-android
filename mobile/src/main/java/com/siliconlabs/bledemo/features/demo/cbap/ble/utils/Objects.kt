@@ -23,7 +23,6 @@ import java.util.*
  * @since 1.7
  */
 object Objects {
-
     /**
      * Returns true if both arguments are null,
      * the result of [Arrays.equals] if both arguments are primitive arrays,
@@ -31,7 +30,10 @@ object Objects {
      * and the result of [.equals] otherwise.
      */
 
-    fun deepEquals(a: Any?, b: Any?): Boolean {
+    fun deepEquals(
+        a: Any?,
+        b: Any?,
+    ): Boolean {
         if (a == null || b == null) {
             return a === b
         } else if (a is Array<*> && b is Array<*>) {
@@ -59,31 +61,28 @@ object Objects {
     /**
      * Null-safe equivalent of `a.equals(b)`.
      */
-    fun equals(a: Any?, b: Any?): Boolean {
-        return if (a == null) b == null else a == b
-    }
+    fun equals(
+        a: Any?,
+        b: Any?,
+    ): Boolean = if (a == null) b == null else a == b
 
     /**
      * Convenience wrapper for [Arrays.hashCode], adding varargs.
      * This can be used to compute a hash code for an object's fields as follows:
      * `Objects.hash(a, b, c)`.
      */
-    fun hash(vararg values: Any?): Int {
-        return Arrays.hashCode(values)
-    }
+    fun hash(vararg values: Any?): Int = Arrays.hashCode(values)
 
     /**
      * Returns "null" for null or `o.toString()`.
      */
-    fun toString(o: Any?): String {
-        return o?.toString() ?: "null"
-    }
+    fun toString(o: Any?): String = o?.toString() ?: "null"
 
     /**
      * Returns `nullString` for null or `o.toString()`.
      */
-    fun toString(o: Any?, nullString: String): String {
-        return o?.toString() ?: nullString
-    }
+    fun toString(
+        o: Any?,
+        nullString: String,
+    ): String = o?.toString() ?: nullString
 }
-

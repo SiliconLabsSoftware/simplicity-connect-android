@@ -10,20 +10,18 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.fragment.app.DialogFragment
 
 open class BaseDialogFragment : DialogFragment() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Do not retain instance — it breaks dialog interactivity across config changes.
     }
 
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        return super.onCreateDialog(savedInstanceState).apply {
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
+        super.onCreateDialog(savedInstanceState).apply {
             window?.apply {
                 setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
                 setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
             }
         }
-    }
 
     fun hideKeyboard() {
         val imm: InputMethodManager =
@@ -33,4 +31,3 @@ open class BaseDialogFragment : DialogFragment() {
         }
     }
 }
-

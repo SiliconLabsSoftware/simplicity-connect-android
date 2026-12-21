@@ -40,7 +40,6 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class RecentActivityLogsFragment : Fragment() {
-
     private val viewModel: RecentActivityLogsViewModel by viewModels()
     private lateinit var recyclerView: RecyclerView
     private lateinit var emptyView: TextView
@@ -49,31 +48,33 @@ class RecentActivityLogsFragment : Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setHasOptionsMenu(true)
-        adapter = SessionCardAdapter(
-            onSessionClick = { session ->
-                val sessionTitle = if (ActivityLogSessionDisplay.isBleBrowserDemo(session.demoType)) {
-                    ActivityLogSessionDisplay.displayBleBrowserName(
-                        requireContext(),
-                        session.customName,
-                        session.deviceName,
+        adapter =
+            SessionCardAdapter(
+                onSessionClick = { session ->
+                    val sessionTitle =
+                        if (ActivityLogSessionDisplay.isBleBrowserDemo(session.demoType)) {
+                            ActivityLogSessionDisplay.displayBleBrowserName(
+                                requireContext(),
+                                session.customName,
+                                session.deviceName,
+                            )
+                        } else {
+                            ActivityLogSessionDisplay.displayName(
+                                session.customName,
+                                session.demoType,
+                                session.demoName,
+                            )
+                        }
+                    findNavController().navigate(
+                        R.id.action_recentActivityLogsFragment_to_activityLogDetailFragment,
+                        bundleOf(
+                            ActivityLogDetailFragment.ARG_SESSION_ID to session.id,
+                            ActivityLogDetailFragment.ARG_SESSION_TITLE to sessionTitle,
+                        ),
                     )
-                } else {
-                    ActivityLogSessionDisplay.displayName(
-                        session.customName,
-                        session.demoType,
-                        session.demoName,
-                    )
-                }
-                findNavController().navigate(
-                    R.id.action_recentActivityLogsFragment_to_activityLogDetailFragment,
-                    bundleOf(
-                        ActivityLogDetailFragment.ARG_SESSION_ID to session.id,
-                        ActivityLogDetailFragment.ARG_SESSION_TITLE to sessionTitle,
-                    ),
-                )
-            },
-            onEditClick = { session -> showRenameDialog(session) },
-        )
+                },
+                onEditClick = { session -> showRenameDialog(session) },
+            )
     }
 
     override fun onCreateView(
@@ -82,7 +83,10 @@ class RecentActivityLogsFragment : Fragment() {
         savedInstanceState: Bundle?,
     ): View? = inflater.inflate(R.layout.fragment_recent_activity_logs, container, false)
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         activity?.title = getString(R.string.recent_activity_logs_title)
         recyclerView = view.findViewById(R.id.rv_sessions)
@@ -122,7 +126,10 @@ class RecentActivityLogsFragment : Fragment() {
         viewModel.loadSessions()
     }
 
-    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
+    override fun onCreateOptionsMenu(
+        menu: Menu,
+        inflater: MenuInflater,
+    ) {
         inflater.inflate(R.menu.menu_recent_activity_logs, menu)
     }
 
@@ -130,19 +137,22 @@ class RecentActivityLogsFragment : Fragment() {
         menu.findItem(R.id.menu_sort_activity_logs)?.isEnabled = viewModel.sessions.value.isNotEmpty()
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             R.id.menu_sort_activity_logs -> {
                 showSortMenu()
                 true
             }
+
             R.id.clear_all_activity_logs -> {
                 viewModel.clearAllHistory()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun showSortMenu() {
         val toolbar = requireActivity().findViewById<Toolbar>(R.id.toolbar) ?: return
@@ -174,11 +184,12 @@ class RecentActivityLogsFragment : Fragment() {
         val saveButton = dialogView.findViewById<MaterialButton>(R.id.btn_save)
 
         titleView.setText(R.string.activity_log_rename_session_title)
-        contextView.text = if (ActivityLogSessionDisplay.isBleBrowserDemo(session.demoType)) {
-            getBleBrowserCardTitle(session)
-        } else {
-            ActivityLogSessionDisplay.formatDemoNameForDisplay(session.demoType, session.demoName)
-        }
+        contextView.text =
+            if (ActivityLogSessionDisplay.isBleBrowserDemo(session.demoType)) {
+                getBleBrowserCardTitle(session)
+            } else {
+                ActivityLogSessionDisplay.formatDemoNameForDisplay(session.demoType, session.demoName)
+            }
         nameInput.apply {
             setText(
                 if (ActivityLogSessionDisplay.isBleBrowserDemo(session.demoType)) {
@@ -191,9 +202,11 @@ class RecentActivityLogsFragment : Fragment() {
             setSelection(text?.length ?: 0)
         }
 
-        val dialog = AlertDialog.Builder(requireContext())
-            .setView(dialogView)
-            .create()
+        val dialog =
+            AlertDialog
+                .Builder(requireContext())
+                .setView(dialogView)
+                .create()
 
         cancelButton.setOnClickListener { dialog.dismiss() }
         saveButton.setOnClickListener {
@@ -216,19 +229,17 @@ class RecentActivityLogsFragment : Fragment() {
         }
     }
 
-    private fun getBleBrowserCardTitle(session: SessionIndexEntry): String {
-        return ActivityLogSessionDisplay.displayBleBrowserName(
+    private fun getBleBrowserCardTitle(session: SessionIndexEntry): String =
+        ActivityLogSessionDisplay.displayBleBrowserName(
             requireContext(),
             session.customName,
             session.deviceName,
         )
-    }
 
     private class SessionCardAdapter(
         private val onSessionClick: (SessionIndexEntry) -> Unit,
         private val onEditClick: (SessionIndexEntry) -> Unit,
     ) : RecyclerView.Adapter<SessionCardAdapter.SessionViewHolder>() {
-
         private var sessions: List<SessionIndexEntry> = emptyList()
 
         fun submitList(items: List<SessionIndexEntry>) {
@@ -236,13 +247,21 @@ class RecentActivityLogsFragment : Fragment() {
             notifyDataSetChanged()
         }
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SessionViewHolder {
-            val view = LayoutInflater.from(parent.context)
-                .inflate(R.layout.adapter_session_card, parent, false)
+        override fun onCreateViewHolder(
+            parent: ViewGroup,
+            viewType: Int,
+        ): SessionViewHolder {
+            val view =
+                LayoutInflater
+                    .from(parent.context)
+                    .inflate(R.layout.adapter_session_card, parent, false)
             return SessionViewHolder(view)
         }
 
-        override fun onBindViewHolder(holder: SessionViewHolder, position: Int) {
+        override fun onBindViewHolder(
+            holder: SessionViewHolder,
+            position: Int,
+        ) {
             holder.bind(
                 session = sessions[position],
                 onSessionClick = onSessionClick,
@@ -252,7 +271,9 @@ class RecentActivityLogsFragment : Fragment() {
 
         override fun getItemCount(): Int = sessions.size
 
-        class SessionViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        class SessionViewHolder(
+            itemView: View,
+        ) : RecyclerView.ViewHolder(itemView) {
             private val title: TextView = itemView.findViewById(R.id.tv_demo_name)
             private val demoName: TextView = itemView.findViewById(R.id.tv_session_demo_name)
             private val eventCount: TextView = itemView.findViewById(R.id.tv_event_count)
@@ -266,54 +287,63 @@ class RecentActivityLogsFragment : Fragment() {
             ) {
                 val context = itemView.context
                 if (ActivityLogSessionDisplay.isBleBrowserDemo(session.demoType)) {
-                    title.text = ActivityLogSessionDisplay.displayBleBrowserName(
-                        context,
-                        session.customName,
-                        session.deviceName,
-                    )
+                    title.text =
+                        ActivityLogSessionDisplay.displayBleBrowserName(
+                            context,
+                            session.customName,
+                            session.deviceName,
+                        )
                     demoName.visibility = View.VISIBLE
                     eventCount.visibility = View.VISIBLE
-                    val statusLabel = if (session.isActive) {
-                        context.getString(R.string.activity_log_ble_browser_status_active)
-                    } else {
-                        context.getString(R.string.activity_log_ble_browser_status_completed)
-                    }
+                    val statusLabel =
+                        if (session.isActive) {
+                            context.getString(R.string.activity_log_ble_browser_status_active)
+                        } else {
+                            context.getString(R.string.activity_log_ble_browser_status_completed)
+                        }
                     demoName.text = context.getString(R.string.activity_log_ble_browser_status_value, statusLabel)
-                    eventCount.text = context.getString(
-                        R.string.activity_log_session_total_events_value,
-                        session.eventCount,
-                    )
-                    endedAt.text = context.getString(
-                        R.string.activity_log_session_date_value,
-                        ActivityLogSessionDisplay.formatSessionDate(
-                            if (session.isActive) session.startedAt else session.endedAt,
-                        ),
-                    )
+                    eventCount.text =
+                        context.getString(
+                            R.string.activity_log_session_total_events_value,
+                            session.eventCount,
+                        )
+                    endedAt.text =
+                        context.getString(
+                            R.string.activity_log_session_date_value,
+                            ActivityLogSessionDisplay.formatSessionDate(
+                                if (session.isActive) session.startedAt else session.endedAt,
+                            ),
+                        )
                 } else {
-                    val formattedDemoName = ActivityLogSessionDisplay.formatDemoNameForDisplay(
-                        session.demoType,
-                        session.demoName,
-                    )
+                    val formattedDemoName =
+                        ActivityLogSessionDisplay.formatDemoNameForDisplay(
+                            session.demoType,
+                            session.demoName,
+                        )
                     title.text = ActivityLogSessionDisplay.displayName(session.customName, formattedDemoName)
                     demoName.visibility = View.VISIBLE
                     eventCount.visibility = View.VISIBLE
-                    val demoNameValue = if (session.demoType == ActivityLogDemoTypes.MATTER_DEMO) {
-                        context.getString(R.string.matter_demo_title)
-                    } else {
-                        formattedDemoName
-                    }
-                    demoName.text = context.getString(
-                        R.string.activity_log_session_demo_name_value,
-                        demoNameValue,
-                    )
-                    eventCount.text = context.getString(
-                        R.string.activity_log_session_total_events_value,
-                        session.eventCount,
-                    )
-                    endedAt.text = context.getString(
-                        R.string.activity_log_session_date_value,
-                        ActivityLogSessionDisplay.formatSessionDate(session.endedAt),
-                    )
+                    val demoNameValue =
+                        if (session.demoType == ActivityLogDemoTypes.MATTER_DEMO) {
+                            context.getString(R.string.matter_demo_title)
+                        } else {
+                            formattedDemoName
+                        }
+                    demoName.text =
+                        context.getString(
+                            R.string.activity_log_session_demo_name_value,
+                            demoNameValue,
+                        )
+                    eventCount.text =
+                        context.getString(
+                            R.string.activity_log_session_total_events_value,
+                            session.eventCount,
+                        )
+                    endedAt.text =
+                        context.getString(
+                            R.string.activity_log_session_date_value,
+                            ActivityLogSessionDisplay.formatSessionDate(session.endedAt),
+                        )
                 }
                 itemView.setOnClickListener { onSessionClick(session) }
                 editButton.setOnClickListener { onEditClick(session) }

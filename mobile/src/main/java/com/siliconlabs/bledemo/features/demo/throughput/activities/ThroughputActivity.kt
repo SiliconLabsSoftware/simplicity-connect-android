@@ -36,16 +36,18 @@ import com.siliconlabs.bledemo.utils.BLEUtils
 import com.siliconlabs.bledemo.utils.CustomToastManager
 import com.siliconlabs.bledemo.utils.Notifications
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.util.*
 import java.util.concurrent.locks.Lock
 import java.util.concurrent.locks.ReentrantLock
 import javax.inject.Inject
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 @AndroidEntryPoint
 @SuppressLint("MissingPermission")
-class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
+class ThroughputActivity :
+    BaseDemoActivity(),
+    ActivityLogHost {
     private lateinit var viewModel: ThroughputViewModel
     private val processor = GattProcessor()
     private val serverProcessor = GattServerProcessor()
@@ -54,7 +56,9 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
     private var updateTest: UpdateTest? = null
 
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+
     @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
 
     private var currentSessionId: String? = null
@@ -94,19 +98,22 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@ThroughputActivity,
-                        findViewById(R.id.log_fragment_container),
-                        this@ThroughputActivity,
-                    )
-                } else {
-                    exitDemo()
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@ThroughputActivity,
+                            findViewById(R.id.log_fragment_container),
+                            this@ThroughputActivity,
+                        )
+                    } else {
+                        exitDemo()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun exitDemo() {
@@ -131,15 +138,17 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
         }
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun showActivityLog() {
         activityLogCoordinator.showLogFragment(
@@ -169,9 +178,7 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
 
     override fun getLiveLogDeviceAddress(): String? = connectionAddress
 
-    override fun isLogHostDeviceConnected(): Boolean {
-        return service?.isGattConnected(connectionAddress) == true
-    }
+    override fun isLogHostDeviceConnected(): Boolean = service?.isGattConnected(connectionAddress) == true
 
     override fun onDisconnectedExitToDemos() {
         exitToDemosAfterDisconnect()
@@ -205,7 +212,7 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
         if (serviceHasBeenSet && (
                 service == null ||
                     service?.isGattConnected(connectionAddress) != true
-                )
+            )
         ) {
             onDemoDisconnected(0)
         }
@@ -227,17 +234,18 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
         val sessionId = currentSessionId ?: return
         val address = connectionAddress ?: return
         activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.THROUGHPUT,
-            demoName = getString(R.string.title_Throughput),
-            deviceName = gatt?.device?.name ?: getString(R.string.unknown),
-            deviceAddress = address,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.THROUGHPUT,
+                demoName = getString(R.string.title_Throughput),
+                deviceName = gatt?.device?.name ?: getString(R.string.unknown),
+                deviceAddress = address,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
@@ -297,10 +305,12 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
             dialogBinding.btnCancel.setText(R.string.return_to_demos)
             dialogBinding.btnOk.setText(R.string.view_activity_log)
 
-            val dialog = AlertDialog.Builder(this)
-                .setView(dialogBinding.root)
-                .setCancelable(false)
-                .create()
+            val dialog =
+                AlertDialog
+                    .Builder(this)
+                    .setView(dialogBinding.root)
+                    .setCancelable(false)
+                    .create()
 
             dialogBinding.btnOk.setOnClickListener {
                 dialog.dismiss()
@@ -437,14 +447,15 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
     }
 
     private fun disableThroughputNotifications(gatt: BluetoothGatt) {
-        val infoCharacteristics = listOf(
-            GattCharacteristic.ThroughputPhyStatus,
-            GattCharacteristic.ThroughputConnectionInterval,
-            GattCharacteristic.ThroughputSlaveLatency,
-            GattCharacteristic.ThroughputSupervisionTimeout,
-            GattCharacteristic.ThroughputPduSize,
-            GattCharacteristic.ThroughputMtuSize,
-        )
+        val infoCharacteristics =
+            listOf(
+                GattCharacteristic.ThroughputPhyStatus,
+                GattCharacteristic.ThroughputConnectionInterval,
+                GattCharacteristic.ThroughputSlaveLatency,
+                GattCharacteristic.ThroughputSupervisionTimeout,
+                GattCharacteristic.ThroughputPduSize,
+                GattCharacteristic.ThroughputMtuSize,
+            )
         for (characteristic in infoCharacteristics) {
             BLEUtils.setNotificationForCharacteristic(
                 gatt,
@@ -453,12 +464,13 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
                 Notifications.DISABLED,
             )
         }
-        val testCharacteristics = listOf(
-            GattCharacteristic.ThroughputNotifications,
-            GattCharacteristic.ThroughputIndications,
-            GattCharacteristic.ThroughputTransmissionOn,
-            GattCharacteristic.ThroughputResult,
-        )
+        val testCharacteristics =
+            listOf(
+                GattCharacteristic.ThroughputNotifications,
+                GattCharacteristic.ThroughputIndications,
+                GattCharacteristic.ThroughputTransmissionOn,
+                GattCharacteristic.ThroughputResult,
+            )
         for (characteristic in testCharacteristics) {
             BLEUtils.setNotificationForCharacteristic(
                 gatt,
@@ -469,7 +481,11 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
         }
     }
 
-    private class GattCommand(val type: Type, val gatt: BluetoothGatt?, val characteristic: BluetoothGattCharacteristic?) {
+    private class GattCommand(
+        val type: Type,
+        val gatt: BluetoothGatt?,
+        val characteristic: BluetoothGattCharacteristic?,
+    ) {
         enum class Type {
             Read,
             Write,
@@ -485,27 +501,40 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
         private val lock: Lock = ReentrantLock()
         private var processing = false
 
-        private val phyUpdateTimeoutRunnable = Runnable {
-            handleCommandProcessed()
-        }
+        private val phyUpdateTimeoutRunnable =
+            Runnable {
+                handleCommandProcessed()
+            }
 
         fun cancelPendingCallbacks() {
             handler.removeCallbacks(phyUpdateTimeoutRunnable)
         }
 
-        private fun queueRead(gatt: BluetoothGatt?, characteristic: BluetoothGattCharacteristic?) {
+        private fun queueRead(
+            gatt: BluetoothGatt?,
+            characteristic: BluetoothGattCharacteristic?,
+        ) {
             queue(GattCommand(GattCommand.Type.Read, gatt, characteristic))
         }
 
-        fun queueWrite(gatt: BluetoothGatt?, characteristic: BluetoothGattCharacteristic?) {
+        fun queueWrite(
+            gatt: BluetoothGatt?,
+            characteristic: BluetoothGattCharacteristic?,
+        ) {
             queue(GattCommand(GattCommand.Type.Write, gatt, characteristic))
         }
 
-        private fun queueIndicate(gatt: BluetoothGatt?, characteristic: BluetoothGattCharacteristic?) {
+        private fun queueIndicate(
+            gatt: BluetoothGatt?,
+            characteristic: BluetoothGattCharacteristic?,
+        ) {
             queue(GattCommand(GattCommand.Type.Indicate, gatt, characteristic))
         }
 
-        private fun queueNotify(gatt: BluetoothGatt?, characteristic: BluetoothGattCharacteristic?) {
+        private fun queueNotify(
+            gatt: BluetoothGatt?,
+            characteristic: BluetoothGattCharacteristic?,
+        ) {
             queue(GattCommand(GattCommand.Type.Notify, gatt, characteristic))
         }
 
@@ -532,66 +561,71 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
             command?.gatt?.let { gatt ->
                 val characteristic = command.characteristic
 
-                success = when (command.type) {
-                    GattCommand.Type.Read -> {
-                        activityLogGattRequestLogger.logReadRequest(
-                            connectionAddress,
-                            gatt,
-                            characteristic,
-                        )
-                        gatt.readCharacteristic(characteristic)
-                    }
-                    GattCommand.Type.Write -> {
-                        activityLogGattRequestLogger.logWriteRequest(
-                            connectionAddress,
-                            gatt,
-                            characteristic,
-                        )
-                        gatt.writeCharacteristic(characteristic)
-                    }
-                    GattCommand.Type.Indicate -> {
-                        activityLogGattRequestLogger.logEnableNotificationsRequest(
-                            connectionAddress,
-                            gatt,
-                            characteristic,
-                        )
-                        val gattCharacteristic = GattCharacteristic.fromUuid(characteristic!!.uuid)
-                        val gattService = GattService.fromUuid(characteristic.service.uuid)
-                        BLEUtils.setNotificationForCharacteristic(
-                            gatt,
-                            gattService,
-                            gattCharacteristic,
-                            Notifications.INDICATE,
-                        )
-                    }
-                    GattCommand.Type.Notify -> {
-                        activityLogGattRequestLogger.logEnableNotificationsRequest(
-                            connectionAddress,
-                            gatt,
-                            characteristic,
-                        )
-                        val gattCharacteristic = GattCharacteristic.fromUuid(characteristic!!.uuid)
-                        val gattService = GattService.fromUuid(characteristic.service.uuid)
-                        BLEUtils.setNotificationForCharacteristic(
-                            gatt,
-                            gattService,
-                            gattCharacteristic,
-                            Notifications.NOTIFY,
-                        )
-                    }
-                    GattCommand.Type.PhyUpdate -> {
-                        connectionAddress?.let { address ->
-                            activityLogRepository.addPhyUpdateRequestEntry(address)
+                success =
+                    when (command.type) {
+                        GattCommand.Type.Read -> {
+                            activityLogGattRequestLogger.logReadRequest(
+                                connectionAddress,
+                                gatt,
+                                characteristic,
+                            )
+                            gatt.readCharacteristic(characteristic)
                         }
-                        gatt.setPreferredPhy(
-                            BluetoothDevice.PHY_LE_2M_MASK,
-                            BluetoothDevice.PHY_LE_2M_MASK,
-                            BluetoothDevice.PHY_OPTION_NO_PREFERRED,
-                        )
-                        handler.postDelayed(phyUpdateTimeoutRunnable, 2000)
-                        true
+
+                        GattCommand.Type.Write -> {
+                            activityLogGattRequestLogger.logWriteRequest(
+                                connectionAddress,
+                                gatt,
+                                characteristic,
+                            )
+                            gatt.writeCharacteristic(characteristic)
+                        }
+
+                        GattCommand.Type.Indicate -> {
+                            activityLogGattRequestLogger.logEnableNotificationsRequest(
+                                connectionAddress,
+                                gatt,
+                                characteristic,
+                            )
+                            val gattCharacteristic = GattCharacteristic.fromUuid(characteristic!!.uuid)
+                            val gattService = GattService.fromUuid(characteristic.service.uuid)
+                            BLEUtils.setNotificationForCharacteristic(
+                                gatt,
+                                gattService,
+                                gattCharacteristic,
+                                Notifications.INDICATE,
+                            )
+                        }
+
+                        GattCommand.Type.Notify -> {
+                            activityLogGattRequestLogger.logEnableNotificationsRequest(
+                                connectionAddress,
+                                gatt,
+                                characteristic,
+                            )
+                            val gattCharacteristic = GattCharacteristic.fromUuid(characteristic!!.uuid)
+                            val gattService = GattService.fromUuid(characteristic.service.uuid)
+                            BLEUtils.setNotificationForCharacteristic(
+                                gatt,
+                                gattService,
+                                gattCharacteristic,
+                                Notifications.NOTIFY,
+                            )
+                        }
+
+                        GattCommand.Type.PhyUpdate -> {
+                            connectionAddress?.let { address ->
+                                activityLogRepository.addPhyUpdateRequestEntry(address)
+                            }
+                            gatt.setPreferredPhy(
+                                BluetoothDevice.PHY_LE_2M_MASK,
+                                BluetoothDevice.PHY_LE_2M_MASK,
+                                BluetoothDevice.PHY_OPTION_NO_PREFERRED,
+                            )
+                            handler.postDelayed(phyUpdateTimeoutRunnable, 2000)
+                            true
+                        }
                     }
-                }
             }
 
             processing = success
@@ -618,38 +652,127 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
             }
         }
 
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+        override fun onConnectionStateChange(
+            gatt: BluetoothGatt,
+            status: Int,
+            newState: Int,
+        ) {
             super.onConnectionStateChange(gatt, status, newState)
             if (newState == BluetoothGatt.STATE_DISCONNECTED) {
                 onDemoDisconnected(status)
             }
         }
 
-        override fun onServicesDiscovered(gatt: BluetoothGatt?, status: Int) {
+        override fun onServicesDiscovered(
+            gatt: BluetoothGatt?,
+            status: Int,
+        ) {
             gatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
             addToQueue(GattCommand(GattCommand.Type.PhyUpdate, gatt, null))
 
-            addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputPhyStatus)))
-            addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputConnectionInterval)))
-            addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputSlaveLatency)))
-            addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputSupervisionTimeout)))
-            addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputPduSize)))
-            addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputMtuSize)))
+            addToQueue(
+                GattCommand(
+                    GattCommand.Type.Notify,
+                    gatt,
+                    getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputPhyStatus),
+                ),
+            )
+            addToQueue(
+                GattCommand(
+                    GattCommand.Type.Notify,
+                    gatt,
+                    getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputConnectionInterval),
+                ),
+            )
+            addToQueue(
+                GattCommand(
+                    GattCommand.Type.Notify,
+                    gatt,
+                    getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputSlaveLatency),
+                ),
+            )
+            addToQueue(
+                GattCommand(
+                    GattCommand.Type.Notify,
+                    gatt,
+                    getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputSupervisionTimeout),
+                ),
+            )
+            addToQueue(
+                GattCommand(
+                    GattCommand.Type.Notify,
+                    gatt,
+                    getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputPduSize),
+                ),
+            )
+            addToQueue(
+                GattCommand(
+                    GattCommand.Type.Notify,
+                    gatt,
+                    getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputMtuSize),
+                ),
+            )
 
-            addToQueue(GattCommand(GattCommand.Type.Read, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputPhyStatus)))
-            addToQueue(GattCommand(GattCommand.Type.Read, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputConnectionInterval)))
-            addToQueue(GattCommand(GattCommand.Type.Read, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputSlaveLatency)))
-            addToQueue(GattCommand(GattCommand.Type.Read, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputSupervisionTimeout)))
-            addToQueue(GattCommand(GattCommand.Type.Read, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputPduSize)))
-            addToQueue(GattCommand(GattCommand.Type.Read, gatt, getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputMtuSize)))
+            addToQueue(
+                GattCommand(
+                    GattCommand.Type.Read,
+                    gatt,
+                    getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputPhyStatus),
+                ),
+            )
+            addToQueue(
+                GattCommand(
+                    GattCommand.Type.Read,
+                    gatt,
+                    getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputConnectionInterval),
+                ),
+            )
+            addToQueue(
+                GattCommand(
+                    GattCommand.Type.Read,
+                    gatt,
+                    getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputSlaveLatency),
+                ),
+            )
+            addToQueue(
+                GattCommand(
+                    GattCommand.Type.Read,
+                    gatt,
+                    getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputSupervisionTimeout),
+                ),
+            )
+            addToQueue(
+                GattCommand(
+                    GattCommand.Type.Read,
+                    gatt,
+                    getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputPduSize),
+                ),
+            )
+            addToQueue(
+                GattCommand(
+                    GattCommand.Type.Read,
+                    gatt,
+                    getRemoteThroughputInformationCharacteristic(GattCharacteristic.ThroughputMtuSize),
+                ),
+            )
 
-            addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputNotifications)))
-            addToQueue(GattCommand(GattCommand.Type.Indicate, gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputIndications)))
-            addToQueue(GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputTransmissionOn)))
+            addToQueue(
+                GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputNotifications)),
+            )
+            addToQueue(
+                GattCommand(GattCommand.Type.Indicate, gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputIndications)),
+            )
+            addToQueue(
+                GattCommand(GattCommand.Type.Notify, gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputTransmissionOn)),
+            )
             queueIndicate(gatt, getRemoteThroughputCharacteristic(GattCharacteristic.ThroughputResult))
         }
 
-        override fun onCharacteristicRead(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
+        override fun onCharacteristicRead(
+            gatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+            status: Int,
+        ) {
             handleCommandProcessed()
 
             val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
@@ -658,22 +781,38 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
             }
         }
 
-        override fun onCharacteristicWrite(gatt: BluetoothGatt?, characteristic: BluetoothGattCharacteristic?, status: Int) {
+        override fun onCharacteristicWrite(
+            gatt: BluetoothGatt?,
+            characteristic: BluetoothGattCharacteristic?,
+            status: Int,
+        ) {
             handleCommandProcessed()
         }
 
-        override fun onDescriptorWrite(gatt: BluetoothGatt?, descriptor: BluetoothGattDescriptor?, status: Int) {
+        override fun onDescriptorWrite(
+            gatt: BluetoothGatt?,
+            descriptor: BluetoothGattDescriptor?,
+            status: Int,
+        ) {
             handleCommandProcessed()
         }
 
-        override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
+        override fun onCharacteristicChanged(
+            gatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+        ) {
             val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
             gattCharacteristic?.let {
                 viewModel.updateDownload(characteristic, it)
             }
         }
 
-        override fun onPhyUpdate(gatt: BluetoothGatt?, txPhy: Int, rxPhy: Int, status: Int) {
+        override fun onPhyUpdate(
+            gatt: BluetoothGatt?,
+            txPhy: Int,
+            rxPhy: Int,
+            status: Int,
+        ) {
             super.onPhyUpdate(gatt, txPhy, rxPhy, status)
             handler.removeCallbacks(phyUpdateTimeoutRunnable)
             handleCommandProcessed()
@@ -681,7 +820,10 @@ class ThroughputActivity : BaseDemoActivity(), ActivityLogHost {
     }
 
     private inner class GattServerProcessor : BluetoothGattServerCallback() {
-        override fun onNotificationSent(device: BluetoothDevice, status: Int) {
+        override fun onNotificationSent(
+            device: BluetoothDevice,
+            status: Int,
+        ) {
             if (viewModel.isUploadActive) {
                 updateTest?.updateUpload()
             }

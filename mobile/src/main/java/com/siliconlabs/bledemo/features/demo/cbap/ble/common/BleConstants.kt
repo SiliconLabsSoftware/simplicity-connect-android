@@ -15,4 +15,3 @@ object BleConstants {
     // Default chunk size (MTU - 3 ATT header - 1 status byte)
     const val DEFAULT_CERT_CHUNK_LEN = 244
 }
-

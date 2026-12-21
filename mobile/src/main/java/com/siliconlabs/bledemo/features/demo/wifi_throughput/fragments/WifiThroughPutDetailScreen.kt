@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class WifiThroughPutDetailScreen : Fragment() {
-    private var mBundle : Bundle? = null
+    private var mBundle: Bundle? = null
     private lateinit var binding: FragmentWifiThroughPutDetailScreenBinding
 
     private val throughPutUnitsArray =
@@ -43,9 +43,9 @@ class WifiThroughPutDetailScreen : Fragment() {
             "62.5 Mbps",
             "75 Mbps",
             "87.5 Mbps",
-            "100 Mbps"
+            "100 Mbps",
         )
-    private val viewModel : WifiThroughputViewModel by viewModels()
+    private val viewModel: WifiThroughputViewModel by viewModels()
     var list: MutableList<String> = mutableListOf()
     var throughPutTestModeDownload = false
     private var activityLogTestActive = false
@@ -54,13 +54,15 @@ class WifiThroughPutDetailScreen : Fragment() {
     private var loggedCompleted = false
     private var loggedPerSecondCount = 0
     private var testCancelledLogged = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
     }
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
     ): View? {
         super.onCreateView(inflater, container, savedInstanceState)
         // Inflate the layout for this fragment
@@ -73,11 +75,12 @@ class WifiThroughPutDetailScreen : Fragment() {
 
         updateThroughPutSpeed()
 
-        binding.wifiTpMainLayout.setOnClickListener{
-            //Do nothing. It is to avoid background touch.
+        binding.wifiTpMainLayout.setOnClickListener {
+            // Do nothing. It is to avoid background touch.
         }
 
-        viewModel.isConnceted()
+        viewModel
+            .isConnceted()
             .observe(viewLifecycleOwner) {
                 if (it) {
                     binding.connectionStatus.visibility = View.GONE
@@ -88,7 +91,7 @@ class WifiThroughPutDetailScreen : Fragment() {
             }
 
         val customAdapter = WifiThroughputAdapter(list)
-        val recyclerView =  binding.incrementalLog
+        val recyclerView = binding.incrementalLog
         recyclerView.layoutManager = LinearLayoutManager(requireContext())
         recyclerView.adapter = customAdapter
         viewModel.updateLogsPerSecond().observe(viewLifecycleOwner) { samples ->
@@ -116,23 +119,33 @@ class WifiThroughPutDetailScreen : Fragment() {
             requireActivity().supportFragmentManager.popBackStack()
         }
 
-        viewModel.updateFinalResult().observe(viewLifecycleOwner){
-            if (null != it && it.isNotEmpty()){
-                binding.wifiSpeedView.updateSpeed( getProgress(0f),
+        viewModel.updateFinalResult().observe(viewLifecycleOwner) {
+            if (null != it && it.isNotEmpty()) {
+                binding.wifiSpeedView.updateSpeed(
+                    getProgress(0f),
                     getSpeedAsString(0f),
                     getUnitAsString(0f),
-                    getTestMode())
+                    getTestMode(),
+                )
                 binding.start.isEnabled = true
                 binding.finalResultLl.visibility = View.VISIBLE
-                if (throughPutTestModeDownload){
-                    val finalBytesSent = "<font color=${context?.getColor(R.color.masala)}>${getString(R.string.total_bytes_received)}</font>: ${it.get("transfer")}"
-                    binding.finalBytesSent.text = Html.fromHtml(finalBytesSent,HtmlCompat.FROM_HTML_MODE_LEGACY)
-                }else{
-                    val totalBytesSent = "<font color=${context?.getColor(R.color.masala)}>${getString(R.string.total_bytes_sent)}</font>: ${it.get("transfer")}"
-                    binding.finalBytesSent.text = Html.fromHtml(totalBytesSent,HtmlCompat.FROM_HTML_MODE_LEGACY)
+                if (throughPutTestModeDownload) {
+                    val finalBytesSent = "<font color=${context?.getColor(
+                        R.color.masala,
+                    )}>${getString(R.string.total_bytes_received)}</font>: ${it.get("transfer")}"
+                    binding.finalBytesSent.text = Html.fromHtml(finalBytesSent, HtmlCompat.FROM_HTML_MODE_LEGACY)
+                } else {
+                    val totalBytesSent = "<font color=${context?.getColor(
+                        R.color.masala,
+                    )}>${getString(R.string.total_bytes_sent)}</font>: ${it.get("transfer")}"
+                    binding.finalBytesSent.text = Html.fromHtml(totalBytesSent, HtmlCompat.FROM_HTML_MODE_LEGACY)
                 }
-                val throughPutAchieved = "<font color=${context?.getColor(R.color.masala)}>${getString(R.string.throughput_achieved)}</font>: @ ${it.get("bandwidth")} ${getString(R.string.mbps_in_30_successfully)}"
-                binding.finalAcheievedBandvidth.text = Html.fromHtml(throughPutAchieved,HtmlCompat.FROM_HTML_MODE_LEGACY)
+                val throughPutAchieved = "<font color=${context?.getColor(
+                    R.color.masala,
+                )}>${getString(
+                    R.string.throughput_achieved,
+                )}</font>: @ ${it.get("bandwidth")} ${getString(R.string.mbps_in_30_successfully)}"
+                binding.finalAcheievedBandvidth.text = Html.fromHtml(throughPutAchieved, HtmlCompat.FROM_HTML_MODE_LEGACY)
                 logActivityTestCompleted(it)
             }
         }
@@ -142,11 +155,16 @@ class WifiThroughPutDetailScreen : Fragment() {
             if (viewModel.waitingForConnection().value == null && totalBytes > 0) {
                 // Update UI with real-time bytes transferred during test
                 val formattedBytes = viewModel.bytesToHumanReadableSize(totalBytes.toFloat())
-                val statusMessage = if (throughPutTestModeDownload) {
-                    "<b><font color=${context?.getColor(R.color.masala)}>${getString(R.string.test_in_progress)}</font> ${getString(R.string.total_data_received)}: $formattedBytes</b>"
-                } else {
-                    "<b><font color=${context?.getColor(R.color.masala)}>${getString(R.string.test_in_progress)}</font> ${getString(R.string.total_data_sent)}: $formattedBytes</b>"
-                }
+                val statusMessage =
+                    if (throughPutTestModeDownload) {
+                        "<b><font color=${context?.getColor(
+                            R.color.masala,
+                        )}>${getString(R.string.test_in_progress)}</font> ${getString(R.string.total_data_received)}: $formattedBytes</b>"
+                    } else {
+                        "<b><font color=${context?.getColor(
+                            R.color.masala,
+                        )}>${getString(R.string.test_in_progress)}</font> ${getString(R.string.total_data_sent)}: $formattedBytes</b>"
+                    }
                 binding.finalBytesSent.text = Html.fromHtml(statusMessage, HtmlCompat.FROM_HTML_MODE_LEGACY)
                 binding.finalResultLl.visibility = View.VISIBLE
             }
@@ -155,27 +173,30 @@ class WifiThroughPutDetailScreen : Fragment() {
         viewModel.waitingForConnection().observe(viewLifecycleOwner) { role ->
             if (role != null) {
                 logActivityWaiting(role == "client")
-                val waitingMessage = if (role == "client") {
-                    "<b>${getString(R.string.waiting_for_client)}</b>"
-                } else {
-                    "<b>${getString(R.string.waiting_for_server)}</b>"
-                }
+                val waitingMessage =
+                    if (role == "client") {
+                        "<b>${getString(R.string.waiting_for_client)}</b>"
+                    } else {
+                        "<b>${getString(R.string.waiting_for_server)}</b>"
+                    }
                 binding.finalBytesSent.text = Html.fromHtml(waitingMessage, HtmlCompat.FROM_HTML_MODE_LEGACY)
                 binding.finalResultLl.visibility = View.VISIBLE
             }
             // When role is null (connected), the progress observer will take over
         }
 
-        viewModel.handleException().observe(viewLifecycleOwner){
-            if (it){
+        viewModel.handleException().observe(viewLifecycleOwner) {
+            if (it) {
                 binding.start.isEnabled = true
                 recyclerView.visibility = View.GONE
                 logActivityConnectionFailed()
-               // binding.finalResultLl.visibility = View.GONE
+                // binding.finalResultLl.visibility = View.GONE
                 /*Toast.makeText(context,
                     getString(R.string.connection_couldn_t_be_established), Toast.LENGTH_LONG).show()*/
                 CustomToastManager.show(
-                    requireContext(),getString(R.string.connection_couldn_t_be_established),5000
+                    requireContext(),
+                    getString(R.string.connection_couldn_t_be_established),
+                    5000,
                 )
                 viewModel.stop()
                 requireActivity().supportFragmentManager.popBackStack()
@@ -183,8 +204,8 @@ class WifiThroughPutDetailScreen : Fragment() {
             }
         }
 
-        viewModel.handleTlsZeroBytes().observe(viewLifecycleOwner){
-            if (it){
+        viewModel.handleTlsZeroBytes().observe(viewLifecycleOwner) {
+            if (it) {
                 binding.start.isEnabled = true
                 recyclerView.visibility = View.GONE
                 logActivityTlsZeroBytes()
@@ -192,7 +213,9 @@ class WifiThroughPutDetailScreen : Fragment() {
                 /*Toast.makeText(context,
                     getString(R.string.ensure_right_combination_of_fw_is_flashed), Toast.LENGTH_LONG).show()*/
                 CustomToastManager.show(
-                    requireContext(),getString(R.string.ensure_right_combination_of_fw_is_flashed),5000
+                    requireContext(),
+                    getString(R.string.ensure_right_combination_of_fw_is_flashed),
+                    5000,
                 )
                 viewModel.stop()
                 requireActivity().supportFragmentManager.popBackStack()
@@ -214,31 +237,31 @@ class WifiThroughPutDetailScreen : Fragment() {
                 }
                 if (it.getString(ThroughputUtils.throughPutType)?.equals(
                         ThroughputUtils.THROUGHPUT_TYPE_TCP_UPLOAD,
-                        ignoreCase = true
+                        ignoreCase = true,
                     ) == true
                 ) {
                     throughPutTestModeDownload = false
                     beginActivityLogTest(modeLabel, ip, port)
                     withContext(Dispatchers.Main) {
                         binding.connectionStatus.visibility = View.VISIBLE
-                        if(binding.connectionStatus.isVisible){
+                        if (binding.connectionStatus.isVisible) {
                             binding.connectionStatusTv.text = getString(R.string.waiting_for_client_to_connect)
                         }
                     }
                     viewModel.tcpClient(
                         it.getString(ThroughputUtils.ipAddress)!!,
-                        it.getString(ThroughputUtils.portNumber)!!.toInt()
+                        it.getString(ThroughputUtils.portNumber)!!.toInt(),
                     )
                 } else if (it.getString(ThroughputUtils.throughPutType)?.equals(
                         ThroughputUtils.THROUGHPUT_TYPE_TCP_DOWNLOAD,
-                        ignoreCase = true
+                        ignoreCase = true,
                     ) == true
                 ) {
                     throughPutTestModeDownload = true
                     beginActivityLogTest(modeLabel, ip, port)
                     withContext(Dispatchers.Main) {
                         binding.connectionStatus.visibility = View.VISIBLE
-                        if(binding.connectionStatus.isVisible){
+                        if (binding.connectionStatus.isVisible) {
                             binding.connectionStatusTv.text = getString(R.string.wifi_throughput_connecting_status)
                         }
                     }
@@ -246,14 +269,14 @@ class WifiThroughPutDetailScreen : Fragment() {
                     viewModel.tcpServer(it.getString(ThroughputUtils.portNumber)!!.toInt())
                 } else if (it.getString(ThroughputUtils.throughPutType)?.equals(
                         ThroughputUtils.THROUGHPUT_TYPE_UDP_UPLOAD,
-                        ignoreCase = true
+                        ignoreCase = true,
                     ) == true
                 ) {
                     throughPutTestModeDownload = false
                     beginActivityLogTest(modeLabel, ip, port)
                     withContext(Dispatchers.Main) {
                         binding.connectionStatus.visibility = View.VISIBLE
-                        if(binding.connectionStatus.isVisible){
+                        if (binding.connectionStatus.isVisible) {
                             binding.connectionStatusTv.text = getString(R.string.waiting_for_client_to_connect)
                             binding.connectionStatusTv.visibility = View.GONE
                         }
@@ -261,35 +284,35 @@ class WifiThroughPutDetailScreen : Fragment() {
 
                     viewModel.udpClient(
                         it.getString(ThroughputUtils.ipAddress)!!,
-                        it.getString(ThroughputUtils.portNumber)!!.toInt()
+                        it.getString(ThroughputUtils.portNumber)!!.toInt(),
                     )
                 } else if (it.getString(ThroughputUtils.throughPutType)?.equals(
                         ThroughputUtils.THROUGHPUT_TYPE_UDP_DOWNLOAD,
-                        ignoreCase = true
+                        ignoreCase = true,
                     ) == true
                 ) {
                     throughPutTestModeDownload = true
                     beginActivityLogTest(modeLabel, ip, port)
                     withContext(Dispatchers.Main) {
                         binding.connectionStatus.visibility = View.VISIBLE
-                        if(binding.connectionStatus.isVisible){
+                        if (binding.connectionStatus.isVisible) {
                             binding.connectionStatusTv.text = getString(R.string.wifi_throughput_connecting_status)
-                            //binding.connectionStatusTv.visibility = View.GONE
+                            // binding.connectionStatusTv.visibility = View.GONE
                         }
                     }
 
                     viewModel.udpServer(it.getString(ThroughputUtils.portNumber)!!.toInt())
-                    //ThroughputUtils.receiUDP()
+                    // ThroughputUtils.receiUDP()
                 } else if (it.getString(ThroughputUtils.throughPutType)?.equals(
                         ThroughputUtils.THROUGHPUT_TYPE_TLS_UPLOAD,
-                        ignoreCase = true
+                        ignoreCase = true,
                     ) == true
                 ) {
                     throughPutTestModeDownload = false
                     beginActivityLogTest(modeLabel, ip, port)
                     withContext(Dispatchers.Main) {
                         binding.connectionStatus.visibility = View.VISIBLE
-                        if(binding.connectionStatus.isVisible){
+                        if (binding.connectionStatus.isVisible) {
                             binding.connectionStatusTv.text = getString(R.string.waiting_for_client_to_connect)
                         }
                     }
@@ -297,18 +320,18 @@ class WifiThroughPutDetailScreen : Fragment() {
                     viewModel.startTLSServer(
                         it.getString(ThroughputUtils.portNumber)!!.toInt(),
                         requireContext(),
-                        true
+                        true,
                     )
                 } else if (it.getString(ThroughputUtils.throughPutType)?.equals(
                         ThroughputUtils.THROUGHPUT_TYPE_TLS_DOWNLOAD,
-                        ignoreCase = true
+                        ignoreCase = true,
                     ) == true
                 ) {
                     throughPutTestModeDownload = true
                     beginActivityLogTest(modeLabel, ip, port)
                     withContext(Dispatchers.Main) {
                         binding.connectionStatus.visibility = View.VISIBLE
-                        if(binding.connectionStatus.isVisible){
+                        if (binding.connectionStatus.isVisible) {
                             binding.connectionStatusTv.text = getString(R.string.waiting_for_client_to_connect)
                         }
                     }
@@ -316,7 +339,7 @@ class WifiThroughPutDetailScreen : Fragment() {
                     viewModel.startTLSServer(
                         it.getString(ThroughputUtils.portNumber)!!.toInt(),
                         requireContext(),
-                        false
+                        false,
                     )
                 } else {
                     /* Toast.makeText(requireContext(), "Working in progress", Toast.LENGTH_LONG)
@@ -333,11 +356,13 @@ class WifiThroughPutDetailScreen : Fragment() {
         activityLogListener()?.onWifiThroughputTestCancelled()
     }
 
-    private fun activityLogListener(): WifiThroughputActivityLogListener? {
-        return activity as? WifiThroughputActivityLogListener
-    }
+    private fun activityLogListener(): WifiThroughputActivityLogListener? = activity as? WifiThroughputActivityLogListener
 
-    private fun beginActivityLogTest(modeLabel: String, ipAddress: String, port: String) {
+    private fun beginActivityLogTest(
+        modeLabel: String,
+        ipAddress: String,
+        port: String,
+    ) {
         activityLogTestActive = true
         loggedWaiting = false
         loggedConnected = false
@@ -399,35 +424,36 @@ class WifiThroughPutDetailScreen : Fragment() {
     private fun updateThroughPutSpeed() {
         lifecycleScope.launch {
             withContext(Dispatchers.Main) {
-                viewModel.updateSpeed()
+                viewModel
+                    .updateSpeed()
                     .observe(viewLifecycleOwner) {
-                        if (it.toString().equals("Infinity", ignoreCase = true) || it.toString()
+                        if (it.toString().equals("Infinity", ignoreCase = true) ||
+                            it
+                                .toString()
                                 .equals("Nan", ignoreCase = true)
-                        )
+                        ) {
                             return@observe
-
+                        }
 
                         binding.wifiSpeedView.updateSpeed(
                             getWifiThroughPutProgress(it),
                             getSpeedAsString(it),
                             getUnitAsString(it),
-                            getTestMode()
+                            getTestMode(),
                         )
                     }
             }
         }
     }
 
-    private fun getProgress(speed: Float):Int {
-        //println("Speed : $speed")
+    private fun getProgress(speed: Float): Int {
+        // println("Speed : $speed")
         return ((speed / 20.0) * 100).toInt()
 
-       // return (speed / 20.0).toInt()
+        // return (speed / 20.0).toInt()
     }
 
-    private fun getWifiThroughPutProgress(speed: Float):Int {
-        return ((speed / 100.0) * 100).toInt()
-    }
+    private fun getWifiThroughPutProgress(speed: Float): Int = ((speed / 100.0) * 100).toInt()
 
     private fun getSpeedAsString(speed: Float): String {
        /* return if (speed >= 1000000) {
@@ -435,7 +461,7 @@ class WifiThroughPutDetailScreen : Fragment() {
         } else {
             (speed / 100.0).toString()
         }*/
-        //println("Speed getSpeedAsString : $speed")
+        // println("Speed getSpeedAsString : $speed")
 
         return String.format("%.2f", speed)
     }
@@ -450,7 +476,7 @@ class WifiThroughPutDetailScreen : Fragment() {
     }
 
     private fun getTestMode(): SpeedView.Mode {
-        if (throughPutTestModeDownload){
+        if (throughPutTestModeDownload) {
             return SpeedView.Mode.DOWNLOAD
         }
         return SpeedView.Mode.UPLOAD

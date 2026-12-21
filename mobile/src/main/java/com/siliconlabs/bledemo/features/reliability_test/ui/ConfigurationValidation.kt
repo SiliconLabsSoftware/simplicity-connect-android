@@ -12,7 +12,6 @@ import java.math.BigInteger
  * Dropdown selection rules stay here so UI disable + ViewModel agree.
  */
 object ConfigurationValidation {
-
     const val KEY_SCAN_TIMEOUT = "scanTimeoutMs"
     const val KEY_DISCOVER_TIMEOUT = "discoverTimeoutMs"
     const val KEY_CONNECT_TIMEOUT = "connectTimeoutMs"
@@ -55,18 +54,42 @@ object ConfigurationValidation {
     const val MAX_DIGITS_SEED = 19
 
     /** Max input length (digits) for the number field backing [key]. */
-    fun maxDigitsFor(key: String): Int = when (key) {
-        KEY_MAIN_LOOP, KEY_GATT_ITERATIONS -> MAX_DIGITS_COUNT
-        KEY_CONNECT_RETRY -> MAX_DIGITS_RETRY
-        KEY_CONSECUTIVE_FAILS -> MAX_DIGITS_CONSECUTIVE_FAILS
-        KEY_DELAY_MAIN_LOOPS, KEY_CONNECTION_DURATION, KEY_DELAY_GATT,
-        KEY_SCAN_TIMEOUT, KEY_DISCOVER_TIMEOUT, KEY_CONNECT_TIMEOUT, KEY_DISCONNECT_TIMEOUT ->
-            MAX_DIGITS_DURATION
-        KEY_WRITE_SIZE, KEY_EXPECTED_NOTIFY_SIZE -> MAX_DIGITS_DATA_SIZE
-        KEY_MTU -> MAX_DIGITS_MTU
-        KEY_PAYLOAD_SEED -> MAX_DIGITS_SEED
-        else -> MAX_DIGITS_SEED
-    }
+    fun maxDigitsFor(key: String): Int =
+        when (key) {
+            KEY_MAIN_LOOP, KEY_GATT_ITERATIONS -> {
+                MAX_DIGITS_COUNT
+            }
+
+            KEY_CONNECT_RETRY -> {
+                MAX_DIGITS_RETRY
+            }
+
+            KEY_CONSECUTIVE_FAILS -> {
+                MAX_DIGITS_CONSECUTIVE_FAILS
+            }
+
+            KEY_DELAY_MAIN_LOOPS, KEY_CONNECTION_DURATION, KEY_DELAY_GATT,
+            KEY_SCAN_TIMEOUT, KEY_DISCOVER_TIMEOUT, KEY_CONNECT_TIMEOUT, KEY_DISCONNECT_TIMEOUT,
+            -> {
+                MAX_DIGITS_DURATION
+            }
+
+            KEY_WRITE_SIZE, KEY_EXPECTED_NOTIFY_SIZE -> {
+                MAX_DIGITS_DATA_SIZE
+            }
+
+            KEY_MTU -> {
+                MAX_DIGITS_MTU
+            }
+
+            KEY_PAYLOAD_SEED -> {
+                MAX_DIGITS_SEED
+            }
+
+            else -> {
+                MAX_DIGITS_SEED
+            }
+        }
 
     /** Per-field errors for inline display under number inputs. */
     fun numericFieldErrors(state: StressTestUiState): Map<String, String> {
@@ -189,13 +212,17 @@ object ConfigurationValidation {
                     PayloadMode.FIXED_HEX -> {
                         val hex = state.advanced.fixedHexPayload
                         when {
-                            hex.isBlank() ->
+                            hex.isBlank() -> {
                                 errors[KEY_FIXED_HEX_PAYLOAD] = "Fixed hex payload is required"
-                            !TestUtils.isValidHexPayload(hex) ->
+                            }
+
+                            !TestUtils.isValidHexPayload(hex) -> {
                                 errors[KEY_FIXED_HEX_PAYLOAD] =
                                     "Fixed hex payload must be even-length hex"
+                            }
                         }
                     }
+
                     PayloadMode.RANDOM_WITH_FIXED_SEED -> {
                         putLongError(
                             errors,
@@ -204,7 +231,10 @@ object ConfigurationValidation {
                             "Payload seed",
                         )
                     }
-                    PayloadMode.RANDOM -> Unit
+
+                    PayloadMode.RANDOM -> {
+                        Unit
+                    }
                 }
             }
         }
@@ -252,11 +282,12 @@ object ConfigurationValidation {
         if (advanced.operationCharUuid.isBlank() || advanced.operationServiceUuid.isBlank()) {
             return "Select a characteristic UUID in Advanced controls"
         }
-        val support = supportedOperationsForChar(
-            state.availableGattServices,
-            advanced.operationServiceUuid,
-            advanced.operationCharUuid,
-        )
+        val support =
+            supportedOperationsForChar(
+                state.availableGattServices,
+                advanced.operationServiceUuid,
+                advanced.operationCharUuid,
+            )
         val choices = support?.availableChoices().orEmpty()
         return if (advanced.selectedOperation !in choices) {
             "Selected characteristic does not support ${advanced.selectedOperation.label}"
@@ -287,17 +318,27 @@ object ConfigurationValidation {
         requireNonNegativeLong(raw, label, min, max)?.let { dest[key] = it }
     }
 
-    private fun putMtuError(dest: MutableMap<String, String>, raw: String) {
+    private fun putMtuError(
+        dest: MutableMap<String, String>,
+        raw: String,
+    ) {
         if (raw.isBlank()) {
             dest[KEY_MTU] = "MTU is required"
             return
         }
         val value = raw.trim().toBigIntegerOrNull()
         when {
-            value == null -> dest[KEY_MTU] = "MTU must be a number"
-            value.signum() < 0 -> dest[KEY_MTU] = "MTU cannot be negative"
-            value < BigInteger.valueOf(27) || value > BigInteger.valueOf(251) ->
+            value == null -> {
+                dest[KEY_MTU] = "MTU must be a number"
+            }
+
+            value.signum() < 0 -> {
+                dest[KEY_MTU] = "MTU cannot be negative"
+            }
+
+            value < BigInteger.valueOf(27) || value > BigInteger.valueOf(251) -> {
                 dest[KEY_MTU] = "MTU size must be between 27 and 251"
+            }
         }
     }
 
@@ -319,7 +360,12 @@ object ConfigurationValidation {
      * Parses with [BigInteger] so values beyond Int/Long range report "must be at most"
      * instead of the misleading "must be a number".
      */
-    private fun requireInRange(raw: String, label: String, min: Long, max: Long): String? {
+    private fun requireInRange(
+        raw: String,
+        label: String,
+        min: Long,
+        max: Long,
+    ): String? {
         if (raw.isBlank()) return "$label is required"
         val value = raw.trim().toBigIntegerOrNull() ?: return "$label must be a number"
         return when {

@@ -27,4 +27,3 @@ class MessageViewModel : ViewModel() {
         _commands.value = emptyList()
     }
 }
-

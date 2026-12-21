@@ -21,14 +21,16 @@ import java.util.concurrent.atomic.AtomicInteger
  * therefore confirmed with a real attribute read.
  */
 object MatterDeviceReachability {
-
     const val CONFIRMATION_FAILURES = 2
     const val MONITOR_INTERVAL_MS = 5_000L
 
     private const val TAG = "MatterReachability"
 
-    suspend fun isReachable(context: Context, nodeId: Long): Boolean {
-        return try {
+    suspend fun isReachable(
+        context: Context,
+        nodeId: Long,
+    ): Boolean =
+        try {
             ChipClient.probeDeviceConnection(context.applicationContext, nodeId)
         } catch (error: CancellationException) {
             throw error
@@ -36,7 +38,6 @@ object MatterDeviceReachability {
             Timber.tag(TAG).w(error, "Reachability probe failed for nodeId $nodeId")
             false
         }
-    }
 }
 
 /**
@@ -66,18 +67,19 @@ class MatterOfflineWatcher(
     /** Starts the periodic reachability probe. Safe to call more than once. */
     fun start(intervalMs: Long = MatterDeviceReachability.MONITOR_INTERVAL_MS) {
         if (monitorJob?.isActive == true) return
-        monitorJob = scope.launch(Dispatchers.IO) {
-            while (coroutineContext.isActive && !offlineReported.get()) {
-                delay(intervalMs)
-                if (!isActive()) continue
-                if (MatterDeviceReachability.isReachable(appContext, nodeId)) {
-                    failures.set(0)
-                } else if (failures.incrementAndGet() >= MatterDeviceReachability.CONFIRMATION_FAILURES) {
-                    reportOffline()
-                    return@launch
+        monitorJob =
+            scope.launch(Dispatchers.IO) {
+                while (coroutineContext.isActive && !offlineReported.get()) {
+                    delay(intervalMs)
+                    if (!isActive()) continue
+                    if (MatterDeviceReachability.isReachable(appContext, nodeId)) {
+                        failures.set(0)
+                    } else if (failures.incrementAndGet() >= MatterDeviceReachability.CONFIRMATION_FAILURES) {
+                        reportOffline()
+                        return@launch
+                    }
                 }
             }
-        }
     }
 
     fun recordSuccess() {
@@ -88,13 +90,14 @@ class MatterOfflineWatcher(
     fun recordFailure() {
         if (offlineReported.get() || verifyJob?.isActive == true) return
         if (failures.incrementAndGet() < MatterDeviceReachability.CONFIRMATION_FAILURES) return
-        verifyJob = scope.launch(Dispatchers.IO) {
-            if (MatterDeviceReachability.isReachable(appContext, nodeId)) {
-                failures.set(0)
-            } else {
-                reportOffline()
+        verifyJob =
+            scope.launch(Dispatchers.IO) {
+                if (MatterDeviceReachability.isReachable(appContext, nodeId)) {
+                    failures.set(0)
+                } else {
+                    reportOffline()
+                }
             }
-        }
     }
 
     fun cancel() {

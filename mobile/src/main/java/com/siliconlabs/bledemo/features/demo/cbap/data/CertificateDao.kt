@@ -35,4 +35,3 @@ interface CertificateDao {
     @Query("SELECT * FROM certificates WHERE isDefault = 1 AND type = :type LIMIT 1")
     suspend fun getDefault(type: String): CertificateEntity?
 }
-

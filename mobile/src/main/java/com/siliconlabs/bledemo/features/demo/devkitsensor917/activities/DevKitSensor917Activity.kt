@@ -34,8 +34,6 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDia
 import com.siliconlabs.bledemo.utils.AppUtil
 import com.siliconlabs.bledemo.utils.CustomToastManager
 import dagger.hilt.android.AndroidEntryPoint
-import java.util.UUID
-import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -45,12 +43,17 @@ import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import timber.log.Timber
+import java.util.UUID
 import java.util.concurrent.TimeUnit
+import javax.inject.Inject
 
 @AndroidEntryPoint
-class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSensorActivityLogger {
-
+class DevKitSensor917Activity :
+    AppCompatActivity(),
+    ActivityLogHost,
+    DevKitSensorActivityLogger {
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
 
     private lateinit var binding: Activity917DevKitSensorLayoutBinding
@@ -117,30 +120,35 @@ class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSens
         binding.showLogs.visibility = if (isLogVisible) View.GONE else View.VISIBLE
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@DevKitSensor917Activity,
-                        binding.logFragmentContainer,
-                        this@DevKitSensor917Activity,
-                    )
-                } else {
-                    exitDemo()
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@DevKitSensor917Activity,
+                            binding.logFragmentContainer,
+                            this@DevKitSensor917Activity,
+                        )
+                    } else {
+                        exitDemo()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun exitDemo() {
@@ -251,10 +259,11 @@ class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSens
         if (isFromWifiCommissioningHandoff()) {
             currentSessionId = intent.getStringExtra(EXTRA_ACTIVITY_LOG_SESSION_ID)
             sessionLogKey = intent.getStringExtra(EXTRA_ACTIVITY_LOG_KEY)
-            sessionStartTime = intent.getLongExtra(
-                EXTRA_ACTIVITY_LOG_SESSION_START_TIME,
-                System.currentTimeMillis(),
-            )
+            sessionStartTime =
+                intent.getLongExtra(
+                    EXTRA_ACTIVITY_LOG_SESSION_START_TIME,
+                    System.currentTimeMillis(),
+                )
             sessionArchived = false
             sessionLogKey?.let { key ->
                 activityLogRepository.addDevKitSensorConnectedEntry(key, ipAddress)
@@ -272,10 +281,9 @@ class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSens
         activityLogRepository.addDevKitSensorConnectedEntry(logKey, ipAddress)
     }
 
-    private fun isFromWifiCommissioningHandoff(): Boolean {
-        return intent.getBooleanExtra(EXTRA_FROM_WIFI_COMMISSIONING, false) &&
+    private fun isFromWifiCommissioningHandoff(): Boolean =
+        intent.getBooleanExtra(EXTRA_FROM_WIFI_COMMISSIONING, false) &&
             intent.hasExtra(EXTRA_ACTIVITY_LOG_SESSION_ID)
-    }
 
     private suspend fun archiveSessionIfNeeded(endReason: String) {
         if (sessionArchived) return
@@ -283,27 +291,27 @@ class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSens
         val logKey = sessionLogKey ?: return
         logDisconnectedIfNeeded()
         activityLogRepository.addDemoStoppedEntry(logKey, demoStoppedDescription())
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.DEV_KIT_SENSOR_917,
-            demoName = getString(R.string.dev_kit_sensor_917_title),
-            deviceName = deviceIpAddress ?: getString(R.string.unknown),
-            deviceAddress = logKey,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.DEV_KIT_SENSOR_917,
+                demoName = getString(R.string.dev_kit_sensor_917_title),
+                deviceName = deviceIpAddress ?: getString(R.string.unknown),
+                deviceAddress = logKey,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
 
-    private fun demoStoppedDescription(): String {
-        return getString(
+    private fun demoStoppedDescription(): String =
+        getString(
             R.string.activity_log_demo_stopped_description,
             getString(R.string.dev_kit_sensor_917_title),
         )
-    }
 
     private fun logDisconnectedIfNeeded() {
         val logKey = sessionLogKey ?: return
@@ -325,22 +333,21 @@ class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSens
     private fun showConnectionLostDialog() {
         if (isFinishing || sessionArchived || exitingAfterDisconnect) return
         val deviceLabel = deviceIpAddress ?: getString(R.string.unknown)
-        AlertDialog.Builder(this)
+        AlertDialog
+            .Builder(this)
             .setTitle(R.string.status_connection_lost)
             .setMessage(getString(R.string.status_connection_lost_long, deviceLabel))
             .setPositiveButton(R.string.view_activity_log) { _, _ ->
                 showActivityLog()
                 (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
                     ?.refreshConnectionState()
-            }
-            .setNegativeButton(R.string.return_to_demos) { _, _ ->
+            }.setNegativeButton(R.string.return_to_demos) { _, _ ->
                 exitingAfterDisconnect = true
                 lifecycleScope.launch {
                     archiveSessionIfNeeded(END_REASON_NETWORK_LOST)
                     finish()
                 }
-            }
-            .setCancelable(false)
+            }.setCancelable(false)
             .show()
     }
 
@@ -376,32 +383,39 @@ class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSens
         }
     }
 
-    private suspend fun probeSensorReachability(ipAddress: String): Boolean {
-        return withContext(Dispatchers.IO) {
+    private suspend fun probeSensorReachability(ipAddress: String): Boolean =
+        withContext(Dispatchers.IO) {
             try {
-                val client = OkHttpClient.Builder()
-                    .connectTimeout(SENSOR_PROBE_TIMEOUT_SEC, TimeUnit.SECONDS)
-                    .readTimeout(SENSOR_PROBE_TIMEOUT_SEC, TimeUnit.SECONDS)
-                    .build()
-                val retrofit = Retrofit.Builder()
-                    .baseUrl("http://$ipAddress")
-                    .client(client)
-                    .addConverterFactory(GsonConverterFactory.create())
-                    .build()
+                val client =
+                    OkHttpClient
+                        .Builder()
+                        .connectTimeout(SENSOR_PROBE_TIMEOUT_SEC, TimeUnit.SECONDS)
+                        .readTimeout(SENSOR_PROBE_TIMEOUT_SEC, TimeUnit.SECONDS)
+                        .build()
+                val retrofit =
+                    Retrofit
+                        .Builder()
+                        .baseUrl("http://$ipAddress")
+                        .client(client)
+                        .addConverterFactory(GsonConverterFactory.create())
+                        .build()
                 retrofit.create(APIInterface::class.java).getTempStatus().isSuccessful
             } catch (e: Exception) {
                 Timber.tag(TAG).d("Sensor reachability probe failed: ${e.message}")
                 false
             }
         }
-    }
 
     override fun logHttpGetRequest(endpoint: String) {
         val logKey = sessionLogKey ?: return
         activityLogRepository.addDevKitSensorHttpGetRequestEntry(logKey, formatHttpEndpoint(endpoint))
     }
 
-    override fun logHttpGetResponse(endpoint: String, statusCode: Int, valueSummary: String) {
+    override fun logHttpGetResponse(
+        endpoint: String,
+        statusCode: Int,
+        valueSummary: String,
+    ) {
         val logKey = sessionLogKey ?: return
         activityLogRepository.addDevKitSensorHttpGetResponseEntry(
             logKey,
@@ -411,7 +425,10 @@ class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSens
         )
     }
 
-    override fun logHttpPostRequest(endpoint: String, bodySummary: String) {
+    override fun logHttpPostRequest(
+        endpoint: String,
+        bodySummary: String,
+    ) {
         val logKey = sessionLogKey ?: return
         activityLogRepository.addDevKitSensorHttpPostRequestEntry(
             logKey,
@@ -420,7 +437,11 @@ class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSens
         )
     }
 
-    override fun logHttpPostResponse(endpoint: String, statusCode: Int, valueSummary: String) {
+    override fun logHttpPostResponse(
+        endpoint: String,
+        statusCode: Int,
+        valueSummary: String,
+    ) {
         val logKey = sessionLogKey ?: return
         activityLogRepository.addDevKitSensorHttpPostResponseEntry(
             logKey,
@@ -502,25 +523,27 @@ class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSens
 
     private fun initGrid(ipAddress: String) {
         binding.envGrid.apply {
-            devKitSensorChecker.devKitSensors.filter {
-                it.value == DevKitSensorChecker.DevkitSensorState.WORKING
-            }.forEach {
-                val control = DevKitSensorControl(
-                    this.context,
-                    getString(getTileDescription(it.key)),
-                    ContextCompat.getDrawable(this.context, getTileIcon(it.key)),
-                )
-                addView(control.sensorDemoGridItemBinding.root)
-                control.setListener(DevKitSensorSharedData.sensorDescription.toString(), ipAddress)
-                control.setActivityLogger(this@DevKitSensor917Activity)
-                controls[it.key] = control
-            }
+            devKitSensorChecker.devKitSensors
+                .filter {
+                    it.value == DevKitSensorChecker.DevkitSensorState.WORKING
+                }.forEach {
+                    val control =
+                        DevKitSensorControl(
+                            this.context,
+                            getString(getTileDescription(it.key)),
+                            ContextCompat.getDrawable(this.context, getTileIcon(it.key)),
+                        )
+                    addView(control.sensorDemoGridItemBinding.root)
+                    control.setListener(DevKitSensorSharedData.sensorDescription.toString(), ipAddress)
+                    control.setActivityLogger(this@DevKitSensor917Activity)
+                    controls[it.key] = control
+                }
         }
     }
 
     @StringRes
-    private fun getTileDescription(sensor: DevKitSensorChecker.DevkitSensor917BoardSensor): Int {
-        return when (sensor) {
+    private fun getTileDescription(sensor: DevKitSensorChecker.DevkitSensor917BoardSensor): Int =
+        when (sensor) {
             DevKitSensorChecker.DevkitSensor917BoardSensor.Temperature -> R.string.environment_temp
             DevKitSensorChecker.DevkitSensor917BoardSensor.Humidity -> R.string.environment_humidity
             DevKitSensorChecker.DevkitSensor917BoardSensor.AmbientLight -> R.string.environment_ambient
@@ -528,11 +551,10 @@ class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSens
             DevKitSensorChecker.DevkitSensor917BoardSensor.LED -> R.string.dev_kit_sensor_917_led
             else -> 0
         }
-    }
 
     @DrawableRes
-    private fun getTileIcon(sensor: DevKitSensorChecker.DevkitSensor917BoardSensor): Int {
-        return when (sensor) {
+    private fun getTileIcon(sensor: DevKitSensorChecker.DevkitSensor917BoardSensor): Int =
+        when (sensor) {
             DevKitSensorChecker.DevkitSensor917BoardSensor.Temperature -> R.drawable.icon_temp
             DevKitSensorChecker.DevkitSensor917BoardSensor.Humidity -> R.drawable.icon_environment
             DevKitSensorChecker.DevkitSensor917BoardSensor.AmbientLight -> R.drawable.icon_light
@@ -540,7 +562,6 @@ class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSens
             DevKitSensorChecker.DevkitSensor917BoardSensor.LED -> R.drawable.icon_dks_917_led
             else -> 0
         }
-    }
 
     private fun removeProgress() {
         runOnUiThread {
@@ -572,12 +593,12 @@ class DevKitSensor917Activity : AppCompatActivity(), ActivityLogHost, DevKitSens
         return activeNetworkInfo != null && activeNetworkInfo.isConnected
     }
 
-    private fun createRetrofit(ipAddress: String): Retrofit {
-        return Retrofit.Builder()
+    private fun createRetrofit(ipAddress: String): Retrofit =
+        Retrofit
+            .Builder()
             .baseUrl("http://$ipAddress")
             .addConverterFactory(GsonConverterFactory.create())
             .build()
-    }
 
     companion object {
         const val IP_ADDRESS = "ip_address"

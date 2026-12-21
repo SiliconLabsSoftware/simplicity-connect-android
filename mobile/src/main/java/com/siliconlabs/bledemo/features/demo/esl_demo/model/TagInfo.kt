@@ -11,7 +11,6 @@ data class TagInfo(
     val pnpInfo: String,
     val lastStatus: Int,
 ) {
-
     constructor(
         eslId: Int,
         maxImageIndex: Int,
@@ -67,11 +66,12 @@ data class TagInfo(
             val eslId = eslAddressWord and 0xFF
             val groupId = (eslAddressWord shr 8) and 0x7F
             val btAddress = rawCharacteristicValue.copyOfRange(4, 21)
-            val sensorsArray = if (rawCharacteristicValue.size > 21) {
-                rawCharacteristicValue.copyOfRange(21, rawCharacteristicValue.size)
-            } else {
-                ByteArray(0)
-            }
+            val sensorsArray =
+                if (rawCharacteristicValue.size > 21) {
+                    rawCharacteristicValue.copyOfRange(21, rawCharacteristicValue.size)
+                } else {
+                    ByteArray(0)
+                }
             return TagInfo(
                 eslId,
                 maxImageIndex,
@@ -82,13 +82,14 @@ data class TagInfo(
             )
         }
 
-        private fun prepareSensorsList(sensorsArray: ByteArray): List<Int> = buildList {
-            for (idx in sensorsArray.indices step 2) {
-                if (idx + 1 >= sensorsArray.size) break
-                val lo = sensorsArray[idx].toUByte().toInt()
-                val hi = sensorsArray[idx + 1].toUByte().toInt()
-                add(lo or (hi shl 8))
+        private fun prepareSensorsList(sensorsArray: ByteArray): List<Int> =
+            buildList {
+                for (idx in sensorsArray.indices step 2) {
+                    if (idx + 1 >= sensorsArray.size) break
+                    val lo = sensorsArray[idx].toUByte().toInt()
+                    val hi = sensorsArray[idx + 1].toUByte().toInt()
+                    add(lo or (hi shl 8))
+                }
             }
-        }
     }
 }

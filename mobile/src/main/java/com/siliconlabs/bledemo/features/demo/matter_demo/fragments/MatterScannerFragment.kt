@@ -57,7 +57,6 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScanned
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.CONTACT_SENSOR_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.DIMMABLE_Light_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.DIMMABLE_PLUG_IN_UNIT_TYPE
-import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.ON_OFF_PLUG_IN_UNIT_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.DIMMER_SWITCH
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.DISHWASHER_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.DOOR_LOCK_TYPE
@@ -68,6 +67,7 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScanned
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.OCCUPANCY_SENSOR_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.ON_OFF_LIGHT_SWITCH
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.ON_OFF_LIGHT_TYPE
+import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.ON_OFF_PLUG_IN_UNIT_TYPE
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.OVEN
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.RANGE_HOOD
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScannedResultFragment.Companion.TEMPERATURE_SENSOR_TYPE
@@ -88,8 +88,8 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ICDCheckInCallback
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceTypeLabelResolver
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterLogValueFormatter
-import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterTitleMessageOkDialogFragment
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
 import com.siliconlabs.bledemo.features.iop_test.utils.DialogDeviceInfoFragment
 import com.siliconlabs.bledemo.utils.BLEUtils
@@ -108,9 +108,9 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-class MatterScannerFragment : ICDCheckInCallback, Fragment() {
-
-
+class MatterScannerFragment :
+    Fragment(),
+    ICDCheckInCallback {
     private var customProgressDialog: CustomProgressDialog? = null
     private var commissioningTimeoutJob: Job? = null
     private var bleConnectionJob: Job? = null
@@ -144,7 +144,6 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
     private lateinit var mPrefs: SharedPreferences
     private var externalICDCheckInMessageCallback: ICDCheckInMessageCallback? = null
 
-
     @RequiresApi(Build.VERSION_CODES.S)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -160,8 +159,10 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         }
     }
 
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         (activity as MatterDemoActivity).showQRScanner()
         matterLogListener()?.onMatterCommissioningScreenOpened()
@@ -169,7 +170,10 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         commissioningCancelled = false
         scope = viewLifecycleOwner.lifecycleScope
         binding.submitEntry.setOnClickListener {
-            qrCodeManualInput = binding.manualCodeEditText.text.toString().trim()
+            qrCodeManualInput =
+                binding.manualCodeEditText.text
+                    .toString()
+                    .trim()
             println("Input MT : $qrCodeManualInput")
             handleManualInput(qrCodeManualInput)
         }
@@ -185,7 +189,7 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
-        savedInstanceState: Bundle?
+        savedInstanceState: Bundle?,
     ): View {
         super.onCreateView(inflater, container, savedInstanceState)
         binding = FragmentMatterScannerBinding.inflate(inflater, container, false)
@@ -204,18 +208,22 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
             val screenAspectRatio = aspectRatio(metrics.widthPixels, metrics.heightPixels)
 
             if (binding.cameraView.display.rotation != null) {
-                val preview: Preview = Preview.Builder()
-                    .setTargetAspectRatio(screenAspectRatio)
-                    .setTargetRotation(binding.cameraView.display.rotation)
-                    .build()
+                val preview: Preview =
+                    Preview
+                        .Builder()
+                        .setTargetAspectRatio(screenAspectRatio)
+                        .setTargetRotation(binding.cameraView.display.rotation)
+                        .build()
 
                 preview.setSurfaceProvider(binding.cameraView.surfaceProvider)
 
                 // Setup barcode scanner
-                val imageAnalysis = ImageAnalysis.Builder()
-                    .setTargetAspectRatio(screenAspectRatio)
-                    .setTargetRotation(binding.cameraView.display.rotation)
-                    .build()
+                val imageAnalysis =
+                    ImageAnalysis
+                        .Builder()
+                        .setTargetAspectRatio(screenAspectRatio)
+                        .setTargetRotation(binding.cameraView.display.rotation)
+                        .build()
                 val cameraExecutor = Executors.newSingleThreadExecutor()
                 val barcodeScanner: BarcodeScanner = BarcodeScanning.getClient()
                 imageAnalysis.setAnalyzer(cameraExecutor) { imageProxy ->
@@ -229,7 +237,6 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
                     Timber.tag(TAG).e("Use case binding failed: $exc")
                 }
             }
-
         }, ContextCompat.getMainExecutor(requireContext()))
     }
 
@@ -240,21 +247,20 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
     @SuppressLint("UnsafeOptInUsageError")
     private fun processImageProxy(
         barcodeScanner: BarcodeScanner,
-        imageProxy: ImageProxy
+        imageProxy: ImageProxy,
     ) {
         val inputImage =
             InputImage.fromMediaImage(imageProxy.image!!, imageProxy.imageInfo.rotationDegrees)
-        barcodeScanner.process(inputImage)
+        barcodeScanner
+            .process(inputImage)
             .addOnSuccessListener { barcode ->
-                //Timber.tag(TAG).e("Barcodes: $barcode")
+                // Timber.tag(TAG).e("Barcodes: $barcode")
                 barcode.forEach {
                     handleScannedQrCode(it)
                 }
-            }
-            .addOnFailureListener {
+            }.addOnFailureListener {
                 Timber.tag(TAG).e(it.message ?: it.toString())
-            }
-            .addOnCompleteListener {
+            }.addOnCompleteListener {
                 imageProxy.close()
             }
     }
@@ -265,11 +271,12 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
             return
         }
         try {
-            payload = if (qrCode.startsWith("MT:")) {
-                OnboardingPayloadParser().parseQrCode(qrCode)
-            } else {
-                OnboardingPayloadParser().parseManualPairingCode(qrCode)
-            }
+            payload =
+                if (qrCode.startsWith("MT:")) {
+                    OnboardingPayloadParser().parseQrCode(qrCode)
+                } else {
+                    OnboardingPayloadParser().parseManualPairingCode(qrCode)
+                }
             println("Payload : $payload")
             matterLogListener()?.onMatterQrPayloadParseStarted(MatterLogValueFormatter.INPUT_METHOD_MANUAL)
             val qrContext = buildQrPayloadContext(qrCode, MatterLogValueFormatter.INPUT_METHOD_MANUAL)
@@ -279,33 +286,30 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
             if (networkSelectionDialog == null) {
                 val prev =
                     requireActivity().supportFragmentManager.findFragmentByTag(
-                        ALERT_NTW_MODE_DIALOG_TAG
+                        ALERT_NTW_MODE_DIALOG_TAG,
                     )
                 if (prev == null) {
-                    val chipDeviceInfo = """
-    Version: ${payload.version}
-    
-    Vendor ID: ${payload.vendorId}
-    
-    Product ID: ${payload.productId}
-    
-    Discriminator: ${payload.discriminator}
-    
-    Setup PIN Code: ${payload.setupPinCode}
-    
-    Discovery Capabilities: ${
-                        payload.discoveryCapabilities.joinToString(", ")
-                    }
-    
-    Commissioning Flow: ${payload.commissioningFlow}
-""".trimIndent()
+                    val chipDeviceInfo =
+                        """
+                        Version: ${payload.version}
+
+                        Vendor ID: ${payload.vendorId}
+
+                        Product ID: ${payload.productId}
+
+                        Discriminator: ${payload.discriminator}
+
+                        Setup PIN Code: ${payload.setupPinCode}
+
+                        Discovery Capabilities: ${
+                            payload.discoveryCapabilities.joinToString(", ")
+                        }
+
+                        Commissioning Flow: ${payload.commissioningFlow}
+                        """.trimIndent()
                     showDeviceInfoDialog(chipDeviceInfo)
-
-
                 }
             }
-
-
         } catch (ex: SetupPayloadParser.SetupPayloadException) {
             try {
                 payload = OnboardingPayloadParser().parseManualPairingCode(qrCode)
@@ -317,26 +321,27 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
                 if (networkSelectionDialog == null) {
                     val prev =
                         requireActivity().supportFragmentManager.findFragmentByTag(
-                            ALERT_NTW_MODE_DIALOG_TAG
+                            ALERT_NTW_MODE_DIALOG_TAG,
                         )
                     if (prev == null) {
-                        val chipDeviceInfo = """
-    Version: ${payload.version}
-    
-    Vendor ID: ${payload.vendorId}
-    
-    Product ID: ${payload.productId}
-    
-    Discriminator: ${payload.discriminator}
-    
-    Setup PIN Code: ${payload.setupPinCode}
-    
-    Discovery Capabilities: ${
-                            payload.discoveryCapabilities.joinToString(", ")
-                        }
-    
-    Commissioning Flow: ${payload.commissioningFlow}
-""".trimIndent()
+                        val chipDeviceInfo =
+                            """
+                            Version: ${payload.version}
+
+                            Vendor ID: ${payload.vendorId}
+
+                            Product ID: ${payload.productId}
+
+                            Discriminator: ${payload.discriminator}
+
+                            Setup PIN Code: ${payload.setupPinCode}
+
+                            Discovery Capabilities: ${
+                                payload.discoveryCapabilities.joinToString(", ")
+                            }
+
+                            Commissioning Flow: ${payload.commissioningFlow}
+                            """.trimIndent()
                         showDeviceInfoDialog(chipDeviceInfo)
                     }
                 }
@@ -350,7 +355,6 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         } catch (e: Exception) {
             Timber.tag(TAG).e("Unrecognized QR Exception $e")
         }
-
     }
 
     private fun handleScannedQrCode(barcode: Barcode) {
@@ -360,9 +364,10 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         Handler(Looper.getMainLooper()).post {
             if (qrScanHandled || deviceInfoDialogShown) return@post
             if (networkSelectionDialog != null) return@post
-            val prev = requireActivity().supportFragmentManager.findFragmentByTag(
-                ALERT_NTW_MODE_DIALOG_TAG,
-            )
+            val prev =
+                requireActivity().supportFragmentManager.findFragmentByTag(
+                    ALERT_NTW_MODE_DIALOG_TAG,
+                )
             if (prev != null) return@post
 
             try {
@@ -379,23 +384,24 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
                 matterLogListener()?.onMatterCommissioningStep2(qrContext)
                 matterLogListener()?.onMatterCameraQrPayloadParsed(qrContext)
 
-                val chipDeviceInfo = """
-    Version: ${payload.version}
-    
-    Vendor ID: ${payload.vendorId}
-    
-    Product ID: ${payload.productId}
-    
-    Discriminator: ${payload.discriminator}
-    
-    Setup PIN Code: ${payload.setupPinCode}
-    
-    Discovery Capabilities: ${
-                    payload.discoveryCapabilities.joinToString(", ")
-                }
-    
-    Commissioning Flow: ${payload.commissioningFlow}
-""".trimIndent()
+                val chipDeviceInfo =
+                    """
+                    Version: ${payload.version}
+
+                    Vendor ID: ${payload.vendorId}
+
+                    Product ID: ${payload.productId}
+
+                    Discriminator: ${payload.discriminator}
+
+                    Setup PIN Code: ${payload.setupPinCode}
+
+                    Discovery Capabilities: ${
+                        payload.discoveryCapabilities.joinToString(", ")
+                    }
+
+                    Commissioning Flow: ${payload.commissioningFlow}
+                    """.trimIndent()
                 showDeviceInfoDialog(chipDeviceInfo)
             } catch (ex: SetupPayloadParser.UnrecognizedQrCodeException) {
                 Timber.tag(TAG).e("Unrecognized QR Code $ex")
@@ -410,7 +416,6 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
     }
 
     private fun showMessageDialog(string: String) {
-
         try {
             if (isAdded && !requireActivity().isFinishing) {
                 requireActivity().runOnUiThread {
@@ -432,11 +437,12 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         } catch (e: Exception) {
             Timber.e("Unrecognized QR Exception $e")
         }
-
     }
 
-
-    private fun aspectRatio(width: Int, height: Int): Int {
+    private fun aspectRatio(
+        width: Int,
+        height: Int,
+    ): Int {
         val previewRatio = max(width, height).toDouble() / min(width, height)
         if (abs(previewRatio - RATIO_4_3_VALUE) <= abs(previewRatio - RATIO_16_9_VALUE)) {
             return AspectRatio.RATIO_4_3
@@ -444,12 +450,14 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         return AspectRatio.RATIO_16_9
     }
 
-    private fun hasCameraPermission(): Boolean {
-        return (PackageManager.PERMISSION_GRANTED == ContextCompat.checkSelfPermission(
-            requireContext(),
-            Manifest.permission.CAMERA
-        ))
-    }
+    private fun hasCameraPermission(): Boolean =
+        (
+            PackageManager.PERMISSION_GRANTED ==
+                ContextCompat.checkSelfPermission(
+                    requireContext(),
+                    Manifest.permission.CAMERA,
+                )
+        )
 
     private fun requestCameraPermission() {
         val permissions = arrayOf(Manifest.permission.CAMERA)
@@ -458,11 +466,12 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
 
     @RequiresApi(Build.VERSION_CODES.S)
     private fun requestLocationPermission() {
-        val permissions = arrayOf(
-            Manifest.permission.BLUETOOTH_SCAN,
-            Manifest.permission.BLUETOOTH_CONNECT,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-        )
+        val permissions =
+            arrayOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT,
+                Manifest.permission.ACCESS_FINE_LOCATION,
+            )
         requestPermissions(permissions, REQUEST_CODE_LOCATION_PERMISSION)
     }
 
@@ -470,7 +479,7 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         val locationPermissionGranted =
             ContextCompat.checkSelfPermission(
                 requireContext(),
-                Manifest.permission.ACCESS_FINE_LOCATION
+                Manifest.permission.ACCESS_FINE_LOCATION,
             ) == PackageManager.PERMISSION_GRANTED
 
         // Android 12 new permission
@@ -479,7 +488,7 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
             bleScanPermissionGranted =
                 ContextCompat.checkSelfPermission(
                     requireContext(),
-                    Manifest.permission.BLUETOOTH_SCAN
+                    Manifest.permission.BLUETOOTH_SCAN,
                 ) == PackageManager.PERMISSION_GRANTED
         }
 
@@ -490,7 +499,7 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
-        grantResults: IntArray
+        grantResults: IntArray,
     ) {
         if (requestCode == REQUEST_CODE_CAMERA_PERMISSION) {
             if (grantResults.size == 1 && grantResults[0] == PackageManager.PERMISSION_DENIED) {
@@ -505,32 +514,37 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         }
     }
 
-
     private fun showCameraPermissionAlert() {
-        AlertDialog.Builder(requireContext())
+        AlertDialog
+            .Builder(requireContext())
             .setTitle(R.string.matter_camera_unavailable_alert_title)
             .setMessage(R.string.matter_camera_unavailable_alert_subtitle)
             .setPositiveButton(R.string.matter_camera_unavailable_alert_exit) { _, _ ->
                 requireActivity().finish()
-            }
-            .setCancelable(false)
-            .create().show()
+            }.setCancelable(false)
+            .create()
+            .show()
     }
 
     private fun showLocationPermissionAlert() {
-        AlertDialog.Builder(requireContext())
+        AlertDialog
+            .Builder(requireContext())
             .setTitle(R.string.matter_location_unavailable_alert_title)
             .setMessage(R.string.matter_location_unavailable_alert_subtitle)
             .setPositiveButton(R.string.matter_camera_unavailable_alert_exit) { _, _ ->
                 requireActivity().finish()
-            }
-            .setCancelable(false)
-            .create().show()
+            }.setCancelable(false)
+            .create()
+            .show()
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
     @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?,
+    ) {
         super.onActivityResult(requestCode, resultCode, data)
 
         when (resultCode) {
@@ -591,32 +605,39 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
     @SuppressLint("NewApi")
     private fun validateThreadInput(inputOTBR: String) {
         if (inputOTBR.isBlank()) {
-            //Toast.makeText(requireContext(), "input OTBR is empty", Toast.LENGTH_SHORT).show()
+            // Toast.makeText(requireContext(), "input OTBR is empty", Toast.LENGTH_SHORT).show()
             CustomToastManager.show(
-                requireContext(), "Input OTBR is empty", 5000
+                requireContext(),
+                "Input OTBR is empty",
+                5000,
             )
             return
         }
         val operationalDataset = dataFromHexString(inputOTBR.trim())
 
-        networkCredential = NetworkCredentialsParcelable
-            .forThread(NetworkCredentialsParcelable.ThreadCredentials(operationalDataset))
+        networkCredential =
+            NetworkCredentialsParcelable
+                .forThread(NetworkCredentialsParcelable.ThreadCredentials(operationalDataset))
         matterLogListener()?.onMatterThreadDatasetSubmitted()
         startConnectingToDevice()
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
-    private fun validateWiFiInput(wifiSSID: String, wifiPassword: String) {
-        networkCredential = NetworkCredentialsParcelable
-            .forWiFi(
-                NetworkCredentialsParcelable.WiFiCredentials(
-                    wifiSSID, wifiPassword
+    private fun validateWiFiInput(
+        wifiSSID: String,
+        wifiPassword: String,
+    ) {
+        networkCredential =
+            NetworkCredentialsParcelable
+                .forWiFi(
+                    NetworkCredentialsParcelable.WiFiCredentials(
+                        wifiSSID,
+                        wifiPassword,
+                    ),
                 )
-            )
         matterLogListener()?.onMatterWifiCredentialsSubmitted(wifiSSID)
         startConnectingToDevice()
     }
-
 
     private fun dataFromHexString(string: String): ByteArray {
         var modifiedString = string
@@ -628,10 +649,8 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         var i = 0
         val len = modifiedString.length
 
-
         val data = ByteArray(len / 2)
         val byteChars = CharArray(2)
-
 
         while (i < len) {
             byteChars[0] = chars[i++]
@@ -639,7 +658,6 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
             var wholeByte = 0L
             try {
                 wholeByte = byteChars.joinToString("").toLong(16)
-
             } catch (ex: NumberFormatException) {
                 var wholeByte = 0L
                 Timber.tag(TAG).e("Number Format Exception Occurred..")
@@ -659,112 +677,120 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         matterLogListener()?.onMatterBlePairingStarted(deviceId)
         matterLogListener()?.onMatterCommissioningStep3(deviceId)
         bleConnectionJob?.cancel()
-        bleConnectionJob = scope.launch {
-            if (!isActive || commissioningCancelled || !isAdded) return@launch
+        bleConnectionJob =
+            scope.launch {
+                if (!isActive || commissioningCancelled || !isAdded) return@launch
 
-            bluetoothManager = BluetoothManager()
-            val strId = R.string.rendezvous_over_ble_scanning_text
-            val devInfo = deviceInfo.discriminator.toString()
-            showMessage(strId, devInfo)
-            showMatterProgressDialog(
-                getString(R.string.matter_network_selection_alert_title),
-                true
-            )
-            val device = bluetoothManager.getBluetoothDevice(
-                requireContext(),
-                deviceInfo.discriminator, deviceInfo.isShortDiscriminator
-            )
-            if (!isActive || commissioningCancelled || !isAdded) return@launch
-            if (device == null) {
-                handleBleScanFailed()
-                return@launch
-            }
-            matterScanDevice = device
-            Timber.tag(TAG).e("Type : ${device.type}")
-            Timber.tag(TAG).e("UUID : ${device.uuids}")
-            Timber.tag(TAG).e("Name : ${device.name}")
-            Timber.tag(TAG).e("Address : ${device.address}")
-            Timber.tag(TAG).e("Alias : ${device.alias}")
-            if (customProgressDialog != null) {
-                if (customProgressDialog!!.isShowing) {
-                    customProgressDialog!!.dismiss()
+                bluetoothManager = BluetoothManager()
+                val strId = R.string.rendezvous_over_ble_scanning_text
+                val devInfo = deviceInfo.discriminator.toString()
+                showMessage(strId, devInfo)
+                showMatterProgressDialog(
+                    getString(R.string.matter_network_selection_alert_title),
+                    true,
+                )
+                val device =
+                    bluetoothManager.getBluetoothDevice(
+                        requireContext(),
+                        deviceInfo.discriminator,
+                        deviceInfo.isShortDiscriminator,
+                    )
+                if (!isActive || commissioningCancelled || !isAdded) return@launch
+                if (device == null) {
+                    handleBleScanFailed()
+                    return@launch
                 }
-            }
-            showMatterProgressDialog(
-                getString(R.string.matter_commissioning_message),
-                true
-            )
-            showMessage(
-                R.string.rendezvous_over_ble_connecting_text,
-                device.name ?: device.address.toString()
-            )
-            removeAlert()
-            gatt = connectBleWithRetry(bluetoothManager, device)
-            if (!isActive || commissioningCancelled || !isAdded) return@launch
-            if (gatt == null) {
-                handleBleConnectionFailed()
-                return@launch
-            }
-            deviceController.setCompletionListener(ConnectionCallback())
-            val connId = bluetoothManager.connectionId
-            val connectedContext = bleConnectionContext(
-                device = device,
-                connectionId = connId,
-                mtu = MatterLogValueFormatter.MATTER_BLE_MTU,
-                nodeId = deviceId,
-            )
-            var network: NetworkCredentials? = null
-
-
-            val thread = networkCredential.threadCredentials
-            if (thread != null) {
-                network =
-                    NetworkCredentials.forThread(
-                        NetworkCredentials.ThreadCredentials(thread.operationalDataset)
+                matterScanDevice = device
+                Timber.tag(TAG).e("Type : ${device.type}")
+                Timber.tag(TAG).e("UUID : ${device.uuids}")
+                Timber.tag(TAG).e("Name : ${device.name}")
+                Timber.tag(TAG).e("Address : ${device.address}")
+                Timber.tag(TAG).e("Alias : ${device.alias}")
+                if (customProgressDialog != null) {
+                    if (customProgressDialog!!.isShowing) {
+                        customProgressDialog!!.dismiss()
+                    }
+                }
+                showMatterProgressDialog(
+                    getString(R.string.matter_commissioning_message),
+                    true,
+                )
+                showMessage(
+                    R.string.rendezvous_over_ble_connecting_text,
+                    device.name ?: device.address.toString(),
+                )
+                removeAlert()
+                gatt = connectBleWithRetry(bluetoothManager, device)
+                if (!isActive || commissioningCancelled || !isAdded) return@launch
+                if (gatt == null) {
+                    handleBleConnectionFailed()
+                    return@launch
+                }
+                deviceController.setCompletionListener(ConnectionCallback())
+                val connId = bluetoothManager.connectionId
+                val connectedContext =
+                    bleConnectionContext(
+                        device = device,
+                        connectionId = connId,
+                        mtu = MatterLogValueFormatter.MATTER_BLE_MTU,
+                        nodeId = deviceId,
                     )
-            }
-            val wifi = networkCredential.wiFiCredentials
-            if (wifi != null) {
-                network =
-                    NetworkCredentials.forWiFi(
-                        NetworkCredentials.WiFiCredentials(wifi.ssid, wifi.password)
-                    )
-            }
+                var network: NetworkCredentials? = null
 
-            setAttestationDelegate()
+                val thread = networkCredential.threadCredentials
+                if (thread != null) {
+                    network =
+                        NetworkCredentials.forThread(
+                            NetworkCredentials.ThreadCredentials(thread.operationalDataset),
+                        )
+                }
+                val wifi = networkCredential.wiFiCredentials
+                if (wifi != null) {
+                    network =
+                        NetworkCredentials.forWiFi(
+                            NetworkCredentials.WiFiCredentials(wifi.ssid, wifi.password),
+                        )
+                }
 
-            val transport = if (typeNtw == INPUT_NETWORK_THREAD_TYPE_SELECTED) {
-                getString(R.string.matter_thread)
-            } else {
-                getString(R.string.matter_wifi)
+                setAttestationDelegate()
+
+                val transport =
+                    if (typeNtw == INPUT_NETWORK_THREAD_TYPE_SELECTED) {
+                        getString(R.string.matter_thread)
+                    } else {
+                        getString(R.string.matter_wifi)
+                    }
+                matterLogListener()?.onMatterNetworkCredentialsSent(
+                    networkCredential.wiFiCredentials?.ssid,
+                    transport,
+                )
+                matterLogListener()?.onMatterCommissioningStep7(
+                    networkCredential.wiFiCredentials?.ssid,
+                    transport,
+                )
+                deviceController.pairDevice(
+                    gatt,
+                    connId,
+                    deviceId,
+                    deviceInfo.setupPinCode,
+                    network,
+                )
+                DeviceIDUtil.setNextAvailableId(requireContext(), deviceId + 1)
             }
-            matterLogListener()?.onMatterNetworkCredentialsSent(
-                networkCredential.wiFiCredentials?.ssid,
-                transport,
-            )
-            matterLogListener()?.onMatterCommissioningStep7(
-                networkCredential.wiFiCredentials?.ssid,
-                transport,
-            )
-            deviceController.pairDevice(
-                gatt,
-                connId,
-                deviceId,
-                deviceInfo.setupPinCode,
-                network
-            )
-            DeviceIDUtil.setNextAvailableId(requireContext(), deviceId + 1)
-        }
     }
 
     private fun setAttestationDelegate() {
         deviceController
             .setDeviceAttestationDelegate(DEVICE_ATTESTATION_FAILED_TIMEOUT)
-            { devicePtr, _,
-              errorCode ->
-                Timber.tag(TAG)
+            {
+                devicePtr,
+                _,
+                errorCode,
+                ->
+                Timber
+                    .tag(TAG)
                     .e(
-                        "Device attestation errorCode: $errorCode, \nLook at 'src/credentials/attestation_verifier/DeviceAttestationVerifier.h' \nAttestationVerificationResult enum to understand the errors"
+                        "Device attestation errorCode: $errorCode, \nLook at 'src/credentials/attestation_verifier/DeviceAttestationVerifier.h' \nAttestationVerificationResult enum to understand the errors",
                     )
 
                 val activity = requireActivity()
@@ -779,29 +805,30 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
 
                     return@setDeviceAttestationDelegate
                 }
-                activity.runOnUiThread(Runnable {
-                    if (alertDialog != null && alertDialog?.isShowing == true) {
-                        Timber.tag(TAG).e("Dialog is already showing...")
-                        return@Runnable
-                    }
-                    alertDialog = android.app.AlertDialog.Builder(activity)
-                        .setPositiveButton(
-                            "Continue"
-                        ) { alertDialog, id ->
-                            matterLogListener()?.onMatterProductIdentityRead(payload.vendorId, payload.productId)
-                            matterLogListener()?.onMatterCommissioningStep5(payload.vendorId, payload.productId)
-                            deviceController.continueCommissioning(devicePtr, true)
+                activity.runOnUiThread(
+                    Runnable {
+                        if (alertDialog != null && alertDialog?.isShowing == true) {
+                            Timber.tag(TAG).e("Dialog is already showing...")
+                            return@Runnable
                         }
-                        .setNegativeButton(
-                            "No"
-                        ) { alertDialog, id ->
-                            deviceController.continueCommissioning(devicePtr, false)
-                        }
-                        .setTitle("Device Attestation")
-                        .setMessage("Device Attestation failed for device under commissioning. Do you wish to continue pairing?")
-                        .show()
-                })
-
+                        alertDialog =
+                            android.app.AlertDialog
+                                .Builder(activity)
+                                .setPositiveButton(
+                                    "Continue",
+                                ) { alertDialog, id ->
+                                    matterLogListener()?.onMatterProductIdentityRead(payload.vendorId, payload.productId)
+                                    matterLogListener()?.onMatterCommissioningStep5(payload.vendorId, payload.productId)
+                                    deviceController.continueCommissioning(devicePtr, true)
+                                }.setNegativeButton(
+                                    "No",
+                                ) { alertDialog, id ->
+                                    deviceController.continueCommissioning(devicePtr, false)
+                                }.setTitle("Device Attestation")
+                                .setMessage("Device Attestation failed for device under commissioning. Do you wish to continue pairing?")
+                                .show()
+                    },
+                )
             }
     }
 
@@ -894,12 +921,17 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         requireActivity().runOnUiThread {
             if (!isAdded) return@runOnUiThread
             CustomToastManager.show(
-                requireContext(), msg, 5000
+                requireContext(),
+                msg,
+                5000,
             )
         }
     }
 
-    private fun showMessage(msgResId: Int, stringArgs: String? = null) {
+    private fun showMessage(
+        msgResId: Int,
+        stringArgs: String? = null,
+    ) {
         if (!isAdded) return
         requireActivity().runOnUiThread {
             if (!isAdded) return@runOnUiThread
@@ -907,7 +939,9 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
             val msg = context.getString(msgResId, stringArgs)
             Timber.tag(TAG).e("showMessage:$msg")
             CustomToastManager.showSuccess(
-                requireContext(), msg, 5000
+                requireContext(),
+                msg,
+                5000,
             )
         }
     }
@@ -918,31 +952,31 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
                 requireActivity().runOnUiThread {
                     if (!deviceInfoDialogShown && (deviceDialog == null || !deviceDialog!!.isShowing())) {
                         deviceInfoDialogShown = true
-                        deviceDialog = DialogDeviceInfoFragment.Builder()
-                            .setTitle(getString(R.string.qr_code_info))
-                            .setMessage(message)
-                            .setPositiveButton(getString(R.string.start_commissioning)) { dialog, which ->
-                                matterLogListener()?.onMatterQrInfoConfirmed()
-                                networkSelectionDialog =
-                                    MatterNetworkSelectionInputDialogFragment.newInstance()
+                        deviceDialog =
+                            DialogDeviceInfoFragment
+                                .Builder()
+                                .setTitle(getString(R.string.qr_code_info))
+                                .setMessage(message)
+                                .setPositiveButton(getString(R.string.start_commissioning)) { dialog, which ->
+                                    matterLogListener()?.onMatterQrInfoConfirmed()
+                                    networkSelectionDialog =
+                                        MatterNetworkSelectionInputDialogFragment.newInstance()
 
-                                networkSelectionDialog!!.setTargetFragment(
-                                    this,
-                                    DIALOG_NTW_MODE_FRAGMENT
-                                )
-                                networkSelectionDialog!!.show(
-                                    requireActivity().supportFragmentManager,
-                                    ALERT_NTW_MODE_DIALOG_TAG
-                                )
-                                deviceInfoDialogShown = false
-                            }
-                            .setNegativeButton("Cancel") { dialog, which ->
-                                deviceDialog?.dismiss()
-                                deviceInfoDialogShown = false
-                                qrScanHandled = false
-                                startCamera()
-                            }
-                            .build()
+                                    networkSelectionDialog!!.setTargetFragment(
+                                        this,
+                                        DIALOG_NTW_MODE_FRAGMENT,
+                                    )
+                                    networkSelectionDialog!!.show(
+                                        requireActivity().supportFragmentManager,
+                                        ALERT_NTW_MODE_DIALOG_TAG,
+                                    )
+                                    deviceInfoDialogShown = false
+                                }.setNegativeButton("Cancel") { dialog, which ->
+                                    deviceDialog?.dismiss()
+                                    deviceInfoDialogShown = false
+                                    qrScanHandled = false
+                                    startCamera()
+                                }.build()
 
                         deviceDialog?.show(parentFragmentManager, "DialogDeviceInfoFragment")
                     }
@@ -961,7 +995,7 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
                 if (wifiEntryDialog == null) {
                     val prev =
                         requireActivity().supportFragmentManager.findFragmentByTag(
-                            DIALOG_WIFI_INPUT_TAG
+                            DIALOG_WIFI_INPUT_TAG,
                         )
                     if (prev == null) {
                         matterLogListener()?.onMatterWifiCredentialsDialogOpened()
@@ -969,17 +1003,17 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
                         wifiEntryDialog!!.setTargetFragment(this, DIALOG_WIFI_FRAGMENT)
                         wifiEntryDialog!!.show(
                             requireActivity().supportFragmentManager,
-                            DIALOG_WIFI_INPUT_TAG
+                            DIALOG_WIFI_INPUT_TAG,
                         )
                     }
                 }
             }
 
-            INPUT_NETWORK_THREAD_TYPE_SELECTED  /*  ProvisionNetworkType.THREAD*/ -> {
+            INPUT_NETWORK_THREAD_TYPE_SELECTED /*  ProvisionNetworkType.THREAD*/ -> {
                 if (otbrEntryDialog == null) {
                     val prev =
                         requireActivity().supportFragmentManager.findFragmentByTag(
-                            DIALOG_THREAD_INPUT_TAG
+                            DIALOG_THREAD_INPUT_TAG,
                         )
                     if (prev == null) {
                         matterLogListener()?.onMatterThreadDatasetDialogOpened()
@@ -988,7 +1022,7 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
                         otbrEntryDialog!!.setTargetFragment(this, DIALOG_THREAD_FRAGMENT)
                         otbrEntryDialog!!.show(
                             requireActivity().supportFragmentManager,
-                            DIALOG_THREAD_INPUT_TAG
+                            DIALOG_THREAD_INPUT_TAG,
                         )
                     }
                 }
@@ -997,11 +1031,13 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
             else -> {
                 println("Unhandled....")
             }
-
         }
     }
 
-    private fun showMatterProgressDialog(message: String, showCancelButton: Boolean) {
+    private fun showMatterProgressDialog(
+        message: String,
+        showCancelButton: Boolean,
+    ) {
         cancelCommissioningTimeout()
         customProgressDialog = CustomProgressDialog(requireContext())
         customProgressDialog!!.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -1018,11 +1054,12 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
 
     private fun scheduleCommissioningTimeout() {
         cancelCommissioningTimeout()
-        commissioningTimeoutJob = lifecycleScope.launch {
-            delay(COMMISSIONING_DIALOG_TIME_OUT_MS)
-            if (!isAdded || customProgressDialog?.isShowing != true) return@launch
-            handleCommissioningTimeout()
-        }
+        commissioningTimeoutJob =
+            lifecycleScope.launch {
+                delay(COMMISSIONING_DIALOG_TIME_OUT_MS)
+                if (!isAdded || customProgressDialog?.isShowing != true) return@launch
+                handleCommissioningTimeout()
+            }
     }
 
     private fun cancelCommissioningTimeout() {
@@ -1052,7 +1089,7 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         deviceController.close()
         requireActivity().supportFragmentManager.popBackStack(
             null,
-            FragmentManager.POP_BACK_STACK_INCLUSIVE
+            FragmentManager.POP_BACK_STACK_INCLUSIVE,
         )
         sendToScanResultFragment()
         customProgressDialog?.dismiss()
@@ -1063,16 +1100,16 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         scannedDeviceList = SharedPrefsUtils.retrieveSavedDevices(mPrefs)
         bundle.putParcelableArrayList(ARG_DEVICE_LIST, scannedDeviceList)
 
-
         val fragment = MatterScannedResultFragment.newInstance()
         fragment.arguments = bundle
 
-        parentFragmentManager.beginTransaction()
+        parentFragmentManager
+            .beginTransaction()
             .replace(
                 R.id.matter_container,
-                fragment
-            )  // R.id.matterContainer should be the container in the activity or fragment layout where the new fragment will be placed
-            .addToBackStack(null)  // Add to back stack if you want the user to be able to navigate back
+                fragment,
+            ) // R.id.matterContainer should be the container in the activity or fragment layout where the new fragment will be placed
+            .addToBackStack(null) // Add to back stack if you want the user to be able to navigate back
             .commit()
     }
 
@@ -1091,13 +1128,11 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         }
     }
 
-    private suspend fun getDescriptorClusterForDevice(): ChipClusters.DescriptorCluster {
-        return ChipClusters.DescriptorCluster(
-
+    private suspend fun getDescriptorClusterForDevice(): ChipClusters.DescriptorCluster =
+        ChipClusters.DescriptorCluster(
             ChipClient.getConnectedDevicePointer(requireContext(), deviceId),
-            ON_OFF_CLUSTER_ENDPOINT
+            ON_OFF_CLUSTER_ENDPOINT,
         )
-    }
 
     inner class ConnectionCallback : GenericChipDeviceListener() {
         override fun onConnectDeviceComplete() {
@@ -1120,7 +1155,7 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
                     CustomToastManager.showError(
                         requireContext(),
                         getString(R.string.rendezvous_over_ble_pairing_failure_text),
-                        5000
+                        5000,
                     )
                 }
             }
@@ -1142,32 +1177,38 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         override fun onICDRegistrationInfoRequired() {
             Timber.tag(TAG).e("onICDRegistrationInfoRequired")
             deviceController.updateCommissioningICDRegistrationInfo(
-                ICDRegistrationInfo.newBuilder()
-                    .setICDStayActiveDurationMsec(30000L).build()
+                ICDRegistrationInfo
+                    .newBuilder()
+                    .setICDStayActiveDurationMsec(30000L)
+                    .build(),
             )
         }
 
         @SuppressLint("StringFormatMatches")
         override fun onICDRegistrationComplete(
             errorCode: Long,
-            icdDeviceInfo: ICDDeviceInfo
+            icdDeviceInfo: ICDDeviceInfo,
         ) {
             requireActivity().runOnUiThread {
-                val message = getString(
-                    R.string.icd_registration_completed,
-                    icdDeviceInfo?.userActiveModeTriggerHint.toString(),
-                    icdDeviceInfo?.userActiveModeTriggerInstruction,
-                    icdDeviceInfo?.idleModeDuration.toString(),
-                    icdDeviceInfo?.activeModeDuration.toString(),
-                    icdDeviceInfo?.activeModeThreshold.toString()
-                )
+                val message =
+                    getString(
+                        R.string.icd_registration_completed,
+                        icdDeviceInfo?.userActiveModeTriggerHint.toString(),
+                        icdDeviceInfo?.userActiveModeTriggerInstruction,
+                        icdDeviceInfo?.idleModeDuration.toString(),
+                        icdDeviceInfo?.activeModeDuration.toString(),
+                        icdDeviceInfo?.activeModeThreshold.toString(),
+                    )
                 Timber.tag(TAG).e("onICDRegistrationComplete:$message ")
                 CustomToastManager.show(requireContext(), message, 5000)
             }
         }
 
         @SuppressLint("MissingPermission")
-        override fun onCommissioningComplete(nodeId: Long, errorCode: Long) {
+        override fun onCommissioningComplete(
+            nodeId: Long,
+            errorCode: Long,
+        ) {
             //  super.onCommissioningComplete(nodeId, errorCode)
             Timber.tag(TAG).e("onCommissioningComplete : NodeID:  $nodeId.toString()")
             Timber.tag(TAG).e("%s%s", "onCommissioningComplete : errorCode: ", errorCode.toString())
@@ -1182,160 +1223,178 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
 
                 scope.launch {
                     matterLogListener()?.onMatterDescriptorReadStarted(nodeId)
-                    getDescriptorClusterForDevice().readDeviceTypeListAttribute(object :
-                        ChipClusters.DescriptorCluster.DeviceTypeListAttributeCallback {
-                        override fun onError(error: java.lang.Exception?) {
-                            Timber.tag(TAG).e("MatterConnect Error: $error")
-                            matterLogListener()?.onMatterDescriptorReadFailed(
-                                error?.message ?: "Unknown error",
-                            )
-                        }
-
-                        override fun onSuccess(valueList: MutableList<ChipStructs.DescriptorClusterDeviceTypeStruct>?) {
-
-                            Timber.tag(TAG)
-                                .e("deviceType  $ valueList?.get(0)?.deviceType?.toInt()!!")
-                            val deviceType = valueList?.get(0)?.deviceType?.toInt()!!
-                            println("device Type: $deviceType}")
-                            println("device Info: ${matterScanDevice.name}  DeviceId: ${deviceId}")
-                            var device = ""
-
-                            when (deviceType) {
-                                DOOR_LOCK_TYPE ->
-                                    device =
-                                        requireContext().getString(R.string.matter_lock_list)
-
-                                DIMMABLE_PLUG_IN_UNIT_TYPE, ON_OFF_PLUG_IN_UNIT_TYPE ->
-                                    device =
-                                        requireContext().getString(R.string.matter_plug_list)
-
-                                OCCUPANCY_SENSOR_TYPE ->
-                                    device =
-                                        requireContext().getString(R.string.matter_multiple_sensor_title)
-
-                                TEMPERATURE_SENSOR_TYPE ->
-                                    device =
-                                        requireContext().getString(R.string.matter_temperature_sensor_list)
-
-                                CONTACT_SENSOR_TYPE ->
-                                    device =
-                                        requireContext().getString(R.string.matter_contact_sensor_list)
-
-                                THERMOSTAT_TYPE ->
-                                    device =
-                                        requireContext().getString(R.string.matter_thermostat_list)
-
-                                DIMMABLE_Light_TYPE, ENHANCED_COLOR_LIGHT_TYPE, ON_OFF_LIGHT_TYPE, COLOR_TEMPERATURE_LIGHT_TYPE ->
-                                    device =
-                                        requireContext().getString(R.string.matter_light_list)
-
-                                WINDOW_COVERING_TYPE ->
-                                    device =
-                                        requireContext().getString(R.string.matter_window_list)
-
-                                DISHWASHER_TYPE ->
-                                    device =
-                                        requireContext().getString(R.string.matter_dish_washer_list)
-
-                                AIR_QUALITY_SENSOR_TYPE ->
-                                    device =
-                                        requireContext().getString(R.string.matter_air_quality_sensor_list)
-
-                                GENERIC_SWITCH, DIMMER_SWITCH, COLOR_DIMMER_SWITCH,
-                                ON_OFF_LIGHT_SWITCH ->
-                                    device =
-                                        requireContext().getString(R.string.matter_light_switch)
-
-                                ENERGY_EVSE_TYPE ->
-                                    device =
-                                        requireContext().getString(R.string.matter_ev_charger)
-
-                                OVEN, MICROWAVE_OVEN ->
-                                    device = requireContext().getString(R.string.matter_oven_device)
-
-                                RANGE_HOOD->
-                                    device = requireContext().getString(R.string.matter_range_hood_device)
-                                else -> device = matterScanDevice.name
-
-
-                                // else -> device = matterScanDevice.name
-                            }
-
-                            val deviceName = device + COLON_WITH_SPACE + deviceId
-                            println("device Info: ${deviceName}  DeviceId: ${deviceId}")
-                            BLEUtils.MATTER_DEVICE_ID = "$deviceId"
-                            BLEUtils.MATTER_DEVICE_NAME = deviceName
-                            BLEUtils.MATTER_DEVICE_TYPE = deviceType
-                            val transport = if (typeNtw == INPUT_NETWORK_THREAD_TYPE_SELECTED) {
-                                getString(R.string.matter_thread)
-                            } else {
-                                getString(R.string.matter_wifi)
-                            }
-                            matterLogListener()?.onMatterCommissioningStep8()
-                            matterLogListener()?.onMatterCommissioningStatusUpdate(
-                                status = "Success (1)",
-                                phase = "Operational network join succeeded",
-                                transport = transport,
-                                deviceId = deviceId,
-                                vendorId = payload.vendorId,
-                                productId = payload.productId,
-                                discriminator = payload.discriminator,
-                                ssid = networkCredential.wiFiCredentials?.ssid,
-                                networkCredentialsSent = true,
-                            )
-                            val deviceTypeLabel = MatterDeviceTypeLabelResolver.label(
-                                requireContext(),
-                                deviceType,
-                                matterScanDevice.name,
-                            )
-                            matterLogListener()?.onMatterDeviceTypeDiscovered(deviceType, deviceTypeLabel)
-                            matterLogListener()?.onMatterCommissioningStep9()
-                            matterLogListener()?.onMatterCommissioningStep10(deviceId, deviceType, deviceTypeLabel)
-                            showEditDeviceNameDialog(device, valueList, transport)
-
-
-                        }
-
-                        private fun showEditDeviceNameDialog(
-                            device: String,
-                            valueList: MutableList<ChipStructs.DescriptorClusterDeviceTypeStruct>,
-                            transport: String,
-                        ) {
-
-                            val customInputDialog = CustomInputDialog.newInstance(
-                                requireContext(), device, getString(R.string.add_device_name),
-                                getString(
-                                    R.string.add_device_subtitle
+                    getDescriptorClusterForDevice().readDeviceTypeListAttribute(
+                        object :
+                            ChipClusters.DescriptorCluster.DeviceTypeListAttributeCallback {
+                            override fun onError(error: java.lang.Exception?) {
+                                Timber.tag(TAG).e("MatterConnect Error: $error")
+                                matterLogListener()?.onMatterDescriptorReadFailed(
+                                    error?.message ?: "Unknown error",
                                 )
-                            )
-                            customInputDialog.setOnButtonClickListener { deviceName ->
-                                val deviceType = valueList.get(0).deviceType?.toInt()!!
-                                matterLogListener()?.onMatterDeviceSaved(deviceName, deviceId, deviceType, transport)
-
-                                val matterInfo = MatterScannedResultModel(
-                                    deviceName,
-                                    matterScanDevice.address,
-                                    matterScanDevice.type,
-                                    deviceId,
-                                    valueList.get(0).deviceType?.toInt()!!,
-                                    isDeviceOnline = true,
-                                    commissionedVia = transport,
-                                )
-                                FragmentUtils.getHost(
-                                    this@MatterScannerFragment,
-                                    CallBack::class.java
-                                ).onCommissionCompleteLoadData(matterInfo)
                             }
 
-                            customInputDialog.show(requireFragmentManager(), "CustomInputDialog")
+                            override fun onSuccess(valueList: MutableList<ChipStructs.DescriptorClusterDeviceTypeStruct>?) {
+                                Timber
+                                    .tag(TAG)
+                                    .e("deviceType  $ valueList?.get(0)?.deviceType?.toInt()!!")
+                                val deviceType = valueList?.get(0)?.deviceType?.toInt()!!
+                                println("device Type: $deviceType}")
+                                println("device Info: ${matterScanDevice.name}  DeviceId: $deviceId")
+                                var device = ""
 
+                                when (deviceType) {
+                                    DOOR_LOCK_TYPE -> {
+                                        device =
+                                            requireContext().getString(R.string.matter_lock_list)
+                                    }
 
-                        }
+                                    DIMMABLE_PLUG_IN_UNIT_TYPE, ON_OFF_PLUG_IN_UNIT_TYPE -> {
+                                        device =
+                                            requireContext().getString(R.string.matter_plug_list)
+                                    }
 
-                    })
+                                    OCCUPANCY_SENSOR_TYPE -> {
+                                        device =
+                                            requireContext().getString(R.string.matter_multiple_sensor_title)
+                                    }
+
+                                    TEMPERATURE_SENSOR_TYPE -> {
+                                        device =
+                                            requireContext().getString(R.string.matter_temperature_sensor_list)
+                                    }
+
+                                    CONTACT_SENSOR_TYPE -> {
+                                        device =
+                                            requireContext().getString(R.string.matter_contact_sensor_list)
+                                    }
+
+                                    THERMOSTAT_TYPE -> {
+                                        device =
+                                            requireContext().getString(R.string.matter_thermostat_list)
+                                    }
+
+                                    DIMMABLE_Light_TYPE, ENHANCED_COLOR_LIGHT_TYPE, ON_OFF_LIGHT_TYPE, COLOR_TEMPERATURE_LIGHT_TYPE -> {
+                                        device =
+                                            requireContext().getString(R.string.matter_light_list)
+                                    }
+
+                                    WINDOW_COVERING_TYPE -> {
+                                        device =
+                                            requireContext().getString(R.string.matter_window_list)
+                                    }
+
+                                    DISHWASHER_TYPE -> {
+                                        device =
+                                            requireContext().getString(R.string.matter_dish_washer_list)
+                                    }
+
+                                    AIR_QUALITY_SENSOR_TYPE -> {
+                                        device =
+                                            requireContext().getString(R.string.matter_air_quality_sensor_list)
+                                    }
+
+                                    GENERIC_SWITCH, DIMMER_SWITCH, COLOR_DIMMER_SWITCH,
+                                    ON_OFF_LIGHT_SWITCH,
+                                    -> {
+                                        device =
+                                            requireContext().getString(R.string.matter_light_switch)
+                                    }
+
+                                    ENERGY_EVSE_TYPE -> {
+                                        device =
+                                            requireContext().getString(R.string.matter_ev_charger)
+                                    }
+
+                                    OVEN, MICROWAVE_OVEN -> {
+                                        device = requireContext().getString(R.string.matter_oven_device)
+                                    }
+
+                                    RANGE_HOOD -> {
+                                        device = requireContext().getString(R.string.matter_range_hood_device)
+                                    }
+
+                                    else -> {
+                                        device = matterScanDevice.name
+                                    }
+
+                                    // else -> device = matterScanDevice.name
+                                }
+
+                                val deviceName = device + COLON_WITH_SPACE + deviceId
+                                println("device Info: $deviceName  DeviceId: $deviceId")
+                                BLEUtils.MATTER_DEVICE_ID = "$deviceId"
+                                BLEUtils.MATTER_DEVICE_NAME = deviceName
+                                BLEUtils.MATTER_DEVICE_TYPE = deviceType
+                                val transport =
+                                    if (typeNtw == INPUT_NETWORK_THREAD_TYPE_SELECTED) {
+                                        getString(R.string.matter_thread)
+                                    } else {
+                                        getString(R.string.matter_wifi)
+                                    }
+                                matterLogListener()?.onMatterCommissioningStep8()
+                                matterLogListener()?.onMatterCommissioningStatusUpdate(
+                                    status = "Success (1)",
+                                    phase = "Operational network join succeeded",
+                                    transport = transport,
+                                    deviceId = deviceId,
+                                    vendorId = payload.vendorId,
+                                    productId = payload.productId,
+                                    discriminator = payload.discriminator,
+                                    ssid = networkCredential.wiFiCredentials?.ssid,
+                                    networkCredentialsSent = true,
+                                )
+                                val deviceTypeLabel =
+                                    MatterDeviceTypeLabelResolver.label(
+                                        requireContext(),
+                                        deviceType,
+                                        matterScanDevice.name,
+                                    )
+                                matterLogListener()?.onMatterDeviceTypeDiscovered(deviceType, deviceTypeLabel)
+                                matterLogListener()?.onMatterCommissioningStep9()
+                                matterLogListener()?.onMatterCommissioningStep10(deviceId, deviceType, deviceTypeLabel)
+                                showEditDeviceNameDialog(device, valueList, transport)
+                            }
+
+                            private fun showEditDeviceNameDialog(
+                                device: String,
+                                valueList: MutableList<ChipStructs.DescriptorClusterDeviceTypeStruct>,
+                                transport: String,
+                            ) {
+                                val customInputDialog =
+                                    CustomInputDialog.newInstance(
+                                        requireContext(),
+                                        device,
+                                        getString(R.string.add_device_name),
+                                        getString(
+                                            R.string.add_device_subtitle,
+                                        ),
+                                    )
+                                customInputDialog.setOnButtonClickListener { deviceName ->
+                                    val deviceType = valueList.get(0).deviceType?.toInt()!!
+                                    matterLogListener()?.onMatterDeviceSaved(deviceName, deviceId, deviceType, transport)
+
+                                    val matterInfo =
+                                        MatterScannedResultModel(
+                                            deviceName,
+                                            matterScanDevice.address,
+                                            matterScanDevice.type,
+                                            deviceId,
+                                            valueList.get(0).deviceType?.toInt()!!,
+                                            isDeviceOnline = true,
+                                            commissionedVia = transport,
+                                        )
+                                    FragmentUtils
+                                        .getHost(
+                                            this@MatterScannerFragment,
+                                            CallBack::class.java,
+                                        ).onCommissionCompleteLoadData(matterInfo)
+                                }
+
+                                customInputDialog.show(requireFragmentManager(), "CustomInputDialog")
+                            }
+                        },
+                    )
                 }
-
-
             } else {
                 if (customProgressDialog?.isShowing() == true) {
                     customProgressDialog?.dismiss()
@@ -1356,10 +1415,11 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
     }
 
     private fun showCommissioningResultAlert(message: String) {
-        val fragment = MatterTitleMessageOkDialogFragment.newInstance(
-            getString(R.string.matter_delete_alert_title),
-            message
-        )
+        val fragment =
+            MatterTitleMessageOkDialogFragment.newInstance(
+                getString(R.string.matter_delete_alert_title),
+                message,
+            )
         fragment.onOkClick = {
             if (isAdded) {
                 deviceController = ChipClient.getDeviceController(requireContext())
@@ -1369,12 +1429,13 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         fragment.show(requireActivity().supportFragmentManager, "MatterCommissioningResultAlert")
     }
 
-    private fun matterLogListener(): MatterActivityLogListener? {
-        return activity as? MatterActivityLogListener
-    }
+    private fun matterLogListener(): MatterActivityLogListener? = activity as? MatterActivityLogListener
 
-    private fun buildQrPayloadContext(rawPayload: String, inputMethod: String): MatterQrPayloadContext {
-        return MatterQrPayloadContext(
+    private fun buildQrPayloadContext(
+        rawPayload: String,
+        inputMethod: String,
+    ): MatterQrPayloadContext =
+        MatterQrPayloadContext(
             rawPayload = rawPayload,
             inputMethod = inputMethod,
             version = payload.version.toInt(),
@@ -1385,15 +1446,14 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
             discoveryCapabilities = payload.discoveryCapabilities.joinToString(", "),
             commissioningFlow = payload.commissioningFlow,
         )
-    }
 
     private fun bleConnectionContext(
         device: BluetoothDevice,
         connectionId: Int? = null,
         mtu: Int? = null,
         nodeId: Long? = null,
-    ): MatterBleConnectionContext {
-        return MatterBleConnectionContext(
+    ): MatterBleConnectionContext =
+        MatterBleConnectionContext(
             deviceAddress = device.address,
             deviceName = device.name,
             discriminator = deviceInfo.discriminator,
@@ -1401,10 +1461,9 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
             mtu = mtu,
             nodeId = nodeId,
         )
-    }
 
-    private fun currentBleConnectionContext(): MatterBleConnectionContext {
-        return MatterBleConnectionContext(
+    private fun currentBleConnectionContext(): MatterBleConnectionContext =
+        MatterBleConnectionContext(
             deviceAddress = matterScanDevice.address,
             deviceName = matterScanDevice.name,
             discriminator = deviceInfo.discriminator,
@@ -1412,7 +1471,6 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
             mtu = MatterLogValueFormatter.MATTER_BLE_MTU,
             nodeId = deviceId,
         )
-    }
 
     override fun onDestroy() {
         super.onDestroy()
@@ -1423,12 +1481,8 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
         externalICDCheckInMessageCallback?.notifyCheckInMessage()
     }
 
-
     interface CallBack {
-        fun onCommissionCompleteLoadData(
-            matterScannedResultModel:
-            MatterScannedResultModel
-        )
+        fun onCommissionCompleteLoadData(matterScannedResultModel: MatterScannedResultModel)
     }
 
     interface ICDCheckInMessageCallback {
@@ -1437,6 +1491,7 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
 
     companion object {
         private val TAG = MatterScannerFragment::class.java.classes.toString()
+
         // WiFi ConnectNetwork often needs well over 60s after BLE/PASE/certs (~10s).
         // Aborting earlier closes GATT and surfaces CHIP Error 0x32 Timeout.
         private const val COMMISSIONING_DIALOG_TIME_OUT_MS = 180_000L
@@ -1483,6 +1538,4 @@ class MatterScannerFragment : ICDCheckInCallback, Fragment() {
             return fragment
         }
     }
-
-
 }

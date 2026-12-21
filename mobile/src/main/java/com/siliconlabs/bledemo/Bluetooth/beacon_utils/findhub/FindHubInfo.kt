@@ -6,19 +6,19 @@ import com.siliconlabs.bledemo.bluetooth.ble.BluetoothDeviceInfo
 enum class FindHubCurve {
     SECP160R1,
     SECP256R1,
-    UNKNOWN
+    UNKNOWN,
 }
 
 enum class FindHubBatteryState {
     UNSUPPORTED,
     NORMAL,
     LOW,
-    CRITICALLY_LOW
+    CRITICALLY_LOW,
 }
 
 enum class FindHubFrameType {
     NORMAL,
-    UNWANTED_TRACKING_PROTECTION
+    UNWANTED_TRACKING_PROTECTION,
 }
 
 data class FindHubInfo(
@@ -36,15 +36,12 @@ data class FindHubInfo(
     val hashedFlagsPresent: Boolean,
     val rawPayloadHex: String? = null,
 ) {
-
     companion object {
         val SERVICE_UUID: ParcelUuid = FindHubAdvertisementDecoder.SERVICE_UUID
 
-        fun isFindHub(deviceInfo: BluetoothDeviceInfo): Boolean =
-            FindHubAdvertisementDecoder.isFindHub(deviceInfo)
+        fun isFindHub(deviceInfo: BluetoothDeviceInfo): Boolean = FindHubAdvertisementDecoder.isFindHub(deviceInfo)
 
-        fun from(deviceInfo: BluetoothDeviceInfo): FindHubInfo? =
-            FindHubAdvertisementDecoder.decodeFindHub(deviceInfo)
+        fun from(deviceInfo: BluetoothDeviceInfo): FindHubInfo? = FindHubAdvertisementDecoder.decodeFindHub(deviceInfo)
 
         fun isGoogleFindHubServiceData(serviceData: ByteArray): Boolean =
             FindHubAdvertisementDecoder.isGoogleFindHubServiceData(serviceData)

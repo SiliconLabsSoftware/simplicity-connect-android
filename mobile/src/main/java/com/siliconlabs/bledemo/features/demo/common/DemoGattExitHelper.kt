@@ -24,13 +24,20 @@ class DemoGattExitHelper(
 ) {
     interface Host {
         fun isExitingOrFinishing(): Boolean
+
         fun bluetoothService(): BluetoothService?
+
         fun connectionAddress(): String?
+
         fun gatt(): BluetoothGatt?
+
         fun clearGatt()
+
         /** Optional: turn off notifications/indications before disconnect. */
         fun prepareForDisconnect(gatt: BluetoothGatt) {}
+
         fun exitToDemosAfterDisconnect()
+
         fun runOnUiThread(action: () -> Unit)
     }
 
@@ -46,7 +53,10 @@ class DemoGattExitHelper(
      * Starts user-initiated exit (toolbar / system back).
      * @param sessionArchived if true, only release GATT and invoke [onSessionAlreadyArchived].
      */
-    fun beginUserExit(sessionArchived: Boolean, onSessionAlreadyArchived: () -> Unit) {
+    fun beginUserExit(
+        sessionArchived: Boolean,
+        onSessionAlreadyArchived: () -> Unit,
+    ) {
         if (host.isExitingOrFinishing()) return
         if (sessionArchived) {
             releaseGatt()

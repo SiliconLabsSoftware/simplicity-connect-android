@@ -18,8 +18,8 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.siliconlabs.bledemo.databinding.DialogInfoOkCancelBinding
 import com.siliconlabs.bledemo.R
+import com.siliconlabs.bledemo.databinding.DialogInfoOkCancelBinding
 import com.siliconlabs.bledemo.features.activity_log.data.CbapLogBucket
 import com.siliconlabs.bledemo.features.activity_log.data.RangeTestLogBucket
 import com.siliconlabs.bledemo.features.activity_log.data.model.ActivityLogMode
@@ -29,7 +29,6 @@ import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class ActivityLogDetailFragment : Fragment() {
-
     private val viewModel: ActivityLogDetailViewModel by viewModels()
     private var selectedRangeTestBucket = RangeTestLogBucket.TX
     private var selectedCbapBucket = CbapLogBucket.CENTRAL
@@ -46,7 +45,10 @@ class ActivityLogDetailFragment : Fragment() {
         savedInstanceState: Bundle?,
     ): View? = inflater.inflate(R.layout.fragment_activity_log_detail, container, false)
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         val sessionId = requireArguments().getString(ARG_SESSION_ID) ?: return
 
@@ -114,6 +116,7 @@ class ActivityLogDetailFragment : Fragment() {
                 tvArchivedLogFirstTab?.setText(R.string.activity_log_range_test_tab_tx)
                 tvArchivedLogSecondTab?.setText(R.string.activity_log_range_test_tab_rx)
             }
+
             DualBucketDemoType.CBAP -> {
                 tvArchivedLogFirstTab?.setText(R.string.activity_log_cbap_tab_central)
                 tvArchivedLogSecondTab?.setText(R.string.activity_log_cbap_tab_peripheral)
@@ -127,6 +130,7 @@ class ActivityLogDetailFragment : Fragment() {
                 DualBucketDemoType.RANGE_TEST -> {
                     selectArchivedRangeTestBucket(RangeTestLogBucket.TX, tvArchivedLogFirstTab)
                 }
+
                 DualBucketDemoType.CBAP -> {
                     selectArchivedCbapBucket(CbapLogBucket.CENTRAL, tvArchivedLogFirstTab)
                 }
@@ -137,6 +141,7 @@ class ActivityLogDetailFragment : Fragment() {
                 DualBucketDemoType.RANGE_TEST -> {
                     selectArchivedRangeTestBucket(RangeTestLogBucket.RX, tvArchivedLogSecondTab)
                 }
+
                 DualBucketDemoType.CBAP -> {
                     selectArchivedCbapBucket(CbapLogBucket.PERIPHERAL, tvArchivedLogSecondTab)
                 }
@@ -146,6 +151,7 @@ class ActivityLogDetailFragment : Fragment() {
             DualBucketDemoType.RANGE_TEST -> {
                 selectArchivedRangeTestBucket(selectedRangeTestBucket, firstTabForDemoType(demoType))
             }
+
             DualBucketDemoType.CBAP -> {
                 selectArchivedCbapBucket(selectedCbapBucket, firstTabForDemoType(demoType))
             }
@@ -160,12 +166,16 @@ class ActivityLogDetailFragment : Fragment() {
     }
 
     private fun showLogDetailFragment(fragment: LogFragment) {
-        childFragmentManager.beginTransaction()
+        childFragmentManager
+            .beginTransaction()
             .replace(R.id.log_detail_container, fragment, ARCHIVED_LOG_FRAGMENT_TAG)
             .commit()
     }
 
-    private fun selectArchivedRangeTestBucket(bucket: RangeTestLogBucket, selectedTab: TextView?) {
+    private fun selectArchivedRangeTestBucket(
+        bucket: RangeTestLogBucket,
+        selectedTab: TextView?,
+    ) {
         selectedRangeTestBucket = bucket
         setTabUnselected(tvArchivedLogFirstTab)
         setTabUnselected(tvArchivedLogSecondTab)
@@ -173,7 +183,10 @@ class ActivityLogDetailFragment : Fragment() {
         showArchivedRangeTestBucket(bucket)
     }
 
-    private fun selectArchivedCbapBucket(bucket: CbapLogBucket, selectedTab: TextView?) {
+    private fun selectArchivedCbapBucket(
+        bucket: CbapLogBucket,
+        selectedTab: TextView?,
+    ) {
         selectedCbapBucket = bucket
         setTabUnselected(tvArchivedLogFirstTab)
         setTabUnselected(tvArchivedLogSecondTab)
@@ -183,28 +196,28 @@ class ActivityLogDetailFragment : Fragment() {
 
     private fun showArchivedRangeTestBucket(bucket: RangeTestLogBucket) {
         val sessionId = requireArguments().getString(ARG_SESSION_ID) ?: return
-        childFragmentManager.beginTransaction()
+        childFragmentManager
+            .beginTransaction()
             .replace(
                 R.id.log_detail_container,
                 LogFragment.newArchivedRangeTestInstance(sessionId, bucket),
                 ARCHIVED_LOG_FRAGMENT_TAG,
-            )
-            .commit()
+            ).commit()
     }
 
     private fun showArchivedCbapBucket(bucket: CbapLogBucket) {
         val sessionId = requireArguments().getString(ARG_SESSION_ID) ?: return
-        childFragmentManager.beginTransaction()
+        childFragmentManager
+            .beginTransaction()
             .replace(
                 R.id.log_detail_container,
                 LogFragment.newArchivedCbapInstance(sessionId, bucket),
                 ARCHIVED_LOG_FRAGMENT_TAG,
-            )
-            .commit()
+            ).commit()
     }
 
-    private fun firstTabForDemoType(demoType: DualBucketDemoType): TextView? {
-        return when (demoType) {
+    private fun firstTabForDemoType(demoType: DualBucketDemoType): TextView? =
+        when (demoType) {
             DualBucketDemoType.RANGE_TEST -> {
                 if (selectedRangeTestBucket == RangeTestLogBucket.RX) {
                     tvArchivedLogSecondTab
@@ -212,6 +225,7 @@ class ActivityLogDetailFragment : Fragment() {
                     tvArchivedLogFirstTab
                 }
             }
+
             DualBucketDemoType.CBAP -> {
                 if (selectedCbapBucket == CbapLogBucket.PERIPHERAL) {
                     tvArchivedLogSecondTab
@@ -220,7 +234,6 @@ class ActivityLogDetailFragment : Fragment() {
                 }
             }
         }
-    }
 
     private fun setTabSelected(textView: TextView?) {
         textView?.setBackgroundResource(R.drawable.range_test_tab_selected)
@@ -249,26 +262,28 @@ class ActivityLogDetailFragment : Fragment() {
         (activity as? AppCompatActivity)?.supportActionBar?.title = displayTitle
     }
 
-    private fun currentToolbarTitle(title: String? = viewModel.sessionTitle.value): String {
-        return title?.takeIf { it.isNotBlank() }
+    private fun currentToolbarTitle(title: String? = viewModel.sessionTitle.value): String =
+        title?.takeIf { it.isNotBlank() }
             ?: arguments?.getString(ARG_SESSION_TITLE)?.takeIf { it.isNotBlank() }
             ?: getString(R.string.activity_log)
-    }
 
     fun showDeleteConfirmationDialog() {
         val binding = DialogInfoOkCancelBinding.inflate(layoutInflater)
         binding.tvDialogTitle.setText(R.string.activity_log_delete_title)
-        binding.tvDialogContent.text = getString(
-            R.string.activity_log_delete_message,
-            currentToolbarTitle(),
-        )
+        binding.tvDialogContent.text =
+            getString(
+                R.string.activity_log_delete_message,
+                currentToolbarTitle(),
+            )
         binding.cbDontShowAgain.visibility = View.GONE
         binding.btnCancel.setText(R.string.cancel)
         binding.btnOk.setText(R.string.activity_log_delete_confirm)
 
-        val dialog = AlertDialog.Builder(requireContext())
-            .setView(binding.root)
-            .create()
+        val dialog =
+            AlertDialog
+                .Builder(requireContext())
+                .setView(binding.root)
+                .create()
 
         binding.btnCancel.setOnClickListener { dialog.dismiss() }
         binding.btnOk.setOnClickListener {

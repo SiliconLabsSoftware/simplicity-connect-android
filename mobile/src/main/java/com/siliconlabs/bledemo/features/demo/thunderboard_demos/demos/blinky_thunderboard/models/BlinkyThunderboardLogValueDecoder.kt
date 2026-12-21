@@ -9,41 +9,45 @@ import java.util.Locale
 import java.util.UUID
 
 object BlinkyThunderboardLogValueDecoder {
+    private val thunderboardIoDataUuids =
+        setOf(
+            GattCharacteristic.Digital.uuid,
+            GattCharacteristic.RgbLeds.uuid,
+            GattCharacteristic.BatteryLevel.uuid,
+        )
 
-    private val thunderboardIoDataUuids = setOf(
-        GattCharacteristic.Digital.uuid,
-        GattCharacteristic.RgbLeds.uuid,
-        GattCharacteristic.BatteryLevel.uuid,
-    )
+    fun isThunderboardIoDataCharacteristic(uuid: UUID): Boolean = uuid in thunderboardIoDataUuids
 
-    fun isThunderboardIoDataCharacteristic(uuid: UUID): Boolean {
-        return uuid in thunderboardIoDataUuids
-    }
+    fun isThunderboardIoWriteCharacteristic(uuid: UUID): Boolean =
+        uuid == GattCharacteristic.Digital.uuid || uuid == GattCharacteristic.RgbLeds.uuid
 
-    fun isThunderboardIoWriteCharacteristic(uuid: UUID): Boolean {
-        return uuid == GattCharacteristic.Digital.uuid || uuid == GattCharacteristic.RgbLeds.uuid
-    }
-
-    fun formatDigitalNotifyLines(context: Context, value: ByteArray?): List<String> {
+    fun formatDigitalNotifyLines(
+        context: Context,
+        value: ByteArray?,
+    ): List<String> {
         if (value == null || value.isEmpty()) return emptyList()
         val mask = value[0].toInt() and 0xFF
-        val lines = mutableListOf(
-            context.getString(R.string.activity_log_thunderboard_btn_mask_label, formatMaskHex(mask)),
-            context.getString(
-                R.string.activity_log_thunderboard_btn_state_line,
-                0,
-                buttonStateLabel(context, mask and BlinkyThunderboardViewModel.BUTTON_0_ON != 0),
-            ),
-            context.getString(
-                R.string.activity_log_thunderboard_btn_state_line,
-                1,
-                buttonStateLabel(context, mask and BlinkyThunderboardViewModel.BUTTON_1_ON != 0),
-            ),
-        )
+        val lines =
+            mutableListOf(
+                context.getString(R.string.activity_log_thunderboard_btn_mask_label, formatMaskHex(mask)),
+                context.getString(
+                    R.string.activity_log_thunderboard_btn_state_line,
+                    0,
+                    buttonStateLabel(context, mask and BlinkyThunderboardViewModel.BUTTON_0_ON != 0),
+                ),
+                context.getString(
+                    R.string.activity_log_thunderboard_btn_state_line,
+                    1,
+                    buttonStateLabel(context, mask and BlinkyThunderboardViewModel.BUTTON_1_ON != 0),
+                ),
+            )
         return lines
     }
 
-    fun formatRgbLedWriteLines(context: Context, value: ByteArray?): List<String> {
+    fun formatRgbLedWriteLines(
+        context: Context,
+        value: ByteArray?,
+    ): List<String> {
         if (value == null || value.size < 4) return emptyList()
         val on = value[0].toInt() and 0xFF != 0
         val red = value[1].toInt() and 0xFF
@@ -52,17 +56,21 @@ object BlinkyThunderboardLogValueDecoder {
         return formatRgbLedLines(context, on, red, green, blue)
     }
 
-    fun formatRgbColorSetLines(context: Context, state: LedRGBState): List<String> {
-        return formatRgbLedLines(context, state.on, state.red, state.green, state.blue)
-    }
+    fun formatRgbColorSetLines(
+        context: Context,
+        state: LedRGBState,
+    ): List<String> = formatRgbLedLines(context, state.on, state.red, state.green, state.blue)
 
-    fun formatBtnStateLine(context: Context, buttonIndex: Int, pressed: Boolean): String {
-        return context.getString(
+    fun formatBtnStateLine(
+        context: Context,
+        buttonIndex: Int,
+        pressed: Boolean,
+    ): String =
+        context.getString(
             R.string.activity_log_thunderboard_btn_state_line,
             buttonIndex,
             buttonStateLabel(context, pressed),
         )
-    }
 
     private fun formatRgbLedLines(
         context: Context,
@@ -94,15 +102,15 @@ object BlinkyThunderboardLogValueDecoder {
         return lines
     }
 
-    private fun buttonStateLabel(context: Context, pressed: Boolean): String {
-        return if (pressed) {
+    private fun buttonStateLabel(
+        context: Context,
+        pressed: Boolean,
+    ): String =
+        if (pressed) {
             context.getString(R.string.activity_log_value_pressed)
         } else {
             context.getString(R.string.activity_log_value_released)
         }
-    }
 
-    private fun formatMaskHex(mask: Int): String {
-        return "0x${mask.toString(16).padStart(2, '0').uppercase(Locale.US)}"
-    }
+    private fun formatMaskHex(mask: Int): String = "0x${mask.toString(16).padStart(2, '0').uppercase(Locale.US)}"
 }

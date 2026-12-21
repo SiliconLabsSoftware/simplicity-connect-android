@@ -54,9 +54,15 @@ object CBAPPlusECDH {
         }
     }
 
-    data class Ephemeral(val keyPair: KeyPair, val uncompressed: ByteArray)
+    data class Ephemeral(
+        val keyPair: KeyPair,
+        val uncompressed: ByteArray,
+    )
 
-    data class SessionKeys(val aesKey: ByteArray, val nonce: ByteArray) {
+    data class SessionKeys(
+        val aesKey: ByteArray,
+        val nonce: ByteArray,
+    ) {
         fun wipe() {
             aesKey.fill(0)
             nonce.fill(0)
@@ -81,7 +87,10 @@ object CBAPPlusECDH {
     }
 
     /** SHA-256withECDSA over the 65-byte public key. Returns raw `r ‖ s`. */
-    fun signPublicKey(deviceKey: PrivateKey, uncompressed: ByteArray): ByteArray? {
+    fun signPublicKey(
+        deviceKey: PrivateKey,
+        uncompressed: ByteArray,
+    ): ByteArray? {
         if (uncompressed.size != PUBLIC_KEY_LENGTH || uncompressed[0] != 0x04.toByte()) return null
         return try {
             val signature = Signature.getInstance("SHA256withECDSA")
@@ -94,7 +103,10 @@ object CBAPPlusECDH {
         }
     }
 
-    fun verifySession(session: ByteArray, deviceCertificateKey: PublicKey): Boolean {
+    fun verifySession(
+        session: ByteArray,
+        deviceCertificateKey: PublicKey,
+    ): Boolean {
         if (session.size != SESSION_LENGTH || session[0] != 0x04.toByte()) return false
         return try {
             val message = session.copyOfRange(0, PUBLIC_KEY_LENGTH)
@@ -114,16 +126,20 @@ object CBAPPlusECDH {
      * Raw ECDH X coordinate, 32 bytes, then HKDF-SHA256.
      * Salt is the ASCII string `CBAP+HKDFv1` with no trailing NUL.
      */
-    fun deriveSessionKeys(ourPrivate: PrivateKey, peerUncompressed: ByteArray): SessionKeys? {
+    fun deriveSessionKeys(
+        ourPrivate: PrivateKey,
+        peerUncompressed: ByteArray,
+    ): SessionKeys? {
         if (peerUncompressed.size != PUBLIC_KEY_LENGTH || peerUncompressed[0] != 0x04.toByte()) {
             return null
         }
-        val secret = try {
-            sharedSecret(ourPrivate, peerUncompressed)
-        } catch (e: Exception) {
-            Timber.e(e, "[CBAP] ECDH failed")
-            null
-        } ?: return null
+        val secret =
+            try {
+                sharedSecret(ourPrivate, peerUncompressed)
+            } catch (e: Exception) {
+                Timber.e(e, "[CBAP] ECDH failed")
+                null
+            } ?: return null
         val keys = derive(secret)
         secret.fill(0)
         return keys
@@ -136,7 +152,12 @@ object CBAPPlusECDH {
         return SessionKeys(aesKey, nonce)
     }
 
-    fun hkdfSha256(ikm: ByteArray, salt: ByteArray, info: ByteArray, length: Int): ByteArray {
+    fun hkdfSha256(
+        ikm: ByteArray,
+        salt: ByteArray,
+        info: ByteArray,
+        length: Int,
+    ): ByteArray {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(salt, "HmacSHA256"))
         val prk = mac.doFinal(ikm)
@@ -160,10 +181,15 @@ object CBAPPlusECDH {
         return okm
     }
 
-    fun certificateMatchesKey(certificateDer: ByteArray, privateKey: PrivateKey): Boolean {
-        return try {
-            val certificate = java.security.cert.CertificateFactory.getInstance("X.509")
-                .generateCertificate(java.io.ByteArrayInputStream(certificateDer))
+    fun certificateMatchesKey(
+        certificateDer: ByteArray,
+        privateKey: PrivateKey,
+    ): Boolean =
+        try {
+            val certificate =
+                java.security.cert.CertificateFactory
+                    .getInstance("X.509")
+                    .generateCertificate(java.io.ByteArrayInputStream(certificateDer))
             val probe = ByteArray(32).also { SecureRandom().nextBytes(it) }
             val signer = Signature.getInstance("SHA256withECDSA")
             signer.initSign(privateKey)
@@ -177,7 +203,6 @@ object CBAPPlusECDH {
             Timber.e(e, "[CBAP] device certificate does not match private key")
             false
         }
-    }
 
     fun wipe(key: PrivateKey?) {
         val destroyable = key as? Destroyable ?: return
@@ -201,7 +226,10 @@ object CBAPPlusECDH {
     /** PKCS#8 DER, for storing an imported key. */
     fun normalizePrivateKey(bytes: ByteArray): ByteArray? = loadPrivateKey(bytes)?.encoded
 
-    private fun sharedSecret(ourPrivate: PrivateKey, peerUncompressed: ByteArray): ByteArray {
+    private fun sharedSecret(
+        ourPrivate: PrivateKey,
+        peerUncompressed: ByteArray,
+    ): ByteArray {
         val params = (ourPrivate as java.security.interfaces.ECPrivateKey).params
         val x = BigInteger(1, peerUncompressed.copyOfRange(1, 33))
         val y = BigInteger(1, peerUncompressed.copyOfRange(33, 65))
@@ -214,24 +242,33 @@ object CBAPPlusECDH {
 
     private fun keyPairGenerator(): KeyPairGenerator {
         val provider = Security.getProvider(ANDROID_PROVIDER)
-        return if (provider != null) KeyPairGenerator.getInstance("EC", provider)
-        else KeyPairGenerator.getInstance("EC")
+        return if (provider != null) {
+            KeyPairGenerator.getInstance("EC", provider)
+        } else {
+            KeyPairGenerator.getInstance("EC")
+        }
     }
 
     private fun keyFactory(): KeyFactory {
         val provider = Security.getProvider(ANDROID_PROVIDER)
-        return if (provider != null) KeyFactory.getInstance("EC", provider)
-        else KeyFactory.getInstance("EC")
+        return if (provider != null) {
+            KeyFactory.getInstance("EC", provider)
+        } else {
+            KeyFactory.getInstance("EC")
+        }
     }
 
     private fun keyAgreement(): KeyAgreement {
         val provider = Security.getProvider(ANDROID_PROVIDER)
-        return if (provider != null) KeyAgreement.getInstance("ECDH", provider)
-        else KeyAgreement.getInstance("ECDH")
+        return if (provider != null) {
+            KeyAgreement.getInstance("ECDH", provider)
+        } else {
+            KeyAgreement.getInstance("ECDH")
+        }
     }
 
-    private fun importPkcs8(pkcs8: ByteArray): PrivateKey? {
-        return try {
+    private fun importPkcs8(pkcs8: ByteArray): PrivateKey? =
+        try {
             keyFactory().generatePrivate(PKCS8EncodedKeySpec(pkcs8))
         } catch (e: Exception) {
             try {
@@ -241,7 +278,6 @@ object CBAPPlusECDH {
                 null
             }
         }
-    }
 
     private fun extractPkcs8(bytes: ByteArray): ByteArray? {
         val asText = bytes.toString(Charsets.ISO_8859_1)
@@ -254,8 +290,8 @@ object CBAPPlusECDH {
         return sec1ToPkcs8(bytes)
     }
 
-    private fun parsePem(pem: String): PrivateKey? {
-        return try {
+    private fun parsePem(pem: String): PrivateKey? =
+        try {
             PEMParser(StringReader(pem)).use { parser ->
                 when (val obj = parser.readObject()) {
                     is PEMKeyPair -> JcaPEMKeyConverter().getKeyPair(obj).private
@@ -268,36 +304,41 @@ object CBAPPlusECDH {
             Timber.e(e, "[CBAP] PEM private key parse failed")
             null
         }
-    }
 
-    private fun sec1ToPkcs8(der: ByteArray): ByteArray? {
-        return try {
-            sec1Key(org.bouncycastle.asn1.sec.ECPrivateKey.getInstance(der).key)?.encoded
+    private fun sec1ToPkcs8(der: ByteArray): ByteArray? =
+        try {
+            sec1Key(
+                org.bouncycastle.asn1.sec.ECPrivateKey
+                    .getInstance(der)
+                    .key,
+            )?.encoded
         } catch (_: Exception) {
             null
         }
-    }
 
-    private fun sec1Key(scalar: BigInteger): PrivateKey? {
-        return try {
+    private fun sec1Key(scalar: BigInteger): PrivateKey? =
+        try {
             val named = ECNamedCurveTable.getParameterSpec("secp256r1")
             val spec = ECNamedCurveSpec("secp256r1", named.curve, named.g, named.n, named.h)
-            KeyFactory.getInstance("EC", BouncyCastleProvider.PROVIDER_NAME)
-                .generatePrivate(org.bouncycastle.jce.spec.ECPrivateKeySpec(scalar, named))
-                .let { bcKey ->
+            KeyFactory
+                .getInstance("EC", BouncyCastleProvider.PROVIDER_NAME)
+                .generatePrivate(
+                    org.bouncycastle.jce.spec
+                        .ECPrivateKeySpec(scalar, named),
+                ).let { bcKey ->
                     // Re-import through the platform factory when the curve spec is standard.
                     val pkcs8 = bcKey.encoded
-                    importPkcs8(pkcs8) ?: KeyFactory.getInstance("EC")
+                    importPkcs8(pkcs8) ?: KeyFactory
+                        .getInstance("EC")
                         .generatePrivate(ECPrivateKeySpec(scalar, spec as ECParameterSpec))
                 }
         } catch (e: Exception) {
             Timber.e(e, "[CBAP] SEC1 private key parse failed")
             null
         }
-    }
 
-    private fun derToRaw(der: ByteArray): ByteArray? {
-        return try {
+    private fun derToRaw(der: ByteArray): ByteArray? =
+        try {
             val sequence = ASN1Sequence.getInstance(der)
             val r = (sequence.getObjectAt(0) as ASN1Integer).value
             val s = (sequence.getObjectAt(1) as ASN1Integer).value
@@ -309,7 +350,6 @@ object CBAPPlusECDH {
             Timber.e(e, "[CBAP] DER signature conversion failed")
             null
         }
-    }
 
     private fun rawToDer(raw: ByteArray): ByteArray? {
         if (raw.size != SIGNATURE_LENGTH) return null
@@ -325,7 +365,10 @@ object CBAPPlusECDH {
         }
     }
 
-    private fun fixed(src: ByteArray, length: Int): ByteArray {
+    private fun fixed(
+        src: ByteArray,
+        length: Int,
+    ): ByteArray {
         val out = ByteArray(length)
         if (src.size >= length) {
             System.arraycopy(src, src.size - length, out, 0, length)

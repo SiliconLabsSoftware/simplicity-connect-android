@@ -13,29 +13,31 @@ import com.siliconlabs.bledemo.databinding.ItemCbapConnectedDeviceBinding
 data class ConnectedDeviceUi(
     val index: Int,
     val macAddress: String,
-    val addressSuffix: String
+    val addressSuffix: String,
 )
 
 class ConnectedDevicesAdapter(
     private val onDeviceClick: (ConnectedDeviceUi) -> Unit,
     /** Long-press on a chip (opens the context menu); null keeps the chip tap-only. */
-    private val onDeviceLongClick: ((ConnectedDeviceUi, View) -> Unit)? = null
+    private val onDeviceLongClick: ((ConnectedDeviceUi, View) -> Unit)? = null,
 ) : ListAdapter<ConnectedDeviceUi, ConnectedDevicesAdapter.VH>(Diff) {
-
     object Diff : DiffUtil.ItemCallback<ConnectedDeviceUi>() {
-        override fun areItemsTheSame(oldItem: ConnectedDeviceUi, newItem: ConnectedDeviceUi): Boolean =
-            oldItem.macAddress == newItem.macAddress
+        override fun areItemsTheSame(
+            oldItem: ConnectedDeviceUi,
+            newItem: ConnectedDeviceUi,
+        ): Boolean = oldItem.macAddress == newItem.macAddress
 
-        override fun areContentsTheSame(oldItem: ConnectedDeviceUi, newItem: ConnectedDeviceUi): Boolean =
-            oldItem == newItem
+        override fun areContentsTheSame(
+            oldItem: ConnectedDeviceUi,
+            newItem: ConnectedDeviceUi,
+        ): Boolean = oldItem == newItem
     }
 
     class VH(
         private val binding: ItemCbapConnectedDeviceBinding,
         private val onDeviceClick: (ConnectedDeviceUi) -> Unit,
-        private val onDeviceLongClick: ((ConnectedDeviceUi, View) -> Unit)?
+        private val onDeviceLongClick: ((ConnectedDeviceUi, View) -> Unit)?,
     ) : RecyclerView.ViewHolder(binding.root) {
-
         @SuppressLint("SetTextI18n")
         fun bind(item: ConnectedDeviceUi) {
             binding.tvDeviceLabel.text = "D${item.index}"
@@ -50,29 +52,35 @@ class ConnectedDevicesAdapter(
         }
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-        val binding = ItemCbapConnectedDeviceBinding.inflate(
-            LayoutInflater.from(parent.context),
-            parent,
-            false
-        )
+    override fun onCreateViewHolder(
+        parent: ViewGroup,
+        viewType: Int,
+    ): VH {
+        val binding =
+            ItemCbapConnectedDeviceBinding.inflate(
+                LayoutInflater.from(parent.context),
+                parent,
+                false,
+            )
         return VH(binding, onDeviceClick, onDeviceLongClick)
     }
 
-    override fun onBindViewHolder(holder: VH, position: Int) {
+    override fun onBindViewHolder(
+        holder: VH,
+        position: Int,
+    ) {
         holder.bind(getItem(position))
     }
 
     companion object {
-        fun fromDevicesMap(devicesMap: Map<String, BluetoothDevice>): List<ConnectedDeviceUi> {
-            return devicesMap.entries.mapIndexed { index, (mac, device) ->
+        fun fromDevicesMap(devicesMap: Map<String, BluetoothDevice>): List<ConnectedDeviceUi> =
+            devicesMap.entries.mapIndexed { index, (mac, device) ->
                 ConnectedDeviceUi(
                     index = index + 1,
                     macAddress = mac,
                     // Matches prior home grid (e.g. "30:0F") and design chips
-                    addressSuffix = device.address.takeLast(5)
+                    addressSuffix = device.address.takeLast(5),
                 )
             }
-        }
     }
 }

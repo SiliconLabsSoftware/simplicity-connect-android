@@ -29,9 +29,7 @@ import kotlin.math.pow
 object Converters {
     val HEX_CHARS: CharArray = "0123456789ABCDEF".toCharArray()
 
-    fun byteToUnsignedInt(byte: Byte): Int {
-        return byte.toInt() and 0xFF
-    }
+    fun byteToUnsignedInt(byte: Byte): Int = byte.toInt() and 0xFF
 
     fun isHexCorrect(text: String): Boolean {
         for (letter in text.uppercase(Locale.getDefault())) if (!HEX_CHARS.contains(letter)) return false
@@ -39,17 +37,21 @@ object Converters {
     }
 
     fun hexStringAsByteArray(text: String): ByteArray {
-        if (!isHexCorrect(text))
+        if (!isHexCorrect(text)) {
             throw IllegalArgumentException("Incorrect hexadecimal characters")
+        }
 
         val length = text.length
         val array = ByteArray(length / 2)
 
         for (i in 0 until length step 2) {
-            val hexByte: String = StringBuilder().append(text[i]).append(text[i+1]).toString()
+            val hexByte: String = StringBuilder().append(text[i]).append(text[i + 1]).toString()
             val result = (hexByte).toInt(16)
-            if (result > 127) array[i / 2] = (result - 256).toByte()
-            else array[i/2] = result.toByte()
+            if (result > 127) {
+                array[i / 2] = (result - 256).toByte()
+            } else {
+                array[i / 2] = result.toByte()
+            }
         }
 
         return array
@@ -57,7 +59,9 @@ object Converters {
 
     fun bytesToHex(bytes: ByteArray): String {
         val builder = StringBuilder()
-        for(byte in bytes) { builder.append(String.format("%02x",byte))}
+        for (byte in bytes) {
+            builder.append(String.format("%02x", byte))
+        }
         return builder.toString()
     }
 
@@ -151,7 +155,10 @@ object Converters {
         return result.toString()
     }
 
-    fun calculateDecimalValue(array: ByteArray, isBigEndian: Boolean) : Int {
+    fun calculateDecimalValue(
+        array: ByteArray,
+        isBigEndian: Boolean,
+    ): Int {
         val byteBasis = 256.0
         var value = 0
 
@@ -162,9 +169,7 @@ object Converters {
         return value
     }
 
-    fun getIntFromTwosComplement(value: Byte) : Int {
-        return if (value < 0) 256 - abs(value.toInt()) else value.toInt()
-    }
+    fun getIntFromTwosComplement(value: Byte): Int = if (value < 0) 256 - abs(value.toInt()) else value.toInt()
 
     // Gets value in decimal system for single byte
     fun getDecimalValue(b: Byte): String {
@@ -247,34 +252,38 @@ object Converters {
         return result
     }
 
-    fun convertStringTo(input: String, format: String?): Pair<ByteArray, Boolean> {
+    fun convertStringTo(
+        input: String,
+        format: String?,
+    ): Pair<ByteArray, Boolean> {
         if (TextUtils.isEmpty(input)) {
             return Pair(input.toByteArray(), true)
         }
-        val returnVal: ByteArray = when (format) {
-            "utf8s" -> convertToUTF8(input)
-            "utf16s" -> convertToUTF16(input)
-            "uint8" -> return convertToUint8(input)
-            "uint16" -> return convertToUint16(input)
-            "uint24" -> return convertToUint24(input)
-            "uint32" -> return convertToUint32(input)
-            "uint40" -> return convertToUint40(input)
-            "uint48" -> return convertToUint48(input)
-            "sint8" -> return convertToSint8(input)
-            "sint16" -> return convertToSint16(input)
-            "sint24" -> return convertToSint24(input)
-            "sint32" -> return convertToSint32(input)
-            "sint40" -> return convertToSint40(input)
-            "sint48" -> return convertToSint48(input)
-            "float32" -> return convertToFloat32(input)
-            "float64" -> return convertToFloat64(input)
-            else -> return Pair(input.toByteArray(), true)
-        }
+        val returnVal: ByteArray =
+            when (format) {
+                "utf8s" -> convertToUTF8(input)
+                "utf16s" -> convertToUTF16(input)
+                "uint8" -> return convertToUint8(input)
+                "uint16" -> return convertToUint16(input)
+                "uint24" -> return convertToUint24(input)
+                "uint32" -> return convertToUint32(input)
+                "uint40" -> return convertToUint40(input)
+                "uint48" -> return convertToUint48(input)
+                "sint8" -> return convertToSint8(input)
+                "sint16" -> return convertToSint16(input)
+                "sint24" -> return convertToSint24(input)
+                "sint32" -> return convertToSint32(input)
+                "sint40" -> return convertToSint40(input)
+                "sint48" -> return convertToSint48(input)
+                "float32" -> return convertToFloat32(input)
+                "float64" -> return convertToFloat64(input)
+                else -> return Pair(input.toByteArray(), true)
+            }
         return Pair(returnVal, true)
     }
 
-    fun convertToFloat32(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToFloat32(input: String): Pair<ByteArray, Boolean> =
+        try {
             val floatVal = input.toFloat()
             val intBits = Float.floatToIntBits(floatVal)
             val returnVal = ByteArray(4)
@@ -287,10 +296,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToFloat64(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToFloat64(input: String): Pair<ByteArray, Boolean> =
+        try {
             val floatVal = input.toDouble()
             val longBits = Double.doubleToLongBits(floatVal)
             val returnVal = ByteArray(8)
@@ -307,10 +315,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToSint8(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToSint8(input: String): Pair<ByteArray, Boolean> =
+        try {
             val value = input.toInt()
             val returnVal = ByteArray(1)
             returnVal[0] = (value and 0xFF).toByte()
@@ -320,10 +327,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToSint16(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToSint16(input: String): Pair<ByteArray, Boolean> =
+        try {
             val value = input.toInt()
             val returnVal = ByteArray(2)
             returnVal[0] = (value and 0xFF).toByte()
@@ -334,10 +340,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToSint24(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToSint24(input: String): Pair<ByteArray, Boolean> =
+        try {
             val value = input.toInt()
             val returnVal = ByteArray(3)
             returnVal[0] = (value and 0xFF).toByte()
@@ -349,10 +354,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToSint32(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToSint32(input: String): Pair<ByteArray, Boolean> =
+        try {
             val value = input.toLong()
             val returnVal = ByteArray(4)
             returnVal[0] = (value and 0xFF).toByte()
@@ -365,10 +369,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToSint40(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToSint40(input: String): Pair<ByteArray, Boolean> =
+        try {
             val value = input.toLong()
             val returnVal = ByteArray(5)
             returnVal[0] = (value and 0xFF).toByte()
@@ -382,10 +385,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToSint48(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToSint48(input: String): Pair<ByteArray, Boolean> =
+        try {
             val value = input.toLong()
             val returnVal = ByteArray(6)
             returnVal[0] = (value and 0xFF).toByte()
@@ -400,10 +402,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToUint8(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToUint8(input: String): Pair<ByteArray, Boolean> =
+        try {
             val value = input.toInt()
             val returnVal = ByteArray(1)
             returnVal[0] = (value and 0xFF).toByte()
@@ -413,10 +414,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToUint16(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToUint16(input: String): Pair<ByteArray, Boolean> =
+        try {
             val value = input.toInt()
             val returnVal = ByteArray(2)
             returnVal[0] = (value and 0xFF).toByte()
@@ -427,10 +427,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToUint24(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToUint24(input: String): Pair<ByteArray, Boolean> =
+        try {
             val value = input.toInt()
             val returnVal = ByteArray(3)
             returnVal[0] = (value and 0xFF).toByte()
@@ -442,10 +441,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToUint32(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToUint32(input: String): Pair<ByteArray, Boolean> =
+        try {
             val value = input.toLong()
             val returnVal = ByteArray(4)
             returnVal[0] = (value and 0xFF).toByte()
@@ -458,10 +456,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToUint40(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToUint40(input: String): Pair<ByteArray, Boolean> =
+        try {
             val value = input.toLong()
             val returnVal = ByteArray(5)
             returnVal[0] = (value and 0xFF).toByte()
@@ -475,10 +472,9 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
-    fun convertToUint48(input: String): Pair<ByteArray, Boolean> {
-        return try {
+    fun convertToUint48(input: String): Pair<ByteArray, Boolean> =
+        try {
             val value = input.toLong()
             val returnVal = ByteArray(6)
             returnVal[0] = (value and 0xFF).toByte()
@@ -493,7 +489,6 @@ object Converters {
             e.printStackTrace()
             Pair(input.toByteArray(), false)
         }
-    }
 
     fun convertToUTF8(input: String): ByteArray {
         val returnVal: ByteArray?
@@ -507,13 +502,15 @@ object Converters {
         return returnVal
     }
 
-    private fun isValueInRange(min: Int, max: Int, value: Int): Boolean {
-        return if (max > min) value in min..max else value in max..min
-    }
+    private fun isValueInRange(
+        min: Int,
+        max: Int,
+        value: Int,
+    ): Boolean = if (max > min) value in min..max else value in max..min
 
-    private fun isValueInRange(min: Long, max: Long, value: Long): Boolean {
-        return if (max > min) value in min..max else value in max..min
-    }
+    private fun isValueInRange(
+        min: Long,
+        max: Long,
+        value: Long,
+    ): Boolean = if (max > min) value in min..max else value in max..min
 }
-
-

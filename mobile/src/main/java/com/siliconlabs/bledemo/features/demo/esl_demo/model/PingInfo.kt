@@ -14,31 +14,38 @@ data class PingInfo(
     val ledIndex: Int,
 ) {
     companion object {
-        fun parse(characteristicData: ByteArray): PingInfo = characteristicData.let {
-            val eslId = it[0].toUByte().toInt()
-            val groupId = it[1].toUByte().toInt()
-            val tlvResponseBasicState = it[2].toInt()
+        fun parse(characteristicData: ByteArray): PingInfo =
+            characteristicData.let {
+                val eslId = it[0].toUByte().toInt()
+                val groupId = it[1].toUByte().toInt()
+                val tlvResponseBasicState = it[2].toInt()
 
-            val basicStateResponseData = if (tlvResponseBasicState == CORRECT_TLV_RESP_BASIC_STATE) {
-                BasicStateResponseData.parse(it.copyOfRange(3, it.indices.last))
-            } else BasicStateResponseData.parse(ByteArray(BasicStateResponseData.FIELDS_COUNT))
+                val basicStateResponseData =
+                    if (tlvResponseBasicState == CORRECT_TLV_RESP_BASIC_STATE) {
+                        BasicStateResponseData.parse(it.copyOfRange(3, it.indices.last))
+                    } else {
+                        BasicStateResponseData.parse(ByteArray(BasicStateResponseData.FIELDS_COUNT))
+                    }
 
-            val ledIndex = if (tlvResponseBasicState == CORRECT_TLV_RESP_BASIC_STATE) {
-                it.last().toInt()
-            } else 0
-            
-            return PingInfo(
-                eslId,
-                groupId,
-                tlvResponseBasicState,
-                basicStateResponseData.serviceNeeded,
-                basicStateResponseData.synchronized,
-                basicStateResponseData.activeLed,
-                basicStateResponseData.pendingLedUpdate,
-                basicStateResponseData.pendingDisplayUpdate,
-                ledIndex,
-            )
-        }
+                val ledIndex =
+                    if (tlvResponseBasicState == CORRECT_TLV_RESP_BASIC_STATE) {
+                        it.last().toInt()
+                    } else {
+                        0
+                    }
+
+                return PingInfo(
+                    eslId,
+                    groupId,
+                    tlvResponseBasicState,
+                    basicStateResponseData.serviceNeeded,
+                    basicStateResponseData.synchronized,
+                    basicStateResponseData.activeLed,
+                    basicStateResponseData.pendingLedUpdate,
+                    basicStateResponseData.pendingDisplayUpdate,
+                    ledIndex,
+                )
+            }
 
         const val CORRECT_TLV_RESP_BASIC_STATE = 0x10
     }

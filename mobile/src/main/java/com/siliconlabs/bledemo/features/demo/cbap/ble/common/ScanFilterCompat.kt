@@ -24,22 +24,31 @@ class ScanFilterCompat {
     var serviceDataUuid: ParcelUuid? = null
     var manufacturerId = -1
 
-    override fun toString(): String {
-        return ("BluetoothLeScanFilter [mDeviceName=" + deviceName + ", mDeviceAddress="
-                + deviceAddress
-                + ", mUuid=" + serviceUuid + ", mUuidMask=" + serviceUuidMask
-                + ", mServiceDataUuid=" + toString(serviceDataUuid) + ", mServiceData="
-                + serviceData?.contentToString() + ", mServiceDataMask="
-                + serviceDataMask?.contentToString() + ", mManufacturerId=" + manufacturerId
-                + ", mManufacturerData=" + manufacturerData?.contentToString()
-                + ", mManufacturerDataMask=" + manufacturerDataMask?.contentToString() + "]")
-    }
+    override fun toString(): String =
+        (
+            "BluetoothLeScanFilter [mDeviceName=" + deviceName + ", mDeviceAddress=" +
+                deviceAddress +
+                ", mUuid=" + serviceUuid + ", mUuidMask=" + serviceUuidMask +
+                ", mServiceDataUuid=" + toString(serviceDataUuid) + ", mServiceData=" +
+                serviceData?.contentToString() + ", mServiceDataMask=" +
+                serviceDataMask?.contentToString() + ", mManufacturerId=" + manufacturerId +
+                ", mManufacturerData=" + manufacturerData?.contentToString() +
+                ", mManufacturerDataMask=" + manufacturerDataMask?.contentToString() + "]"
+        )
 
-    override fun hashCode(): Int {
-        return hash(deviceName, deviceAddress, manufacturerId, manufacturerData,
-                manufacturerDataMask, serviceDataUuid, serviceData, serviceDataMask,
-                serviceUuid, serviceUuidMask)
-    }
+    override fun hashCode(): Int =
+        hash(
+            deviceName,
+            deviceAddress,
+            manufacturerId,
+            manufacturerData,
+            manufacturerDataMask,
+            serviceDataUuid,
+            serviceData,
+            serviceDataMask,
+            serviceUuid,
+            serviceUuidMask,
+        )
 
     override fun equals(obj: Any?): Boolean {
         if (this === obj) {
@@ -50,20 +59,22 @@ class ScanFilterCompat {
         }
         val other = obj
         return equals(deviceName, other.deviceName) &&
-                equals(deviceAddress, other.deviceAddress) &&
-                manufacturerId == other.manufacturerId &&
-                deepEquals(manufacturerData, other.manufacturerData) &&
-                deepEquals(manufacturerDataMask, other.manufacturerDataMask) &&
-                deepEquals(serviceDataUuid, other.serviceDataUuid) &&
-                deepEquals(serviceData, other.serviceData) &&
-                deepEquals(serviceDataMask, other.serviceDataMask) &&
-                equals(serviceUuid, other.serviceUuid) &&
-                equals(serviceUuidMask, other.serviceUuidMask)
+            equals(deviceAddress, other.deviceAddress) &&
+            manufacturerId == other.manufacturerId &&
+            deepEquals(manufacturerData, other.manufacturerData) &&
+            deepEquals(manufacturerDataMask, other.manufacturerDataMask) &&
+            deepEquals(serviceDataUuid, other.serviceDataUuid) &&
+            deepEquals(serviceData, other.serviceData) &&
+            deepEquals(serviceDataMask, other.serviceDataMask) &&
+            equals(serviceUuid, other.serviceUuid) &&
+            equals(serviceUuidMask, other.serviceUuidMask)
     }
 
     @TargetApi(Build.VERSION_CODES.LOLLIPOP)
     fun createScanFilter(): ScanFilter {
-        val builder = ScanFilter.Builder()
+        val builder =
+            ScanFilter
+                .Builder()
                 .setDeviceAddress(deviceAddress)
                 .setDeviceName(deviceName)
         if (serviceUuid != null) {
@@ -82,4 +93,3 @@ class ScanFilterCompat {
         return builder.build()
     }
 }
-

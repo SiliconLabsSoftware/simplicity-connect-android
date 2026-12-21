@@ -41,18 +41,18 @@ import com.siliconlabs.bledemo.features.demo.energyharvesting.presentation.Energ
 import com.siliconlabs.bledemo.features.demo.energyharvesting.ui.EnergyScreen
 import com.siliconlabs.bledemo.utils.AppUtil
 import dagger.hilt.android.AndroidEntryPoint
-import java.util.UUID
-import javax.inject.Inject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.util.UUID
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class EnergyHarvestingActivity :
     AppCompatActivity(),
     ActivityLogHost,
     EnergyHarvestingActivityLogListener {
-
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
 
     private lateinit var binding: ActivityEnergyHarvestingBinding
@@ -74,25 +74,29 @@ class EnergyHarvestingActivity :
     private var lastAdvertisementAtMs = 0L
     private var exitingAfterDisconnect = false
 
-    private val connection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-            val localBinder = binder as? EnergyHarvestingBluetoothService.LocalBinder
-            bleService = localBinder?.getService()
-            serviceBound = bleService != null
-            if (serviceBound) {
-                bleService?.start()
-                onEnergyHarvestingScanStarted()
-                startCollectors()
+    private val connection =
+        object : ServiceConnection {
+            override fun onServiceConnected(
+                name: ComponentName?,
+                binder: IBinder?,
+            ) {
+                val localBinder = binder as? EnergyHarvestingBluetoothService.LocalBinder
+                bleService = localBinder?.getService()
+                serviceBound = bleService != null
+                if (serviceBound) {
+                    bleService?.start()
+                    onEnergyHarvestingScanStarted()
+                    startCollectors()
+                }
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                serviceBound = false
+                bleService = null
+                scanningActive = false
+                refreshVisibleLogFragment()
             }
         }
-
-        override fun onServiceDisconnected(name: ComponentName?) {
-            serviceBound = false
-            bleService = null
-            scanningActive = false
-            refreshVisibleLogFragment()
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -112,10 +116,11 @@ class EnergyHarvestingActivity :
 
         voltageLogger = PersistentVoltageLogger(applicationContext)
         val repo = FakeEnergyRepository()
-        val vmFactory = EnergyVmFactory(
-            getDeviceStatus = GetDeviceStatusUseCase(repo),
-            voltageLogger = voltageLogger,
-        )
+        val vmFactory =
+            EnergyVmFactory(
+                getDeviceStatus = GetDeviceStatusUseCase(repo),
+                voltageLogger = voltageLogger,
+            )
         viewModel = ViewModelProvider(this, vmFactory)[EnergyViewModel::class.java]
 
         binding.energyComposeView.setContent {
@@ -129,9 +134,10 @@ class EnergyHarvestingActivity :
                         val scrollState = rememberScrollState()
                         EnergyScreen(
                             state = uiState,
-                            modifier = Modifier
-                                .padding(innerPadding)
-                                .verticalScroll(scrollState),
+                            modifier =
+                                Modifier
+                                    .padding(innerPadding)
+                                    .verticalScroll(scrollState),
                         )
                     }
                 }
@@ -149,34 +155,39 @@ class EnergyHarvestingActivity :
         refreshLogsButtonVisibility()
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun refreshLogsButtonVisibility() {
         findViewById<View>(R.id.showLogs).visibility = if (isLogVisible) View.GONE else View.VISIBLE
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@EnergyHarvestingActivity,
-                        binding.logFragmentContainer,
-                        this@EnergyHarvestingActivity,
-                    )
-                    return
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@EnergyHarvestingActivity,
+                            binding.logFragmentContainer,
+                            this@EnergyHarvestingActivity,
+                        )
+                        return
+                    }
+                    exitDemo()
                 }
-                exitDemo()
-            }
-        })
+            },
+        )
     }
 
     private fun exitDemo() {
@@ -278,7 +289,10 @@ class EnergyHarvestingActivity :
         refreshVisibleLogFragment()
     }
 
-    override fun onEnergyHarvestingDeviceFound(deviceAddress: String, deviceIdentifier: String?) {
+    override fun onEnergyHarvestingDeviceFound(
+        deviceAddress: String,
+        deviceIdentifier: String?,
+    ) {
         if (deviceFoundLogged) return
         beginSessionIfNeeded()
         val logKey = sessionLogKey ?: return
@@ -354,17 +368,18 @@ class EnergyHarvestingActivity :
                 ),
             )
         }
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.ENERGY_HARVESTING,
-            demoName = getString(R.string.energy_harvesting_demo_title),
-            deviceName = sessionDeviceLabel ?: getString(R.string.energy_harvesting_demo_title),
-            deviceAddress = logKey,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.ENERGY_HARVESTING,
+                demoName = getString(R.string.energy_harvesting_demo_title),
+                deviceName = sessionDeviceLabel ?: getString(R.string.energy_harvesting_demo_title),
+                deviceAddress = logKey,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
@@ -439,6 +454,7 @@ class EnergyHarvestingActivity :
         private const val END_REASON_USER_EXIT = "user_exit"
         private const val END_REASON_DESTROY = "activity_destroyed"
         private const val END_REASON_DEVICE_LOST = "device_lost"
+
         /** ~3x expected ~5s EH advertisement interval; covers reset / unplug only. */
         private const val DEVICE_PRESENCE_TIMEOUT_MS = 15_000L
     }

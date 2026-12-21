@@ -5,7 +5,6 @@ import java.util.Locale
 import kotlin.math.round
 
 object TemperatureMeasurementParser {
-
     data class ParsedTemperature(
         val celsius: Double,
         val fahrenheit: Double,
@@ -17,16 +16,18 @@ object TemperatureMeasurementParser {
         val isFahrenheit = flags and 0x01 != 0
         val temperature = Common.readFloat(bytes, 1, 3).toDouble()
         if (!temperature.isFinite()) return null
-        val celsius = if (isFahrenheit) {
-            TemperatureReading.fahrenheitToCelsius(temperature)
-        } else {
-            temperature
-        }
-        val fahrenheit = if (isFahrenheit) {
-            temperature
-        } else {
-            TemperatureReading.celsiusToFahrenheit(temperature)
-        }
+        val celsius =
+            if (isFahrenheit) {
+                TemperatureReading.fahrenheitToCelsius(temperature)
+            } else {
+                temperature
+            }
+        val fahrenheit =
+            if (isFahrenheit) {
+                temperature
+            } else {
+                TemperatureReading.celsiusToFahrenheit(temperature)
+            }
         return ParsedTemperature(celsius, fahrenheit)
     }
 
@@ -42,7 +43,5 @@ object TemperatureMeasurementParser {
         )
     }
 
-    private fun roundToTenth(value: Double): Double {
-        return round(value * 10) / 10
-    }
+    private fun roundToTenth(value: Double): Double = round(value * 10) / 10
 }

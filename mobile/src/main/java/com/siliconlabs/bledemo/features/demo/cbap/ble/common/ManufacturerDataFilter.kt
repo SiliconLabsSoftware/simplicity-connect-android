@@ -1,9 +1,9 @@
 package com.siliconlabs.bledemo.features.demo.cbap.ble.common
 
 data class ManufacturerDataFilter(
-        val id: Int,
-        val data: ByteArray,
-        val mask: ByteArray? = null
+    val id: Int,
+    val data: ByteArray,
+    val mask: ByteArray? = null,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -16,7 +16,9 @@ data class ManufacturerDataFilter(
         if (mask != null) {
             if (other.mask == null) return false
             if (!mask.contentEquals(other.mask)) return false
-        } else if (other.mask != null) return false
+        } else if (other.mask != null) {
+            return false
+        }
 
         return true
     }
@@ -28,4 +30,3 @@ data class ManufacturerDataFilter(
         return result
     }
 }
-

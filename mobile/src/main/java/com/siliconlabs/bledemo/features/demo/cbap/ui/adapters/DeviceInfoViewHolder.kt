@@ -7,12 +7,19 @@ import androidx.recyclerview.widget.RecyclerView
 import com.siliconlabs.bledemo.features.demo.cbap.ble.common.BluetoothDeviceInfo
 
 // Abstract ViewHolder for displaying Bluetooth device info in a RecyclerView
-abstract class DeviceInfoViewHolder(itemView: View?) : RecyclerView.ViewHolder(itemView!!), View.OnClickListener {
+abstract class DeviceInfoViewHolder(
+    itemView: View?,
+) : RecyclerView.ViewHolder(itemView!!),
+    View.OnClickListener {
     // Listener for item click events
     private var onClickListener: View.OnClickListener? = null
 
     // Bind device info data to the ViewHolder
-    abstract fun setData(info: BluetoothDeviceInfo, position: Int, size: Int)
+    abstract fun setData(
+        info: BluetoothDeviceInfo,
+        position: Int,
+        size: Int,
+    )
 
     // Handle click event and delegate to external listener
     override fun onClick(v: View) {
@@ -25,7 +32,9 @@ abstract class DeviceInfoViewHolder(itemView: View?) : RecyclerView.ViewHolder(i
     }
 
     // Generator for creating DeviceInfoViewHolder instances with a specific layout
-    abstract class Generator(private val layoutResId: Int) {
+    abstract class Generator(
+        private val layoutResId: Int,
+    ) {
         // Inflate layout and create a DeviceInfoViewHolder
         fun generate(parent: ViewGroup): DeviceInfoViewHolder {
             val li = LayoutInflater.from(parent.context)
@@ -37,4 +46,3 @@ abstract class DeviceInfoViewHolder(itemView: View?) : RecyclerView.ViewHolder(i
         abstract fun generate(itemView: View): DeviceInfoViewHolder
     }
 }
-

@@ -1,12 +1,9 @@
 package com.siliconlabs.bledemo.features.demo.cbap.ble.utils
 
 object StringUtils {
-
     const val HEX_VALUES = "0123456789abcdefABCDEF"
 
-    fun getStringWithoutWhitespaces(text: String): String {
-        return text.replace(" ".toRegex(), "")
-    }
+    fun getStringWithoutWhitespaces(text: String): String = text.replace(" ".toRegex(), "")
 
     fun getStringWithoutColons(text: String?): String {
         if (text == null || text == "") return ""
@@ -32,13 +29,9 @@ object StringUtils {
      * @param source byte array to make nonnull
      * @return the source byte array or an empty array if source was null
      */
-    fun nonnullOf(source: ByteArray?): ByteArray {
-        return source ?: ByteArray(0)
-    }
+    fun nonnullOf(source: ByteArray?): ByteArray = source ?: ByteArray(0)
 
-    fun ByteArray.asHexString(): String {
-        return this.asFormattedHexString(null)
-    }
+    fun ByteArray.asHexString(): String = this.asFormattedHexString(null)
 
     fun ByteArray.asFormattedHexString(separator: String?): String {
         var resultString = ""
@@ -55,4 +48,3 @@ object StringUtils {
         return hexString
     }
 }
-

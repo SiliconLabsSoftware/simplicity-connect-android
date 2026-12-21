@@ -13,7 +13,7 @@ enum class FindMyBatteryState {
     FULL,
     MEDIUM,
     LOW,
-    CRITICALLY_LOW
+    CRITICALLY_LOW,
 }
 
 enum class FindMyDetectionSource {
@@ -49,17 +49,14 @@ data class FindMyInfo(
     val rawPayloadHex: String? = null,
     val matchedServiceUuid: String? = null,
 ) {
-
     val hasManufacturerPayload: Boolean
         get() = detectionSource == FindMyDetectionSource.MANUFACTURER_PAYLOAD
 
     companion object {
         const val APPLE_COMPANY_ID = 0x004C
 
-        fun isFindMy(deviceInfo: BluetoothDeviceInfo): Boolean =
-            FindMyAdvertisementDecoder.isAppleFindMy(deviceInfo)
+        fun isFindMy(deviceInfo: BluetoothDeviceInfo): Boolean = FindMyAdvertisementDecoder.isAppleFindMy(deviceInfo)
 
-        fun from(deviceInfo: BluetoothDeviceInfo): FindMyInfo? =
-            FindMyAdvertisementDecoder.decodeAppleFindMy(deviceInfo)
+        fun from(deviceInfo: BluetoothDeviceInfo): FindMyInfo? = FindMyAdvertisementDecoder.decodeAppleFindMy(deviceInfo)
     }
 }

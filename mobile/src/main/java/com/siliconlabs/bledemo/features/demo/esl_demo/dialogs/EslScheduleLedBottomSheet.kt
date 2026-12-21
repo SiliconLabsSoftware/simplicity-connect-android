@@ -8,9 +8,9 @@ import android.widget.FrameLayout
 import androidx.core.os.bundleOf
 import androidx.fragment.app.setFragmentResult
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.google.android.material.R as MaterialR
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.databinding.BottomSheetEslScheduleLedBinding
+import com.google.android.material.R as MaterialR
 
 /**
  * Schedule LED sheet: Now / Delay… / At time… / Reset LED
@@ -18,7 +18,6 @@ import com.siliconlabs.bledemo.databinding.BottomSheetEslScheduleLedBinding
  * Supports tag (One-to-One) and group broadcast scopes.
  */
 class EslScheduleLedBottomSheet : BottomSheetDialogFragment() {
-
     private var _binding: BottomSheetEslScheduleLedBinding? = null
     private val binding get() = _binding!!
 
@@ -36,7 +35,10 @@ class EslScheduleLedBottomSheet : BottomSheetDialogFragment() {
         return binding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         val scope = arguments?.getString(ARG_SCOPE) ?: SCOPE_TAG
         val tagIndex = arguments?.getInt(ARG_TAG_INDEX, -1) ?: -1
@@ -74,7 +76,11 @@ class EslScheduleLedBottomSheet : BottomSheetDialogFragment() {
         }
     }
 
-    private fun deliver(scope: String, tagIndex: Int, action: String) {
+    private fun deliver(
+        scope: String,
+        tagIndex: Int,
+        action: String,
+    ) {
         setFragmentResult(
             REQUEST_KEY,
             bundleOf(
@@ -107,22 +113,22 @@ class EslScheduleLedBottomSheet : BottomSheetDialogFragment() {
         private const val ARG_TAG_INDEX = "tag_index"
         private const val ARG_SCOPE = "scope"
 
-        fun newInstance(tagIndex: Int): EslScheduleLedBottomSheet {
-            return EslScheduleLedBottomSheet().apply {
-                arguments = bundleOf(
-                    ARG_SCOPE to SCOPE_TAG,
-                    ARG_TAG_INDEX to tagIndex,
-                )
+        fun newInstance(tagIndex: Int): EslScheduleLedBottomSheet =
+            EslScheduleLedBottomSheet().apply {
+                arguments =
+                    bundleOf(
+                        ARG_SCOPE to SCOPE_TAG,
+                        ARG_TAG_INDEX to tagIndex,
+                    )
             }
-        }
 
-        fun newInstanceForGroup(): EslScheduleLedBottomSheet {
-            return EslScheduleLedBottomSheet().apply {
-                arguments = bundleOf(
-                    ARG_SCOPE to SCOPE_GROUP,
-                    ARG_TAG_INDEX to -1,
-                )
+        fun newInstanceForGroup(): EslScheduleLedBottomSheet =
+            EslScheduleLedBottomSheet().apply {
+                arguments =
+                    bundleOf(
+                        ARG_SCOPE to SCOPE_GROUP,
+                        ARG_TAG_INDEX to -1,
+                    )
             }
-        }
     }
 }

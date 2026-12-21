@@ -8,11 +8,11 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Typeface
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.graphics.Typeface
 import android.view.MenuItem
 import android.view.View
 import android.widget.TextView
@@ -42,11 +42,11 @@ import com.siliconlabs.bledemo.features.demo.cbap.ble.BleManager
 import com.siliconlabs.bledemo.features.demo.cbap.ble.cbap.CertificateImport
 import com.siliconlabs.bledemo.features.demo.cbap.ui.fragments.CertificateFragment
 import com.siliconlabs.bledemo.features.demo.cbap.ui.fragments.HomeFragment
+import com.siliconlabs.bledemo.features.demo.cbap.ui.viewmodel.CbapUiLog
 import com.siliconlabs.bledemo.features.demo.cbap.ui.viewmodel.CertType
 import com.siliconlabs.bledemo.features.demo.cbap.ui.viewmodel.CertificateItem
 import com.siliconlabs.bledemo.features.demo.cbap.ui.viewmodel.CertificateStore
 import com.siliconlabs.bledemo.features.demo.cbap.ui.viewmodel.CertificateViewModel
-import com.siliconlabs.bledemo.features.demo.cbap.ui.viewmodel.CbapUiLog
 import com.siliconlabs.bledemo.features.demo.cbap.ui.viewmodel.MainViewModel
 import com.siliconlabs.bledemo.features.demo.cbap.ui.views.BaseAlertDialog
 import com.siliconlabs.bledemo.features.demo.cbap.ui.views.BluetoothEnableBar
@@ -60,13 +60,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.util.UUID
 import javax.inject.Inject
-import timber.log.Timber
 
 @AndroidEntryPoint
 @SuppressLint("MissingPermission")
-class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionListening, ActivityLogHost {
+class CbapDemoActivity :
+    BaseActivity(),
+    SelectDeviceDialog.OnDeviceConnectionListening,
+    ActivityLogHost {
     // View binding for activity layout
     private lateinit var binding: ActivityCbapMainBinding
 
@@ -86,6 +89,7 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
     private var allowInitialCertificateRouting = false
 
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
 
     private lateinit var activityLogFormatter: CbapActivityLogFormatter
@@ -101,11 +105,12 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
      * Without re-prioritizing this callback, system back can pop [LogFragment]
      * via [androidx.fragment.app.FragmentManager.popBackStack] and leave demo content GONE.
      */
-    private val logOverlayBackCallback = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() {
-            hideLiveActivityLog()
+    private val logOverlayBackCallback =
+        object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                hideLiveActivityLog()
+            }
         }
-    }
 
     // Notification channel ID for pairing
     private val pairingChannelId = "PAIRING_CHANNEL"
@@ -231,16 +236,18 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
                         Timber.i("[CbapDemoActivity] Showing SelectDeviceDialog from shared flow")
                         val profilesInfo =
                             listOf(Pair(R.string.cbap_demo_title, R.string.cbap_plus_service_name))
-                        val selectDeviceDialog = SelectDeviceDialog.newDialog(
-                            R.string.cbap_dialog_cbap_title,
-                            R.string.cbap_dialog_cbap_description,
-                            profilesInfo
-                        )
-                        selectDeviceDialog.callback = object : SelectDeviceDialog.Callback {
-                            override fun onCancel() {
-                                mainViewModel.onScanDialogCancelled()
+                        val selectDeviceDialog =
+                            SelectDeviceDialog.newDialog(
+                                R.string.cbap_dialog_cbap_title,
+                                R.string.cbap_dialog_cbap_description,
+                                profilesInfo,
+                            )
+                        selectDeviceDialog.callback =
+                            object : SelectDeviceDialog.Callback {
+                                override fun onCancel() {
+                                    mainViewModel.onScanDialogCancelled()
+                                }
                             }
-                        }
                         selectDeviceDialog.show(supportFragmentManager, "show to connect")
                     }
                 }
@@ -267,36 +274,39 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
 
     private fun setupBackNavigation() {
         onBackPressedDispatcher.addCallback(this, logOverlayBackCallback)
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (consumeActivityLogBack()) return
-                val current =
-                    supportFragmentManager.findFragmentById(binding.fragmentContainer.id)
-                // Certificate back must return to CBAP Home even while advertising/connected.
-                // Do not treat it as "exit peripheral → Demo".
-                if (current is CertificateFragment) {
-                    handleCertificateBackPressed()
-                    return
-                }
-                if (mainViewModel.currentMode.value == MainViewModel.Mode.ADVERTISING) {
-                    val homeFragment = current as? HomeFragment
-
-                    homeFragment?.showPeripheralLoading()
-
-                    lifecycleScope.launch {
-                        delay(4000)
-                        homeFragment?.hidePeripheralLoading()
-                        exitToDemoScreen(END_REASON_CONNECTION_TIMEOUT)
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (consumeActivityLogBack()) return
+                    val current =
+                        supportFragmentManager.findFragmentById(binding.fragmentContainer.id)
+                    // Certificate back must return to CBAP Home even while advertising/connected.
+                    // Do not treat it as "exit peripheral → Demo".
+                    if (current is CertificateFragment) {
+                        handleCertificateBackPressed()
+                        return
                     }
-                    return
+                    if (mainViewModel.currentMode.value == MainViewModel.Mode.ADVERTISING) {
+                        val homeFragment = current as? HomeFragment
+
+                        homeFragment?.showPeripheralLoading()
+
+                        lifecycleScope.launch {
+                            delay(4000)
+                            homeFragment?.hidePeripheralLoading()
+                            exitToDemoScreen(END_REASON_CONNECTION_TIMEOUT)
+                        }
+                        return
+                    }
+                    if (supportFragmentManager.backStackEntryCount > 0) {
+                        supportFragmentManager.popBackStack()
+                        return
+                    }
+                    finishCbap(END_REASON_USER_EXIT)
                 }
-                if (supportFragmentManager.backStackEntryCount > 0) {
-                    supportFragmentManager.popBackStack()
-                    return
-                }
-                finishCbap(END_REASON_USER_EXIT)
-            }
-        })
+            },
+        )
     }
 
     /**
@@ -314,9 +324,10 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
             return
         }
         lifecycleScope.launch {
-            val error = withContext(Dispatchers.IO) {
-                CertificateImport.validateDefaultCertificates(this@CbapDemoActivity)
-            }
+            val error =
+                withContext(Dispatchers.IO) {
+                    CertificateImport.validateDefaultCertificates(this@CbapDemoActivity)
+                }
             if (error != null) {
                 showCertificateValidationErrorDialog(error)
                 return@launch
@@ -355,10 +366,9 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
         logOverlayBackCallback.isEnabled = true
     }
 
-    private fun findLiveLogFragment(): LogFragment? {
-        return supportFragmentManager
+    private fun findLiveLogFragment(): LogFragment? =
+        supportFragmentManager
             .findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment
-    }
 
     private fun syncUiAfterLogBackStackChange() {
         val logStillPresent = findLiveLogFragment() != null
@@ -391,7 +401,10 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
         observeCertificateAttachments()
     }
 
-    private fun seedActivityLogBucketMarkers(sessionId: String, bucket: CbapLogBucket) {
+    private fun seedActivityLogBucketMarkers(
+        sessionId: String,
+        bucket: CbapLogBucket,
+    ) {
         activityLogRepository.addCbapDemoStartedEntry(sessionId, bucket, sessionStartTime)
         activityLogRepository.addCbapSeedEntry(
             sessionId,
@@ -401,7 +414,10 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
         logAttachedCertificatesToActivityLog(sessionId, bucket)
     }
 
-    private fun logAttachedCertificatesToActivityLog(sessionId: String, bucket: CbapLogBucket) {
+    private fun logAttachedCertificatesToActivityLog(
+        sessionId: String,
+        bucket: CbapLogBucket,
+    ) {
         activityLogFormatter.attachedCertificatesEntries().forEach { entry ->
             activityLogRepository.addCbapSeedEntry(sessionId, bucket, entry)
         }
@@ -468,7 +484,10 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
         }
     }
 
-    private fun selectLogBucketTab(bucket: CbapLogBucket, selectedTab: TextView) {
+    private fun selectLogBucketTab(
+        bucket: CbapLogBucket,
+        selectedTab: TextView,
+    ) {
         selectedLogBucket = bucket
         setTabUnselected(binding.tvLogCentralTab)
         setTabUnselected(binding.tvLogPeripheralTab)
@@ -490,12 +509,11 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
             ?: Typeface.DEFAULT
     }
 
-    private fun bucketTabView(bucket: CbapLogBucket): TextView {
-        return when (bucket) {
+    private fun bucketTabView(bucket: CbapLogBucket): TextView =
+        when (bucket) {
             CbapLogBucket.CENTRAL -> binding.tvLogCentralTab
             CbapLogBucket.PERIPHERAL -> binding.tvLogPeripheralTab
         }
-    }
 
     private fun showActivityLog() {
         beginActivityLogSessionIfNeeded()
@@ -578,10 +596,11 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
             sessionArchived = true
             return
         }
-        val stopDescription = getString(
-            R.string.activity_log_demo_stopped_description,
-            activityLogFormatter.demoName(),
-        )
+        val stopDescription =
+            getString(
+                R.string.activity_log_demo_stopped_description,
+                activityLogFormatter.demoName(),
+            )
         CbapLogBucket.entries.forEach { bucket ->
             if (!activityLogRepository.hasCbapDemoStoppedEntry(sessionId, bucket)) {
                 activityLogRepository.addCbapDemoStoppedEntry(
@@ -591,23 +610,25 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
                 )
             }
         }
-        val deviceLabel = activityLogFormatter.deviceLabel(
-            centralAddresses = mainViewModel.connectedDevices.value.keys,
-            peripheralPeerAddress = mainViewModel.connectedCentral.value?.address,
-            wasAdvertising = mainViewModel.wasOrIsAdvertising(),
-        )
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.CBAP,
-            demoName = activityLogFormatter.demoName(),
-            deviceName = deviceLabel,
-            deviceAddress = "cbap:$sessionId",
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-            entries = activityLogRepository.buildCbapArchiveEntries(sessionId),
-        )
+        val deviceLabel =
+            activityLogFormatter.deviceLabel(
+                centralAddresses = mainViewModel.connectedDevices.value.keys,
+                peripheralPeerAddress = mainViewModel.connectedCentral.value?.address,
+                wasAdvertising = mainViewModel.wasOrIsAdvertising(),
+            )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.CBAP,
+                demoName = activityLogFormatter.demoName(),
+                deviceName = deviceLabel,
+                deviceAddress = "cbap:$sessionId",
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+                entries = activityLogRepository.buildCbapArchiveEntries(sessionId),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
@@ -627,22 +648,22 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
         }
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return if (item.itemId == android.R.id.home) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        if (item.itemId == android.R.id.home) {
             onBackPressedDispatcher.onBackPressed()
             true
         } else {
             super.onOptionsItemSelected(item)
         }
-    }
 
     override fun onResume() {
         Timber.i("[CbapDemoActivity] onResume")
         super.onResume()
-        if (!bleManager.isBluetoothCurrentlyEnabled())
+        if (!bleManager.isBluetoothCurrentlyEnabled()) {
             bluetoothEnableBar.show()
-        else
+        } else {
             bluetoothEnableBar.hide()
+        }
         updateLocationBanner()
         bleManager.registerReceivers()
     }
@@ -686,18 +707,22 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
      * In-screen passkey bar, same role as the iOS banner. The system pairing dialog
      * still appears on its own; dismiss only affects this bar.
      */
-    private fun showPasskey(code: String, deviceShortId: String? = null) {
+    private fun showPasskey(
+        code: String,
+        deviceShortId: String? = null,
+    ) {
         if (isFinishing || isDestroyed) return
         displayedPasskey = code
         binding.passkeyCode.text = if (deviceShortId != null) "$code ($deviceShortId)" else code
         binding.passkeyCopied.visibility = View.GONE
         binding.passkeyBar.visibility = View.VISIBLE
         binding.passkeyToolbarCopy.visibility = View.GONE
-        val title = if (deviceShortId != null) {
-            getString(R.string.cbap_passkey_toolbar_title, "$code ($deviceShortId)")
-        } else {
-            getString(R.string.cbap_passkey_toolbar_title, code)
-        }
+        val title =
+            if (deviceShortId != null) {
+                getString(R.string.cbap_passkey_toolbar_title, "$code ($deviceShortId)")
+            } else {
+                getString(R.string.cbap_passkey_toolbar_title, code)
+            }
         supportActionBar?.title = title
         binding.toolbar.title = title
         binding.passkeyCode.setOnClickListener(null)
@@ -717,9 +742,10 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
         val name = getString(R.string.cbap_pairing_channel_name)
         val descriptionText = getString(R.string.cbap_pairing_channel_desc)
         val importance = NotificationManager.IMPORTANCE_HIGH
-        val channel = NotificationChannel(pairingChannelId, name, importance).apply {
-            description = descriptionText
-        }
+        val channel =
+            NotificationChannel(pairingChannelId, name, importance).apply {
+                description = descriptionText
+            }
         val notificationManager: NotificationManager =
             getSystemService(NotificationManager::class.java)
         notificationManager.createNotificationChannel(channel)
@@ -764,6 +790,7 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
                 updateCertificateTile()
                 hideAddCertificateIcon()
             }
+
             else -> {
                 updateTitleHome()
                 showAddCertificateIcon()
@@ -786,9 +813,10 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
             return
         }
         lifecycleScope.launch {
-            val error = withContext(Dispatchers.IO) {
-                CertificateImport.validateDefaultCertificates(this@CbapDemoActivity)
-            }
+            val error =
+                withContext(Dispatchers.IO) {
+                    CertificateImport.validateDefaultCertificates(this@CbapDemoActivity)
+                }
             if (error != null) {
                 showCertificateAsRoot()
             } else {
@@ -802,7 +830,8 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
         if (supportFragmentManager.findFragmentById(binding.fragmentContainer.id) is CertificateFragment) {
             return
         }
-        supportFragmentManager.beginTransaction()
+        supportFragmentManager
+            .beginTransaction()
             .replace(binding.fragmentContainer.id, CertificateFragment())
             .addToBackStack(TAG_CERTIFICATE)
             .commit()
@@ -810,11 +839,12 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
 
     private fun showCertificatesNotConfirmedDialog() {
         val missing = CertificateStore.missingDefaultsDescription
-        val message = if (missing.isBlank()) {
-            getString(R.string.cbap_add_certificate_first)
-        } else {
-            getString(R.string.cbap_certificates_not_confirmed, missing)
-        }
+        val message =
+            if (missing.isBlank()) {
+                getString(R.string.cbap_add_certificate_first)
+            } else {
+                getString(R.string.cbap_certificates_not_confirmed, missing)
+            }
         BaseAlertDialog.showConfirm(
             context = this,
             title = getString(R.string.cbap_cert_tile),
@@ -845,7 +875,8 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
     }
 
     private fun showCertificateAsRoot() {
-        supportFragmentManager.beginTransaction()
+        supportFragmentManager
+            .beginTransaction()
             .replace(binding.fragmentContainer.id, CertificateFragment())
             .commit()
         supportFragmentManager.executePendingTransactions()
@@ -856,10 +887,11 @@ class CbapDemoActivity : BaseActivity(), SelectDeviceDialog.OnDeviceConnectionLi
         if (supportFragmentManager.backStackEntryCount > 0) {
             supportFragmentManager.popBackStackImmediate(
                 null,
-                FragmentManager.POP_BACK_STACK_INCLUSIVE
+                FragmentManager.POP_BACK_STACK_INCLUSIVE,
             )
         }
-        supportFragmentManager.beginTransaction()
+        supportFragmentManager
+            .beginTransaction()
             .replace(binding.fragmentContainer.id, HomeFragment())
             .commit()
         supportFragmentManager.executePendingTransactions()

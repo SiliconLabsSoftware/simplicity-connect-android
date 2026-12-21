@@ -27,41 +27,42 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import by.kirich1409.viewbindingdelegate.viewBinding
 import com.siliconlabs.bledemo.R
-import com.siliconlabs.bledemo.home_screen.adapters.ScannedDevicesAdapter
 import com.siliconlabs.bledemo.base.activities.BaseActivity
 import com.siliconlabs.bledemo.base.fragments.BaseDialogFragment
-import com.siliconlabs.bledemo.home_screen.viewmodels.SelectDeviceViewModel
 import com.siliconlabs.bledemo.bluetooth.ble.*
 import com.siliconlabs.bledemo.bluetooth.services.BluetoothService
 import com.siliconlabs.bledemo.bluetooth.services.BluetoothService.GattConnectType
+import com.siliconlabs.bledemo.databinding.DialogSelectDeviceBinding
 import com.siliconlabs.bledemo.features.demo.blinky.activities.BlinkyActivity
+import com.siliconlabs.bledemo.features.demo.channel_sounding.activities.ChannelSoundingActivity
+import com.siliconlabs.bledemo.features.demo.channel_sounding.dialogs.ReflectorPairingDialog
 import com.siliconlabs.bledemo.features.demo.connected_lighting.activities.ConnectedLightingActivity
+import com.siliconlabs.bledemo.features.demo.esl_demo.activities.EslDemoActivity
 import com.siliconlabs.bledemo.features.demo.health_thermometer.activities.HealthThermometerActivity
 import com.siliconlabs.bledemo.features.demo.throughput.activities.ThroughputActivity
 import com.siliconlabs.bledemo.features.demo.throughput.utils.PeripheralManager
 import com.siliconlabs.bledemo.features.demo.thunderboard_demos.base.models.ThunderBoardDevice
 import com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.blinky_thunderboard.activities.BlinkyThunderboardActivity
-import com.siliconlabs.bledemo.databinding.DialogSelectDeviceBinding
-import com.siliconlabs.bledemo.features.demo.channel_sounding.activities.ChannelSoundingActivity
-import com.siliconlabs.bledemo.features.demo.channel_sounding.dialogs.ReflectorPairingDialog
-import com.siliconlabs.bledemo.features.demo.esl_demo.activities.EslDemoActivity
 import com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.environment.activities.EnvironmentActivity
 import com.siliconlabs.bledemo.features.demo.thunderboard_demos.demos.motion.activities.MotionActivity
 import com.siliconlabs.bledemo.features.demo.wifi_commissioning.activities.WifiCommissioningActivity
 import com.siliconlabs.bledemo.features.iop_test.activities.IOPTestActivity
 import com.siliconlabs.bledemo.features.iop_test.models.IOPTest
 import com.siliconlabs.bledemo.home_screen.activities.MainActivity
+import com.siliconlabs.bledemo.home_screen.adapters.ScannedDevicesAdapter
+import com.siliconlabs.bledemo.home_screen.viewmodels.SelectDeviceViewModel
 import com.siliconlabs.bledemo.utils.CustomToastManager
 import timber.log.Timber
 
 @SuppressLint("MissingPermission")
 class SelectDeviceDialog(
-    private var bluetoothService: BluetoothService?
+    private var bluetoothService: BluetoothService?,
 ) : BaseDialogFragment(
-    hasCustomWidth = true,
-    isCanceledOnTouchOutside = true,
-), ScannedDevicesAdapter.DemoDeviceCallback, BluetoothService.ScanListener {
-
+        hasCustomWidth = true,
+        isCanceledOnTouchOutside = true,
+    ),
+    ScannedDevicesAdapter.DemoDeviceCallback,
+    BluetoothService.ScanListener {
     private val binding by viewBinding(DialogSelectDeviceBinding::bind)
     private lateinit var viewModel: SelectDeviceViewModel
 
@@ -77,104 +78,124 @@ class SelectDeviceDialog(
 
     private val handler = Handler(Looper.getMainLooper())
 
-    private val timeoutGattCallback = object : TimeoutGattCallback() {
-
-        override fun onTimeout() {
-            handleDisconnection(R.string.toast_connection_timed_out)
-        }
-
-        override fun onMaxRetriesExceeded(gatt: BluetoothGatt) {
-            handleDisconnection(R.string.connection_failed)
-        }
-
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            super.onConnectionStateChange(gatt, status, newState)
-
-            when (newState) {
-                BluetoothGatt.STATE_CONNECTED -> {
-                    if (status == BluetoothGatt.GATT_SUCCESS) handleSuccessfulConnection(gatt)
-                }
-
-                BluetoothGatt.STATE_DISCONNECTED -> {
-                    when (status) {
-                        133 -> showReconnectionMessage()
-                        else -> handleDisconnection(R.string.connection_failed)
-                    }
-                }
+    private val timeoutGattCallback =
+        object : TimeoutGattCallback() {
+            override fun onTimeout() {
+                handleDisconnection(R.string.toast_connection_timed_out)
             }
-        }
 
-        override fun onServicesDiscovered(gatt: BluetoothGatt?, status: Int) {
-            super.onServicesDiscovered(gatt, status)
-            gatt?.readCharacteristic(getModelNumberCharacteristic(gatt))
-        }
+            override fun onMaxRetriesExceeded(gatt: BluetoothGatt) {
+                handleDisconnection(R.string.connection_failed)
+            }
 
-        override fun onCharacteristicRead(
-            gatt: BluetoothGatt?,
-            characteristic: BluetoothGattCharacteristic?,
-            status: Int
-        ) {
-            super.onCharacteristicRead(gatt, characteristic, status)
-            if (characteristic?.uuid == GattCharacteristic.ModelNumberString.uuid) {
-                when (connectType) {
-                    GattConnectType.MOTION -> launchDemo(characteristic.getStringValue(0))
-                    GattConnectType.BLINKY -> {
-                        val model = characteristic.getStringValue(0)
-                        when {
-                            // iOS: non-4184 Dev Kit / Sense → Thunderboard IO Blinky
-                            // (BRD2601A/B, BRD2608A/B, BRD2602A/B, BRD4166A)
-                            model in ThunderBoardDevice.BLINKY_THUNDERBOARD_MODELS -> {
-                                connectType = GattConnectType.BLINKY_THUNDERBOARD
-                                cachedBoardType = model
-                                gatt?.readCharacteristic(getPowerSourceCharacteristic(gatt))
-                            }
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt,
+                status: Int,
+                newState: Int,
+            ) {
+                super.onConnectionStateChange(gatt, status, newState)
 
-                            // iOS: BRD4184A/B → classic Blinky with isThunderboard=true
-                            model == ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V1 ||
-                                model == ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V2 -> {
-                                launchDemo(model)
-                            }
+                when (newState) {
+                    BluetoothGatt.STATE_CONNECTED -> {
+                        if (status == BluetoothGatt.GATT_SUCCESS) handleSuccessfulConnection(gatt)
+                    }
 
-                            else -> {
-                                Timber.d(
-                                    "Blinky model %s — launching demo anyway",
-                                    model,
-                                )
-                                launchDemo(model)
-                            }
+                    BluetoothGatt.STATE_DISCONNECTED -> {
+                        when (status) {
+                            133 -> showReconnectionMessage()
+                            else -> handleDisconnection(R.string.connection_failed)
                         }
                     }
-
-                    else -> Unit
                 }
-            } else if (characteristic?.uuid == GattCharacteristic.PowerSource.uuid) {
-                launchDemo(
-                    cachedBoardType,
-                    characteristic.getIntValue(GattCharacteristic.PowerSource.format, 0)
-                )
+            }
+
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt?,
+                status: Int,
+            ) {
+                super.onServicesDiscovered(gatt, status)
+                gatt?.readCharacteristic(getModelNumberCharacteristic(gatt))
+            }
+
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt?,
+                characteristic: BluetoothGattCharacteristic?,
+                status: Int,
+            ) {
+                super.onCharacteristicRead(gatt, characteristic, status)
+                if (characteristic?.uuid == GattCharacteristic.ModelNumberString.uuid) {
+                    when (connectType) {
+                        GattConnectType.MOTION -> {
+                            launchDemo(characteristic.getStringValue(0))
+                        }
+
+                        GattConnectType.BLINKY -> {
+                            val model = characteristic.getStringValue(0)
+                            when {
+                                // iOS: non-4184 Dev Kit / Sense → Thunderboard IO Blinky
+                                // (BRD2601A/B, BRD2608A/B, BRD2602A/B, BRD4166A)
+                                model in ThunderBoardDevice.BLINKY_THUNDERBOARD_MODELS -> {
+                                    connectType = GattConnectType.BLINKY_THUNDERBOARD
+                                    cachedBoardType = model
+                                    gatt?.readCharacteristic(getPowerSourceCharacteristic(gatt))
+                                }
+
+                                // iOS: BRD4184A/B → classic Blinky with isThunderboard=true
+                                model == ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V1 ||
+                                    model == ThunderBoardDevice.THUNDERBOARD_MODEL_BLUE_V2 -> {
+                                    launchDemo(model)
+                                }
+
+                                else -> {
+                                    Timber.d(
+                                        "Blinky model %s — launching demo anyway",
+                                        model,
+                                    )
+                                    launchDemo(model)
+                                }
+                            }
+                        }
+
+                        else -> {
+                            Unit
+                        }
+                    }
+                } else if (characteristic?.uuid == GattCharacteristic.PowerSource.uuid) {
+                    launchDemo(
+                        cachedBoardType,
+                        characteristic.getIntValue(GattCharacteristic.PowerSource.format, 0),
+                    )
+                }
             }
         }
-    }
 
-    private fun getModelNumberCharacteristic(gatt: BluetoothGatt?): BluetoothGattCharacteristic? {
-        return gatt?.getService(GattService.DeviceInformation.number)
+    private fun getModelNumberCharacteristic(gatt: BluetoothGatt?): BluetoothGattCharacteristic? =
+        gatt
+            ?.getService(GattService.DeviceInformation.number)
             ?.getCharacteristic(GattCharacteristic.ModelNumberString.uuid)
-    }
 
-    private fun getPowerSourceCharacteristic(gatt: BluetoothGatt?): BluetoothGattCharacteristic? {
-        return gatt?.getService(GattService.PowerSource.number)
+    private fun getPowerSourceCharacteristic(gatt: BluetoothGatt?): BluetoothGattCharacteristic? =
+        gatt
+            ?.getService(GattService.PowerSource.number)
             ?.getCharacteristic(GattCharacteristic.PowerSource.uuid)
-    }
 
     private fun handleSuccessfulConnection(gatt: BluetoothGatt) {
         when (connectType) {
-            GattConnectType.MOTION -> setReadingDialogMsgAndDiscoverServices(gatt)
-            GattConnectType.BLINKY -> {
-                if (gatt.device.name.startsWith(getString(R.string.blinky_service_name))) launchDemo()
-                else setReadingDialogMsgAndDiscoverServices(gatt)
+            GattConnectType.MOTION -> {
+                setReadingDialogMsgAndDiscoverServices(gatt)
             }
 
-            else -> launchDemo()
+            GattConnectType.BLINKY -> {
+                if (gatt.device.name.startsWith(getString(R.string.blinky_service_name))) {
+                    launchDemo()
+                } else {
+                    setReadingDialogMsgAndDiscoverServices(gatt)
+                }
+            }
+
+            else -> {
+                launchDemo()
+            }
         }
         bluetoothService?.isNotificationEnabled = true
     }
@@ -189,7 +210,10 @@ class SelectDeviceDialog(
         }
     }
 
-    private fun launchDemo(boardType: String? = null, powerSource: Int? = null) {
+    private fun launchDemo(
+        boardType: String? = null,
+        powerSource: Int? = null,
+    ) {
         getIntent(connectType)?.let { intent ->
             boardType?.let { intent.putExtra(MODEL_TYPE_EXTRA, it) }
             powerSource?.let { intent.putExtra(POWER_SOURCE_EXTRA, it) }
@@ -210,7 +234,9 @@ class SelectDeviceDialog(
         }
     }
 
-    private fun handleDisconnection(@StringRes message: Int) {
+    private fun handleDisconnection(
+        @StringRes message: Int,
+    ) {
         viewModel.clearDevices()
         (activity as BaseActivity).apply {
             dismissModalDialog()
@@ -219,7 +245,6 @@ class SelectDeviceDialog(
         }
         bluetoothService?.isNotificationEnabled = true
     }
-
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -231,11 +256,12 @@ class SelectDeviceDialog(
 
         viewModel = ViewModelProvider(this)[SelectDeviceViewModel::class.java]
         val showProtocolIcon = arguments?.getBoolean(SHOW_PROTOCOL_ICON, false) ?: false
-        adapter = ScannedDevicesAdapter(
-            mutableListOf(),
-            this,
-            showProtocolIcon = showProtocolIcon,
-        ).also { it.setHasStableIds(true) }
+        adapter =
+            ScannedDevicesAdapter(
+                mutableListOf(),
+                this,
+                showProtocolIcon = showProtocolIcon,
+            ).also { it.setHasStableIds(true) }
 
         if (bluetoothService == null) {
             bluetoothService = (activity as MainActivity).bluetoothService
@@ -247,13 +273,14 @@ class SelectDeviceDialog(
             // Handle Reflector mode - show pairing dialog
             isReflectorMode -> {
                 dismiss()
-                val pairingDialog = ReflectorPairingDialog.newInstance(
-                    deviceAddress = deviceInfo.device.address,
-                    deviceName = deviceInfo.name
-                )
+                val pairingDialog =
+                    ReflectorPairingDialog.newInstance(
+                        deviceAddress = deviceInfo.device.address,
+                        deviceName = deviceInfo.name,
+                    )
                 pairingDialog.show(
                     (activity as MainActivity).supportFragmentManager,
-                    ReflectorPairingDialog.TAG
+                    ReflectorPairingDialog.TAG,
                 )
             }
 
@@ -270,7 +297,9 @@ class SelectDeviceDialog(
                 }
             }
 
-            else -> connect(deviceInfo)
+            else -> {
+                connect(deviceInfo)
+            }
         }
     }
 
@@ -293,7 +322,10 @@ class SelectDeviceDialog(
         }
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         binding.buttonCancel.setOnClickListener {
             dialog?.dismiss()
@@ -355,75 +387,101 @@ class SelectDeviceDialog(
     @SuppressLint("StringFormatInvalid")
     private fun initDemoDescription() {
         binding.dialogTextInfo.apply {
-            text = when (connectType) {
-                GattConnectType.THERMOMETER -> getString(
-                    R.string.soc_must_be_connected,
-                    getString(R.string.demo_firmware_name_health_thermometer)
-                )
-
-                GattConnectType.LIGHT -> getString(
-                    R.string.soc_must_be_connected,
-                    getString(R.string.demo_firmware_name_connected_lighting)
-                )
-
-                GattConnectType.RANGE_TEST -> getString(
-                    R.string.soc_must_be_connected,
-                    getString(R.string.demo_firmware_name_range_test)
-                )
-
-                GattConnectType.BLINKY -> getString(R.string.soc_blinky_must_be_connected)
-                GattConnectType.THROUGHPUT_TEST -> getString(
-                    R.string.soc_must_be_connected,
-                    getString(R.string.demo_firmware_name_throughput)
-                )
-
-                GattConnectType.MOTION -> getString(R.string.soc_thunderboard_must_be_connected)
-                GattConnectType.ENVIRONMENT -> getString(R.string.soc_thunderboard_must_be_connected)
-                GattConnectType.IOP_TEST -> getString(
-                    R.string.soc_must_be_connected,
-                    getString(R.string.demo_firmware_name_iop)
-                )
-
-                GattConnectType.WIFI_COMMISSIONING -> {
-                    spannedHtmlWithRedLinks(
-                        getString(R.string.soc_wifi_commissioning_must_be_connected)
-                    )
-                }
-
-                GattConnectType.ESL_DEMO -> getString(
-                    R.string.soc_must_be_connected,
-                    getString(R.string.demo_firmware_name_esl)
-                )
-
-                GattConnectType.DEV_KIT_SENSOR -> getString(
-                    R.string.demo_firmware_name_wifi_commission,
-                    getString(R.string.demo_firmware_name_esl)
-                )
-
-                GattConnectType.AWS_DEMO -> {
-                    getString(R.string.aws_iot_selection_ble_title)
-                }
-
-                GattConnectType.SMART_LOCK -> {
-                    getString(R.string.smart_lock_demo_dialog_select_dialog)
-                }
-
-                GattConnectType.CHANNEL_SOUNDING_DEMO -> {
-                    if (isReflectorMode) {
-                        getString(R.string.reflector_scan_dialog_description)
-                    } else {
+            text =
+                when (connectType) {
+                    GattConnectType.THERMOMETER -> {
                         getString(
-                            R.string.channel_sounding_demo_dialog_select_dialog,
-                            getString(R.string.channel_sounding_config_demo)
+                            R.string.soc_must_be_connected,
+                            getString(R.string.demo_firmware_name_health_thermometer),
                         )
+                    }
+
+                    GattConnectType.LIGHT -> {
+                        getString(
+                            R.string.soc_must_be_connected,
+                            getString(R.string.demo_firmware_name_connected_lighting),
+                        )
+                    }
+
+                    GattConnectType.RANGE_TEST -> {
+                        getString(
+                            R.string.soc_must_be_connected,
+                            getString(R.string.demo_firmware_name_range_test),
+                        )
+                    }
+
+                    GattConnectType.BLINKY -> {
+                        getString(R.string.soc_blinky_must_be_connected)
+                    }
+
+                    GattConnectType.THROUGHPUT_TEST -> {
+                        getString(
+                            R.string.soc_must_be_connected,
+                            getString(R.string.demo_firmware_name_throughput),
+                        )
+                    }
+
+                    GattConnectType.MOTION -> {
+                        getString(R.string.soc_thunderboard_must_be_connected)
+                    }
+
+                    GattConnectType.ENVIRONMENT -> {
+                        getString(R.string.soc_thunderboard_must_be_connected)
+                    }
+
+                    GattConnectType.IOP_TEST -> {
+                        getString(
+                            R.string.soc_must_be_connected,
+                            getString(R.string.demo_firmware_name_iop),
+                        )
+                    }
+
+                    GattConnectType.WIFI_COMMISSIONING -> {
+                        spannedHtmlWithRedLinks(
+                            getString(R.string.soc_wifi_commissioning_must_be_connected),
+                        )
+                    }
+
+                    GattConnectType.ESL_DEMO -> {
+                        getString(
+                            R.string.soc_must_be_connected,
+                            getString(R.string.demo_firmware_name_esl),
+                        )
+                    }
+
+                    GattConnectType.DEV_KIT_SENSOR -> {
+                        getString(
+                            R.string.demo_firmware_name_wifi_commission,
+                            getString(R.string.demo_firmware_name_esl),
+                        )
+                    }
+
+                    GattConnectType.AWS_DEMO -> {
+                        getString(R.string.aws_iot_selection_ble_title)
+                    }
+
+                    GattConnectType.SMART_LOCK -> {
+                        getString(R.string.smart_lock_demo_dialog_select_dialog)
+                    }
+
+                    GattConnectType.CHANNEL_SOUNDING_DEMO -> {
+                        if (isReflectorMode) {
+                            getString(R.string.reflector_scan_dialog_description)
+                        } else {
+                            getString(
+                                R.string.channel_sounding_demo_dialog_select_dialog,
+                                getString(R.string.channel_sounding_config_demo),
+                            )
+                        }
+                    }
+
+                    else -> {
+                        getString(R.string.empty_description)
                     }
                 }
 
-                else -> getString(R.string.empty_description)
-            }
-
-            if (connectType == GattConnectType.WIFI_COMMISSIONING
-                || connectType == GattConnectType.AWS_DEMO
+            if (connectType == GattConnectType.WIFI_COMMISSIONING ||
+                connectType == GattConnectType.AWS_DEMO
             ) {
                 movementMethod = LinkMovementMethod.getInstance() // react to clicking the link
             }
@@ -438,13 +496,12 @@ class SelectDeviceDialog(
         }
     }
 
-
     private fun startDiscovery() {
         viewModel.clearDevices() // Clear previous scan results before starting a new scan
         bluetoothService?.let {
             it.removeListener(this)
             it.addListener(this)
-            //it.startDiscovery(applyDemoFilters())
+            // it.startDiscovery(applyDemoFilters())
         }
         // Add a short delay before starting scan to allow BLE stack to recover
         handler.postDelayed({
@@ -475,17 +532,21 @@ class SelectDeviceDialog(
 
     private fun toggleRefreshInfoRunnable(isOn: Boolean) {
         handler.let {
-            if (isOn) it.postDelayed(updateScanInfoRunnable, SelectDeviceViewModel.SCANNED_DEVICE_LIST_UI_INTERVAL_MS)
-            else it.removeCallbacks(updateScanInfoRunnable)
+            if (isOn) {
+                it.postDelayed(updateScanInfoRunnable, SelectDeviceViewModel.SCANNED_DEVICE_LIST_UI_INTERVAL_MS)
+            } else {
+                it.removeCallbacks(updateScanInfoRunnable)
+            }
         }
     }
 
-    private val updateScanInfoRunnable = object : Runnable {
-        override fun run() {
-            adapter.updateList(viewModel.getScannedDevicesList().toMutableList())
-            handler.postDelayed(this, SelectDeviceViewModel.SCANNED_DEVICE_LIST_UI_INTERVAL_MS)
+    private val updateScanInfoRunnable =
+        object : Runnable {
+            override fun run() {
+                adapter.updateList(viewModel.getScannedDevicesList().toMutableList())
+                handler.postDelayed(this, SelectDeviceViewModel.SCANNED_DEVICE_LIST_UI_INTERVAL_MS)
+            }
         }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -500,99 +561,108 @@ class SelectDeviceDialog(
         }
     }
 
-    private fun applyDemoFilters() = buildList {
-        val manufacturerDataFilter = ManufacturerDataFilter(
-            id = 71,
-            data = byteArrayOf(2, 0),
-        )
+    private fun applyDemoFilters() =
+        buildList {
+            val manufacturerDataFilter =
+                ManufacturerDataFilter(
+                    id = 71,
+                    data = byteArrayOf(2, 0),
+                )
 
-        when (connectType) {
-            GattConnectType.CHANNEL_SOUNDING_DEMO -> {
-                if (isReflectorMode) {
-                    // Reflector mode: Filter for "Silabs Example" devices (CS Initiator / Door Lock)
-                    add(buildFilter(BuildFilterName.SILABS_EXAMPLE))
+            when (connectType) {
+                GattConnectType.CHANNEL_SOUNDING_DEMO -> {
+                    if (isReflectorMode) {
+                        // Reflector mode: Filter for "Silabs Example" devices (CS Initiator / Door Lock)
+                        add(buildFilter(BuildFilterName.SILABS_EXAMPLE))
+                    }
+                    // else: No filter for initiator mode - shows all CS Reflector devices
                 }
-                // else: No filter for initiator mode - shows all CS Reflector devices
-            }
 
-            GattConnectType.THERMOMETER -> {
-                add(buildFilter(GattService.HealthThermometer))
-            }
+                GattConnectType.THERMOMETER -> {
+                    add(buildFilter(GattService.HealthThermometer))
+                }
 
-            GattConnectType.LIGHT -> {
-                add(buildFilter(GattService.ProprietaryLightService))
-                add(buildFilter(GattService.ZigbeeLightService))
-                add(buildFilter(GattService.ConnectLightService))
-                add(buildFilter(GattService.ThreadLightService))
-                add(buildFilter(GattService.TheDMP))
-                add(buildFilter(GattService.TheAmazonSideWalk))
-            }
+                GattConnectType.LIGHT -> {
+                    add(buildFilter(GattService.ProprietaryLightService))
+                    add(buildFilter(GattService.ZigbeeLightService))
+                    add(buildFilter(GattService.ConnectLightService))
+                    add(buildFilter(GattService.ThreadLightService))
+                    add(buildFilter(GattService.TheDMP))
+                    add(buildFilter(GattService.TheAmazonSideWalk))
+                }
 
-            GattConnectType.RANGE_TEST -> {
-                add(buildFilter(GattService.RangeTestService))
-            }
+                GattConnectType.RANGE_TEST -> {
+                    add(buildFilter(GattService.RangeTestService))
+                }
 
             /*GattConnectType.BLINKY -> {
                 add(buildFilter(BuildFilterName.BLINKY))
                 add(buildFilter(manufacturerDataFilter))
             }*/
 
-            GattConnectType.THROUGHPUT_TEST -> {
-                add(buildFilter(BuildFilterName.THROUGHPUT_TEST))
+                GattConnectType.THROUGHPUT_TEST -> {
+                    add(buildFilter(BuildFilterName.THROUGHPUT_TEST))
+                }
+
+                GattConnectType.WIFI_COMMISSIONING -> {
+                    add(buildFilter(BuildFilterName.BLE_CONFIGURATOR))
+                }
+
+                GattConnectType.IOP_TEST -> {
+                    add(buildFilter(BuildFilterName.IOP_TEST))
+                    add(buildFilter(BuildFilterName.IOP_TEST_UPDATE))
+                    add(buildFilter(BuildFilterName.IOP_TEST_NO_1))
+                    add(buildFilter(BuildFilterName.IOP_TEST_NO_2))
+                }
+
+                GattConnectType.MOTION,
+                GattConnectType.ENVIRONMENT,
+                -> {
+                    add(buildFilter(manufacturerDataFilter))
+                }
+
+                GattConnectType.ESL_DEMO -> {
+                    add(buildFilter(GattService.EslDemoService))
+                }
+
+                GattConnectType.DEV_KIT_SENSOR -> {
+                    add(buildFilter(BuildFilterName.DEV_KIT_SENSOR))
+                }
+
+                GattConnectType.AWS_DEMO -> {
+                    add(buildFilter(BuildFilterName.BLE_CONFIGURATOR))
+                }
+
+                GattConnectType.SMART_LOCK -> {
+                    add(buildFilter(BuildFilterName.BLE_CONFIGURATOR))
+                }
+
+                else -> {
+                    Unit
+                }
             }
-
-            GattConnectType.WIFI_COMMISSIONING -> {
-                add(buildFilter(BuildFilterName.BLE_CONFIGURATOR))
-            }
-
-            GattConnectType.IOP_TEST -> {
-                add(buildFilter(BuildFilterName.IOP_TEST))
-                add(buildFilter(BuildFilterName.IOP_TEST_UPDATE))
-                add(buildFilter(BuildFilterName.IOP_TEST_NO_1))
-                add(buildFilter(BuildFilterName.IOP_TEST_NO_2))
-            }
-
-            GattConnectType.MOTION,
-            GattConnectType.ENVIRONMENT -> {
-                add(buildFilter(manufacturerDataFilter))
-            }
-
-            GattConnectType.ESL_DEMO -> {
-                add(buildFilter(GattService.EslDemoService))
-            }
-
-            GattConnectType.DEV_KIT_SENSOR -> {
-                add(buildFilter(BuildFilterName.DEV_KIT_SENSOR))
-            }
-
-            GattConnectType.AWS_DEMO -> {
-                add(buildFilter(BuildFilterName.BLE_CONFIGURATOR))
-            }
-
-            GattConnectType.SMART_LOCK -> {
-                add(buildFilter(BuildFilterName.BLE_CONFIGURATOR))
-            }
-
-
-
-            else -> Unit
         }
-    }
 
-    private fun buildFilter(name: BuildFilterName) = ScanFilter
-        .Builder().apply {
-            setDeviceName(name.value)
-        }.build()
+    private fun buildFilter(name: BuildFilterName) =
+        ScanFilter
+            .Builder()
+            .apply {
+                setDeviceName(name.value)
+            }.build()
 
-    private fun buildFilter(service: GattService) = ScanFilter
-        .Builder().apply {
-            setServiceUuid(ParcelUuid(service.number), ParcelUuid(GattService.UUID_MASK))
-        }.build()
+    private fun buildFilter(service: GattService) =
+        ScanFilter
+            .Builder()
+            .apply {
+                setServiceUuid(ParcelUuid(service.number), ParcelUuid(GattService.UUID_MASK))
+            }.build()
 
-    private fun buildFilter(manufacturerData: ManufacturerDataFilter) = ScanFilter
-        .Builder().apply {
-            manufacturerData.run { setManufacturerData(id, data, mask) }
-        }.build()
+    private fun buildFilter(manufacturerData: ManufacturerDataFilter) =
+        ScanFilter
+            .Builder()
+            .apply {
+                manufacturerData.run { setManufacturerData(id, data, mask) }
+            }.build()
 
     override fun onPause() {
         super.onPause()
@@ -617,31 +687,30 @@ class SelectDeviceDialog(
     }
 
     private fun getIntent(connectType: GattConnectType?): Intent? {
-        val clazz = when (connectType) {
-            GattConnectType.THERMOMETER -> HealthThermometerActivity::class.java
-            GattConnectType.LIGHT -> determineLightActivityClass()
-            GattConnectType.BLINKY -> BlinkyActivity::class.java
-            GattConnectType.BLINKY_THUNDERBOARD -> BlinkyThunderboardActivity::class.java
-            GattConnectType.THROUGHPUT_TEST -> ThroughputActivity::class.java
-            GattConnectType.WIFI_COMMISSIONING -> WifiCommissioningActivity::class.java
-            GattConnectType.IOP_TEST -> IOPTestActivity::class.java
-            GattConnectType.MOTION -> MotionActivity::class.java
-            GattConnectType.ENVIRONMENT -> EnvironmentActivity::class.java
-            GattConnectType.ESL_DEMO -> EslDemoActivity::class.java
-            GattConnectType.DEV_KIT_SENSOR -> WifiCommissioningActivity::class.java
-            GattConnectType.AWS_DEMO -> WifiCommissioningActivity::class.java
-            GattConnectType.SMART_LOCK -> WifiCommissioningActivity::class.java
-            GattConnectType.CHANNEL_SOUNDING_DEMO -> ChannelSoundingActivity::class.java
-
-
-            else -> null
-        }
+        val clazz =
+            when (connectType) {
+                GattConnectType.THERMOMETER -> HealthThermometerActivity::class.java
+                GattConnectType.LIGHT -> determineLightActivityClass()
+                GattConnectType.BLINKY -> BlinkyActivity::class.java
+                GattConnectType.BLINKY_THUNDERBOARD -> BlinkyThunderboardActivity::class.java
+                GattConnectType.THROUGHPUT_TEST -> ThroughputActivity::class.java
+                GattConnectType.WIFI_COMMISSIONING -> WifiCommissioningActivity::class.java
+                GattConnectType.IOP_TEST -> IOPTestActivity::class.java
+                GattConnectType.MOTION -> MotionActivity::class.java
+                GattConnectType.ENVIRONMENT -> EnvironmentActivity::class.java
+                GattConnectType.ESL_DEMO -> EslDemoActivity::class.java
+                GattConnectType.DEV_KIT_SENSOR -> WifiCommissioningActivity::class.java
+                GattConnectType.AWS_DEMO -> WifiCommissioningActivity::class.java
+                GattConnectType.SMART_LOCK -> WifiCommissioningActivity::class.java
+                GattConnectType.CHANNEL_SOUNDING_DEMO -> ChannelSoundingActivity::class.java
+                else -> null
+            }
         val intent = clazz?.let { Intent(activity, it) }
-        if (connectType == GattConnectType.WIFI_COMMISSIONING
-            || connectType == GattConnectType.DEV_KIT_SENSOR
-            || connectType == GattConnectType.AWS_DEMO
-            || connectType == GattConnectType.SMART_LOCK
-            || connectType == GattConnectType.LIGHT
+        if (connectType == GattConnectType.WIFI_COMMISSIONING ||
+            connectType == GattConnectType.DEV_KIT_SENSOR ||
+            connectType == GattConnectType.AWS_DEMO ||
+            connectType == GattConnectType.SMART_LOCK ||
+            connectType == GattConnectType.LIGHT
 
         ) {
             intent?.putExtra("connectType", connectType)
@@ -653,14 +722,19 @@ class SelectDeviceDialog(
     // Priority: TheDMP -> WifiCommissioningActivity; otherwise any listed lighting protocol -> ConnectedLightingActivity.
     private fun determineLightActivityClass(): Class<out Any>? {
         val uuids =
-            currentDeviceInfo?.scanInfo?.scanRecord?.serviceUuids?.map { it.uuid } ?: return null
-        val lightingServices = listOf(
-            GattService.ProprietaryLightService.number,
-            GattService.ConnectLightService.number,
-            GattService.ThreadLightService.number,
-            GattService.ZigbeeLightService.number,
-            GattService.TheAmazonSideWalk.number
-        )
+            currentDeviceInfo
+                ?.scanInfo
+                ?.scanRecord
+                ?.serviceUuids
+                ?.map { it.uuid } ?: return null
+        val lightingServices =
+            listOf(
+                GattService.ProprietaryLightService.number,
+                GattService.ConnectLightService.number,
+                GattService.ThreadLightService.number,
+                GattService.ZigbeeLightService.number,
+                GattService.TheAmazonSideWalk.number,
+            )
         // Prefer lighting protocol services if any are present
         if (uuids.any { it in lightingServices }) return ConnectedLightingActivity::class.java
         // Fall back to DMP only if no lighting protocol service was found
@@ -673,10 +747,9 @@ class SelectDeviceDialog(
         return uuids.any { it.uuid == GattService.TheDMP.number }
     }
 
-
-
     interface RangeTestCallback {
         fun onCancel()
+
         fun getBluetoothDeviceInfo(info: BluetoothDeviceInfo?)
     }
 
@@ -694,14 +767,13 @@ class SelectDeviceDialog(
     }
 
     override fun onDiscoveryTimeout() {
-        /* Scanning through this dialog is always indefinite. */
+        // Scanning through this dialog is always indefinite.
         CustomToastManager.show(requireContext(), "Discovery Timeout", 4000)
-
     }
 
     private class NoUnderlineUrlSpan(
         url: String,
-        private val linkColor: Int
+        private val linkColor: Int,
     ) : URLSpan(url) {
         override fun updateDrawState(ds: TextPaint) {
             super.updateDrawState(ds)
@@ -713,6 +785,7 @@ class SelectDeviceDialog(
     companion object {
         private const val CONN_TYPE_INFO = "_conn_type_info_"
         private const val IS_REFLECTOR_MODE = "_is_reflector_mode_"
+
         /** When true, device rows show protocol icon ([android.R.id.icon2]) and RSSI ([android.R.id.icon]). */
         private const val SHOW_PROTOCOL_ICON = "_show_protocol_icon_"
         const val CONNECTION_SUPPORTED = "connection_supported"
@@ -726,34 +799,33 @@ class SelectDeviceDialog(
             connectType: GattConnectType?,
             service: BluetoothService? = null,
             showProtocolIcon: Boolean = connectType == GattConnectType.LIGHT,
-        ): SelectDeviceDialog {
-            return SelectDeviceDialog(service).apply {
-                arguments = Bundle().apply {
-                    connectType?.let { putInt(CONN_TYPE_INFO, connectType.ordinal) }
-                    putBoolean(SHOW_PROTOCOL_ICON, showProtocolIcon)
-                }
+        ): SelectDeviceDialog =
+            SelectDeviceDialog(service).apply {
+                arguments =
+                    Bundle().apply {
+                        connectType?.let { putInt(CONN_TYPE_INFO, connectType.ordinal) }
+                        putBoolean(SHOW_PROTOCOL_ICON, showProtocolIcon)
+                    }
             }
-        }
 
         /**
          * Creates a new dialog for Reflector mode scanning.
          * Filters for "Silabs Example" devices and shows ReflectorPairingDialog on selection.
          */
-        fun newReflectorDialog(
-            service: BluetoothService? = null
-        ): SelectDeviceDialog {
-            return SelectDeviceDialog(service).apply {
-                arguments = Bundle().apply {
-                    putInt(CONN_TYPE_INFO, GattConnectType.CHANNEL_SOUNDING_DEMO.ordinal)
-                    putBoolean(IS_REFLECTOR_MODE, true)
-                    putBoolean(SHOW_PROTOCOL_ICON, false)
-                }
+        fun newReflectorDialog(service: BluetoothService? = null): SelectDeviceDialog =
+            SelectDeviceDialog(service).apply {
+                arguments =
+                    Bundle().apply {
+                        putInt(CONN_TYPE_INFO, GattConnectType.CHANNEL_SOUNDING_DEMO.ordinal)
+                        putBoolean(IS_REFLECTOR_MODE, true)
+                        putBoolean(SHOW_PROTOCOL_ICON, false)
+                    }
             }
-        }
-
     }
 
-    private enum class BuildFilterName(val value: String) {
+    private enum class BuildFilterName(
+        val value: String,
+    ) {
         BLINKY("Blinky Example"),
         THROUGHPUT_TEST("Throughput Test"),
         BLE_CONFIGURATOR("BLE_CONFIGURATOR"),
@@ -763,8 +835,6 @@ class SelectDeviceDialog(
         IOP_TEST_NO_2("IOP_Test_2"),
         DEV_KIT_SENSOR("WIFI_SENSOR"),
         CHANNEL_SOUNDING_TEST("CS RFLCT"),
-        SILABS_EXAMPLE("Silabs Example")
+        SILABS_EXAMPLE("Silabs Example"),
     }
 }
-
-

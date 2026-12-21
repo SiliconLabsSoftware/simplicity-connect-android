@@ -15,10 +15,8 @@ import com.siliconlabs.bledemo.features.scan.browser.activities.DeviceServicesAc
 import com.siliconlabs.bledemo.utils.BLEUtils
 import com.siliconlabs.bledemo.utils.Notifications
 
-
 @SuppressLint("MissingPermission")
 class RemoteServicesFragment : ServicesFragment() {
-
     override val isRemote: Boolean = true
 
     private var onScrollChangeListener: View.OnScrollChangeListener? = null
@@ -32,7 +30,10 @@ class RemoteServicesFragment : ServicesFragment() {
 
     override var services: List<BluetoothGattService> = bluetoothGatt?.services.orEmpty()
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         onScrollChangeListener?.let { binding.swipeRefreshContainer.setOnScrollChangeListener(it) }
     }
@@ -54,24 +55,25 @@ class RemoteServicesFragment : ServicesFragment() {
     fun toggleNotifications(
         bluetoothGattCharacteristic: BluetoothGattCharacteristic,
         notifyPropertyContainer: PropertyContainerBinding?,
-        indicatePropertyContainer: PropertyContainerBinding?
+        indicatePropertyContainer: PropertyContainerBinding?,
     ) {
-
         var notificationsEnabled = currentWriteReadFragment?.notificationsEnabled ?: return
-        val requestedSubscription = if (notificationsEnabled) {
-            Notifications.DISABLED
-        } else {
-            Notifications.NOTIFY
-        }
+        val requestedSubscription =
+            if (notificationsEnabled) {
+                Notifications.DISABLED
+            } else {
+                Notifications.NOTIFY
+            }
         (activity as? DeviceServicesActivity)?.logActivityLogDescriptorSubscriptionRequest(
             bluetoothGattCharacteristic,
             requestedSubscription,
         )
-        val isNewStateSubmittedCorrectly = BLEUtils.setNotificationForCharacteristic(
-            bluetoothGatt ?: return,
-            bluetoothGattCharacteristic,
-            requestedSubscription,
-        )
+        val isNewStateSubmittedCorrectly =
+            BLEUtils.setNotificationForCharacteristic(
+                bluetoothGatt ?: return,
+                bluetoothGattCharacteristic,
+                requestedSubscription,
+            )
 
         if (isNewStateSubmittedCorrectly) {
             notificationsEnabled = !notificationsEnabled
@@ -87,25 +89,27 @@ class RemoteServicesFragment : ServicesFragment() {
     }
 
     fun toggleIndications(
-            bluetoothGattCharacteristic: BluetoothGattCharacteristic,
-            indicatePropertyContainer: PropertyContainerBinding?,
-            notifyPropertyContainer: PropertyContainerBinding?
+        bluetoothGattCharacteristic: BluetoothGattCharacteristic,
+        indicatePropertyContainer: PropertyContainerBinding?,
+        notifyPropertyContainer: PropertyContainerBinding?,
     ) {
         var indicationsEnabled = currentWriteReadFragment?.indicationsEnabled!!
-        val requestedSubscription = if (indicationsEnabled) {
-            Notifications.DISABLED
-        } else {
-            Notifications.INDICATE
-        }
+        val requestedSubscription =
+            if (indicationsEnabled) {
+                Notifications.DISABLED
+            } else {
+                Notifications.INDICATE
+            }
         (activity as? DeviceServicesActivity)?.logActivityLogDescriptorSubscriptionRequest(
             bluetoothGattCharacteristic,
             requestedSubscription,
         )
-        val isNewStateSubmittedCorrectly = BLEUtils.setNotificationForCharacteristic(
+        val isNewStateSubmittedCorrectly =
+            BLEUtils.setNotificationForCharacteristic(
                 bluetoothGatt ?: return,
                 bluetoothGattCharacteristic,
                 requestedSubscription,
-        )
+            )
 
         if (isNewStateSubmittedCorrectly) {
             indicationsEnabled = !indicationsEnabled
@@ -120,18 +124,34 @@ class RemoteServicesFragment : ServicesFragment() {
         updatePropertyView(notifyPropertyContainer, isEnabled = false)
     }
 
-    private fun updatePropertyView(container: PropertyContainerBinding?, isEnabled: Boolean) {
+    private fun updatePropertyView(
+        container: PropertyContainerBinding?,
+        isEnabled: Boolean,
+    ) {
         container?.apply {
-            propertyText.setTextColor(ContextCompat.getColor(requireContext(),
-                    if (isEnabled) R.color.silabs_redtheme_primary_color
-                    else R.color.silabs_black)
+            propertyText.setTextColor(
+                ContextCompat.getColor(
+                    requireContext(),
+                    if (isEnabled) {
+                        R.color.silabs_redtheme_primary_color
+                    } else {
+                        R.color.silabs_black
+                    },
+                ),
             )
             ImageViewCompat.setImageTintList(
-                    propertyIcon, ColorStateList.valueOf(ContextCompat.getColor(requireContext(),
-                        if (isEnabled) R.color.silabs_redtheme_primary_color
-                        else R.color.silabs_dark_gray_icon
-            )))
+                propertyIcon,
+                ColorStateList.valueOf(
+                    ContextCompat.getColor(
+                        requireContext(),
+                        if (isEnabled) {
+                            R.color.silabs_redtheme_primary_color
+                        } else {
+                            R.color.silabs_dark_gray_icon
+                        },
+                    ),
+                ),
+            )
         }
     }
-
 }

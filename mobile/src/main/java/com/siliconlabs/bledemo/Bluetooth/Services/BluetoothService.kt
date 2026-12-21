@@ -78,19 +78,19 @@ import java.util.UUID
 @SuppressWarnings("LogNotTimber")
 @SuppressLint("MissingPermission")
 class BluetoothService : LocalService<BluetoothService>() {
-
     var bluetoothContext: Context? = null
 
     companion object {
         private const val RECONNECTION_RETRIES = 3
         private const val RECONNECTION_DELAY =
-            1000L //connection drops after ~ 4s when reconnecting without delay
+            1000L // connection drops after ~ 4s when reconnecting without delay
         private const val CONNECTION_TIMEOUT = 20000L
         private const val RSSI_UPDATE_FREQUENCY = 2000L
         private const val REFRESH_SERVICES_DELAY = 500L // give device time refresh cache
 
         const val ACTION_SHOW_BOND_LOSS_DIALOG =
             "com.siliconlabs.bledemo.action.SHOW_BOND_LOSS_DIALOG"
+
         // GATT-server debug notification (disabled) — companion symbols for restore:
         // private const val ACTION_GATT_SERVER_DEBUG_CONNECTION =
         //     "com.siliconlabs.bledemo.action.GATT_SERVER_DEBUG_CONNECTION"
@@ -100,15 +100,16 @@ class BluetoothService : LocalService<BluetoothService>() {
         // private const val GATT_SERVER_DEBUG_CONNECTION_REQUEST_CODE = 888
         // private const val GATT_SERVER_OPEN_CONNECTION_REQUEST_CODE = 777
         private const val NOTIFICATION_ID = 999
+
         // private const val CHANNEL_ID = "DEBUG_CONNECTION_CHANNEL"
         const val EXTRA_BLUETOOTH_DEVICE = "EXTRA_BLUETOOTH_DEVICE"
         const val EXTRA_DEVICE_ADDRESS = "EXTRA_DEVICE_ADDRESS"
     }
 
-    abstract class Binding(context: Context) : LocalService.Binding<BluetoothService>(context) {
-        override fun getServiceClass(): Class<BluetoothService> {
-            return BluetoothService::class.java
-        }
+    abstract class Binding(
+        context: Context,
+    ) : LocalService.Binding<BluetoothService>(context) {
+        override fun getServiceClass(): Class<BluetoothService> = BluetoothService::class.java
     }
 
     enum class GattConnectType {
@@ -133,14 +134,13 @@ class BluetoothService : LocalService<BluetoothService>() {
         CHANNEL_SOUNDING_DEMO,
         ENERGY_HARVESTING_DEMO,
         CBAP_CPMS_DEMO,
-        NOTHING
+        NOTHING,
     }
 
     interface ScanListener {
-
         /**
          * Called when a new scan result has been obtained. There can be two different sources for
-         * this: BleScanCallback or BluetoothScanCallback. Result is filled with informations
+         * this: BleScanCallback or BluetoothScanCallback. Result is filled with information
          * contained in those callbacks.
          *
          * @param scanResult    Data obtained through bluetooth scanner.
@@ -156,11 +156,13 @@ class BluetoothService : LocalService<BluetoothService>() {
          * Called when scanning ended due to timeout set in app's settings
          */
         fun onDiscoveryTimeout()
-
     }
 
     fun interface GattDisconnectListener {
-        fun onGattDisconnected(deviceAddress: String, status: Int)
+        fun onGattDisconnected(
+            deviceAddress: String,
+            status: Int,
+        )
     }
 
     private val scanReceiver: BroadcastReceiver = BluetoothScanCallback(this)
@@ -195,42 +197,48 @@ class BluetoothService : LocalService<BluetoothService>() {
 
     var isNotificationEnabled = true
 
-    private val rssiUpdateRunnable = object : Runnable {
-        override fun run() {
-            synchronized(activeConnections) {
-                activeConnections.values.forEach {
-                    if (it.connection.hasRssiUpdates) {
-                        it.connection.gatt?.readRemoteRssi()
+    private val rssiUpdateRunnable =
+        object : Runnable {
+            override fun run() {
+                synchronized(activeConnections) {
+                    activeConnections.values.forEach {
+                        if (it.connection.hasRssiUpdates) {
+                            it.connection.gatt?.readRemoteRssi()
+                        }
                     }
                 }
+                handler.postDelayed(this, RSSI_UPDATE_FREQUENCY)
             }
-            handler.postDelayed(this, RSSI_UPDATE_FREQUENCY)
         }
-    }
 
-    private val connectionTimeoutRunnable = Runnable {
-        connectedGatt?.let { gatt ->
-            addDeviceLog(TimeoutLog(gatt))
-            gatt.disconnect()
-            reconnectionRunnable?.let { handler.removeCallbacks(it) }
-            reconnectionRunnable = null
-            extraGattCallback?.onTimeout()
-            retryAttempts = 0
+    private val connectionTimeoutRunnable =
+        Runnable {
+            connectedGatt?.let { gatt ->
+                addDeviceLog(TimeoutLog(gatt))
+                gatt.disconnect()
+                reconnectionRunnable?.let { handler.removeCallbacks(it) }
+                reconnectionRunnable = null
+                extraGattCallback?.onTimeout()
+                retryAttempts = 0
+            }
         }
-    }
 
-    private val scanTimeoutRunnable = Runnable {
-        stopDiscovery()
-        scanListeners.onDiscoveryTimeout()
-        val intent = Intent(ACTION_SHOW_CUSTOM_TOAST).apply {
-            putExtra(EXTRA_TOAST_MESSAGE, getString(R.string.toast_scan_timeout))
+    private val scanTimeoutRunnable =
+        Runnable {
+            stopDiscovery()
+            scanListeners.onDiscoveryTimeout()
+            val intent =
+                Intent(ACTION_SHOW_CUSTOM_TOAST).apply {
+                    putExtra(EXTRA_TOAST_MESSAGE, getString(R.string.toast_scan_timeout))
+                }
+            LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
         }
-        LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
-    }
 
     private var reconnectionRunnable: ReconnectionRunnable? = null
 
-    inner class ReconnectionRunnable(val connection: GattConnection) : Runnable {
+    inner class ReconnectionRunnable(
+        val connection: GattConnection,
+    ) : Runnable {
         override fun run() {
             connection.gatt?.let {
                 connectGatt(it.device, connection.hasRssiUpdates, null, true)
@@ -263,10 +271,11 @@ class BluetoothService : LocalService<BluetoothService>() {
         // GATT-server debug notification (disabled): registerGattServerReceiver()
         initGattServer()
         // Register for KEY_MISSING and ENCRYPTION_CHANGE intents
-        val filter = IntentFilter().apply {
-            addAction("android.bluetooth.device.action.KEY_MISSING")
-            addAction("android.bluetooth.device.action.ENCRYPTION_CHANGE")
-        }
+        val filter =
+            IntentFilter().apply {
+                addAction("android.bluetooth.device.action.KEY_MISSING")
+                addAction("android.bluetooth.device.action.ENCRYPTION_CHANGE")
+            }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(keyMissingAndEncryptionChangeReceiver, filter, RECEIVER_NOT_EXPORTED)
         } else {
@@ -284,54 +293,61 @@ class BluetoothService : LocalService<BluetoothService>() {
 
     interface ServicesStateListener {
         fun onBluetoothStateChanged(isOn: Boolean)
+
         fun onLocationStateChanged(isOn: Boolean)
+
         fun onNotificationStateChanged(isOn: Boolean)
     }
 
-    private val bluetoothReceiver: BroadcastReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val action = intent.action
-            bluetoothContext = context
-            if (action == BluetoothAdapter.ACTION_STATE_CHANGED) {
-                val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
-                when (state) {
-                    BluetoothAdapter.STATE_ON -> {
-                        initGattServer()
-                        servicesStateListener?.onBluetoothStateChanged(true)
-                    }
+    private val bluetoothReceiver: BroadcastReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                val action = intent.action
+                bluetoothContext = context
+                if (action == BluetoothAdapter.ACTION_STATE_CHANGED) {
+                    val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                    when (state) {
+                        BluetoothAdapter.STATE_ON -> {
+                            initGattServer()
+                            servicesStateListener?.onBluetoothStateChanged(true)
+                        }
 
-                    BluetoothAdapter.STATE_OFF -> {
+                        BluetoothAdapter.STATE_OFF -> {
                         /* All connections are terminated and closed already by system at this
                         point. Only clearing model is necessary for UI purposes. */
-                        activeConnections.clear()
-                        servicesStateListener?.onBluetoothStateChanged(false)
+                            activeConnections.clear()
+                            servicesStateListener?.onBluetoothStateChanged(false)
+                        }
                     }
                 }
             }
         }
-    }
 
-    private val locationReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent?) {
-            val locationManager = context.getSystemService(LOCATION_SERVICE) as LocationManager
-            if (intent?.action == LocationManager.PROVIDERS_CHANGED_ACTION) {
-                val state = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
-                servicesStateListener?.onLocationStateChanged(state)
+    private val locationReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent?,
+            ) {
+                val locationManager = context.getSystemService(LOCATION_SERVICE) as LocationManager
+                if (intent?.action == LocationManager.PROVIDERS_CHANGED_ACTION) {
+                    val state = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                    servicesStateListener?.onLocationStateChanged(state)
+                }
             }
         }
-    }
 
-    fun isBluetoothOn() =
-        BluetoothAdapter.getDefaultAdapter() != null && BluetoothAdapter.getDefaultAdapter().isEnabled
+    fun isBluetoothOn() = BluetoothAdapter.getDefaultAdapter() != null && BluetoothAdapter.getDefaultAdapter().isEnabled
 
     fun isLocationOn(): Boolean {
         val locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         return LocationManagerCompat.isLocationEnabled(locationManager)
     }
 
-    fun areNotificationOn(): Boolean {
-        return (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled()
-    }
+    fun areNotificationOn(): Boolean = (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled()
 
     fun initGattServer() {
         if (bluetoothGattServer == null && bluetoothAdapter?.isEnabled == true && areBluetoothPermissionsEnabled) {
@@ -449,7 +465,6 @@ class BluetoothService : LocalService<BluetoothService>() {
         }
     }
 
-
     /*fun startDiscovery(filters: List<ScanFilter>, timeoutInSeconds: Int? = null) {
         bluetoothAdapter?.let { adapter ->
             if (useBLE) {
@@ -518,7 +533,10 @@ class BluetoothService : LocalService<BluetoothService>() {
         } ?: onDiscoveryFailed(ScanError.BluetoothAdapterUnavailable)
     }*/
 
-    fun startDiscovery(filters: List<ScanFilter>, timeoutInSeconds: Int? = null) {
+    fun startDiscovery(
+        filters: List<ScanFilter>,
+        timeoutInSeconds: Int? = null,
+    ) {
         // Runtime permission guard (Android 12+). Prevent SecurityException and provide user feedback.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
@@ -527,24 +545,26 @@ class BluetoothService : LocalService<BluetoothService>() {
                 return
             }
         }
-         val skipFastScan = when (BLEUtils.GATT_DEVICE_SELECTED) {
-            GattConnectType.IOP_TEST,
-            GattConnectType.THERMOMETER,
-            GattConnectType.LIGHT,
-            GattConnectType.RANGE_TEST,
-            GattConnectType.BLINKY,
-            GattConnectType.THROUGHPUT_TEST,
-            GattConnectType.MOTION,
-            GattConnectType.ENVIRONMENT,
-            GattConnectType.WIFI_COMMISSIONING,
-            GattConnectType.ESL_DEMO,
-            GattConnectType.DEV_KIT_SENSOR,
-            GattConnectType.AWS_DEMO,
-            GattConnectType.SMART_LOCK,
-            GattConnectType.CHANNEL_SOUNDING_DEMO -> true
+        val skipFastScan =
+            when (BLEUtils.GATT_DEVICE_SELECTED) {
+                GattConnectType.IOP_TEST,
+                GattConnectType.THERMOMETER,
+                GattConnectType.LIGHT,
+                GattConnectType.RANGE_TEST,
+                GattConnectType.BLINKY,
+                GattConnectType.THROUGHPUT_TEST,
+                GattConnectType.MOTION,
+                GattConnectType.ENVIRONMENT,
+                GattConnectType.WIFI_COMMISSIONING,
+                GattConnectType.ESL_DEMO,
+                GattConnectType.DEV_KIT_SENSOR,
+                GattConnectType.AWS_DEMO,
+                GattConnectType.SMART_LOCK,
+                GattConnectType.CHANNEL_SOUNDING_DEMO,
+                -> true
 
-            else -> false
-        }
+                else -> false
+            }
         if (skipFastScan) {
             startDiscoveryForDemoTiles(filters, timeoutInSeconds)
         } else {
@@ -552,15 +572,17 @@ class BluetoothService : LocalService<BluetoothService>() {
                 if (useBLE) {
                     // --- Fast scan for 3 seconds with reportDelay = 0L to detect extended advertisers ---
                     val fastScanCallback = BleScanCallback(this)
-                    val fastScanSettings = ScanSettings.Builder()
-                        .setLegacy(false)
-                        .setReportDelay(0L)
-                        .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-                        .build()
+                    val fastScanSettings =
+                        ScanSettings
+                            .Builder()
+                            .setLegacy(false)
+                            .setReportDelay(0L)
+                            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                            .build()
                     adapter.bluetoothLeScanner?.startScan(
                         filters,
                         fastScanSettings,
-                        fastScanCallback
+                        fastScanCallback,
                     )
                         ?: onDiscoveryFailed(ScanError.LeScannerUnavailable)
 
@@ -568,11 +590,13 @@ class BluetoothService : LocalService<BluetoothService>() {
                         adapter.bluetoothLeScanner?.stopScan(fastScanCallback)
                         // --- Start original scan after fast scan ---
                         bleScannerCallback = BleScanCallback(this)
-                        val settings = ScanSettings.Builder()
-                            .setLegacy(false)
-                            .setReportDelay(0)
-                            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-                            .build()
+                        val settings =
+                            ScanSettings
+                                .Builder()
+                                .setLegacy(false)
+                                .setReportDelay(0)
+                                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                                .build()
                         adapter.bluetoothLeScanner?.startScan(filters, settings, bleScannerCallback)
                             ?: onDiscoveryFailed(ScanError.LeScannerUnavailable)
                         timeoutInSeconds?.let {
@@ -580,19 +604,21 @@ class BluetoothService : LocalService<BluetoothService>() {
                         }
                     }, 3000)
                 } else {
-                    if (!adapter.startDiscovery()) onDiscoveryFailed(ScanError.BluetoothAdapterUnavailable)
-                    else timeoutInSeconds?.let {
-                        handler.postDelayed(scanTimeoutRunnable, it.toLong() * 1000)
+                    if (!adapter.startDiscovery()) {
+                        onDiscoveryFailed(ScanError.BluetoothAdapterUnavailable)
+                    } else {
+                        timeoutInSeconds?.let {
+                            handler.postDelayed(scanTimeoutRunnable, it.toLong() * 1000)
+                        }
                     }
                 }
             } ?: onDiscoveryFailed(ScanError.BluetoothAdapterUnavailable)
         }
-
     }
 
     private fun startDiscoveryForDemoTiles(
         filters: List<ScanFilter>,
-        timeoutInSeconds: Int? = null
+        timeoutInSeconds: Int? = null,
     ) {
         timeoutInSeconds?.let {
             handler.postDelayed(scanTimeoutRunnable, it.toLong() * 1000)
@@ -600,16 +626,22 @@ class BluetoothService : LocalService<BluetoothService>() {
         bluetoothAdapter?.let { adapter ->
             if (useBLE) {
                 bleScannerCallback = BleScanCallback(this)
-                val settings = ScanSettings.Builder()
-                    .setLegacy(false)
-                    .setReportDelay(getReportDelay())
-                    .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+                val settings =
+                    ScanSettings
+                        .Builder()
+                        .setLegacy(false)
+                        .setReportDelay(getReportDelay())
+                        .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                        .build()
                 adapter.bluetoothLeScanner?.startScan(filters, settings, bleScannerCallback)
                     ?: onDiscoveryFailed(ScanError.LeScannerUnavailable)
             } else {
-                if (!adapter.startDiscovery()) onDiscoveryFailed(ScanError.BluetoothAdapterUnavailable)
-                else timeoutInSeconds?.let {
-                    handler.postDelayed(scanTimeoutRunnable, it.toLong() * 1000)
+                if (!adapter.startDiscovery()) {
+                    onDiscoveryFailed(ScanError.BluetoothAdapterUnavailable)
+                } else {
+                    timeoutInSeconds?.let {
+                        handler.postDelayed(scanTimeoutRunnable, it.toLong() * 1000)
+                    }
                 }
             }
         } ?: onDiscoveryFailed(ScanError.BluetoothAdapterUnavailable)
@@ -636,8 +668,8 @@ class BluetoothService : LocalService<BluetoothService>() {
      *
      * @return The report delay in milliseconds.
      */
-    fun getReportDelay(): Long {
-        return when (BLEUtils.GATT_DEVICE_SELECTED) {
+    fun getReportDelay(): Long =
+        when (BLEUtils.GATT_DEVICE_SELECTED) {
             GattConnectType.IOP_TEST,
             GattConnectType.THERMOMETER,
             GattConnectType.LIGHT,
@@ -651,30 +683,42 @@ class BluetoothService : LocalService<BluetoothService>() {
             GattConnectType.DEV_KIT_SENSOR,
             GattConnectType.AWS_DEMO,
             GattConnectType.SMART_LOCK,
-            GattConnectType.CHANNEL_SOUNDING_DEMO -> 0L
+            GattConnectType.CHANNEL_SOUNDING_DEMO,
+            -> 0L
 
             else -> 1000L
         }
-    }
 
-    fun onDiscoveryFailed(scanError: ScanError, errorCode: Int? = null) {
+    fun onDiscoveryFailed(
+        scanError: ScanError,
+        errorCode: Int? = null,
+    ) {
         handler.removeCallbacks(scanTimeoutRunnable)
-        val message = when (scanError) {
-            ScanError.ScannerError -> when (errorCode) {
-                SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> getString(R.string.scan_failed_application_registration_failed)
-                SCAN_FAILED_FEATURE_UNSUPPORTED -> getString(R.string.scan_failed_feature_unsupported)
-                SCAN_FAILED_INTERNAL_ERROR -> getString(R.string.scan_failed_internal_error)
-                else -> getString(R.string.scan_failed_error_code, errorCode)
-            }
+        val message =
+            when (scanError) {
+                ScanError.ScannerError -> {
+                    when (errorCode) {
+                        SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> getString(R.string.scan_failed_application_registration_failed)
+                        SCAN_FAILED_FEATURE_UNSUPPORTED -> getString(R.string.scan_failed_feature_unsupported)
+                        SCAN_FAILED_INTERNAL_ERROR -> getString(R.string.scan_failed_internal_error)
+                        else -> getString(R.string.scan_failed_error_code, errorCode)
+                    }
+                }
 
-            ScanError.LeScannerUnavailable -> getString(R.string.scan_failed_le_scanner_unavailable)
-            ScanError.BluetoothAdapterUnavailable -> getString(R.string.scan_failed_bluetooth_adapter_unavailable)
-        }
+                ScanError.LeScannerUnavailable -> {
+                    getString(R.string.scan_failed_le_scanner_unavailable)
+                }
+
+                ScanError.BluetoothAdapterUnavailable -> {
+                    getString(R.string.scan_failed_bluetooth_adapter_unavailable)
+                }
+            }
         scanListeners.onDiscoveryFailed()
-        //Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-        val intent = Intent(ACTION_SHOW_CUSTOM_TOAST).apply {
-            putExtra(EXTRA_TOAST_MESSAGE, message)
-        }
+        // Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        val intent =
+            Intent(ACTION_SHOW_CUSTOM_TOAST).apply {
+                putExtra(EXTRA_TOAST_MESSAGE, message)
+            }
         LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
     }
 
@@ -695,8 +739,9 @@ class BluetoothService : LocalService<BluetoothService>() {
                 }
                 bleScannerCallback = null // Clear BLE scanner callback after stopping scan
             } else {
-                if (it.isDiscovering) it.cancelDiscovery()
-                else { /* added to satisfy lambda */
+                if (it.isDiscovering) {
+                    it.cancelDiscovery()
+                } else { // added to satisfy lambda
                 }
             }
         }
@@ -738,7 +783,10 @@ class BluetoothService : LocalService<BluetoothService>() {
         connectedGatt?.let { disconnectGatt(it.device.address) }
     }
 
-    fun registerGattCallback(requestRssiUpdates: Boolean, callback: TimeoutGattCallback?) {
+    fun registerGattCallback(
+        requestRssiUpdates: Boolean,
+        callback: TimeoutGattCallback?,
+    ) {
         handler.removeCallbacks(rssiUpdateRunnable)
         if (requestRssiUpdates) {
             handler.post(rssiUpdateRunnable)
@@ -746,22 +794,22 @@ class BluetoothService : LocalService<BluetoothService>() {
         extraGattCallback = callback
     }
 
-    fun isGattConnected(): Boolean {
-        return connectedGatt?.let {
-            activeConnections.containsKey(it.device?.address!!)
-                    && bluetoothManager.getConnectionState(
-                it.device, BluetoothProfile.GATT
-            ) == BluetoothProfile.STATE_CONNECTED
+    fun isGattConnected(): Boolean =
+        connectedGatt?.let {
+            activeConnections.containsKey(it.device?.address!!) &&
+                bluetoothManager.getConnectionState(
+                    it.device,
+                    BluetoothProfile.GATT,
+                ) == BluetoothProfile.STATE_CONNECTED
         } ?: false
-    }
 
-    fun isGattConnected(deviceAddress: String?): Boolean {
-        return deviceAddress?.let {
-            activeConnections.containsKey(deviceAddress)
-                    && bluetoothManager.getConnectedDevices(BluetoothProfile.GATT)
-                .any { it.address == deviceAddress }
+    fun isGattConnected(deviceAddress: String?): Boolean =
+        deviceAddress?.let {
+            activeConnections.containsKey(deviceAddress) &&
+                bluetoothManager
+                    .getConnectedDevices(BluetoothProfile.GATT)
+                    .any { it.address == deviceAddress }
         } ?: false
-    }
 
     fun getConnectedGatt(deviceAddress: String?): BluetoothGatt? {
         deviceAddress?.let {
@@ -774,7 +822,7 @@ class BluetoothService : LocalService<BluetoothService>() {
         device: BluetoothDevice,
         requestRssiUpdates: Boolean,
         extraCallback: TimeoutGattCallback? = null,
-        isConnectionRetry: Boolean = false
+        isConnectionRetry: Boolean = false,
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
@@ -783,29 +831,30 @@ class BluetoothService : LocalService<BluetoothService>() {
                 return
             }
         }
-         stopDiscovery()
-         extraCallback?.let { extraGattCallback = it }
+        stopDiscovery()
+        extraCallback?.let { extraGattCallback = it }
 
-         if (!isConnectionRetry) handler.postDelayed(connectionTimeoutRunnable, CONNECTION_TIMEOUT)
+        if (!isConnectionRetry) handler.postDelayed(connectionTimeoutRunnable, CONNECTION_TIMEOUT)
 
-         /* Invokes onConnectionStateChange() callback */
+        // Invokes onConnectionStateChange() callback
         try {
-            connectedGatt = if (useBLE) {
-                device.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
-            } else {
-                device.connectGatt(this, false, gattCallback)
-            }
+            connectedGatt =
+                if (useBLE) {
+                    device.connectGatt(this, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+                } else {
+                    device.connectGatt(this, false, gattCallback)
+                }
         } catch (se: SecurityException) {
             Timber.e(se, "SecurityException while connecting GATT to ${device.address}")
             extraCallback?.onConnectionStateChange(connectedGatt, BluetoothGatt.GATT_FAILURE, BluetoothProfile.STATE_DISCONNECTED)
             return
         }
-         connectedGatt?.let { addPendingConnection(GattConnection(it, requestRssiUpdates)) }
-     }
+        connectedGatt?.let { addPendingConnection(GattConnection(it, requestRssiUpdates)) }
+    }
 
     fun disconnectGatt(deviceAddress: String) {
         getActiveConnection(deviceAddress)?.let {
-            /* Invokes onConnectionStateChange() callback */
+            // Invokes onConnectionStateChange() callback
             it.connection.gatt?.disconnect()
         }
     }
@@ -817,7 +866,11 @@ class BluetoothService : LocalService<BluetoothService>() {
     private fun clearGattConnection(address: String) {
         getActiveConnection(address)?.let {
             it.connection.gatt?.close()
-            removeActiveConnection(it.connection.gatt?.device?.address)
+            removeActiveConnection(
+                it.connection.gatt
+                    ?.device
+                    ?.address,
+            )
             if (connectedGatt?.device?.address == address) {
                 connectedGatt = null
             }
@@ -843,11 +896,17 @@ class BluetoothService : LocalService<BluetoothService>() {
         activeConnections[info.address]?.bluetoothInfo = info
     }
 
-    fun updateConnectionRssi(gatt: BluetoothGatt, rssi: Int) {
+    fun updateConnectionRssi(
+        gatt: BluetoothGatt,
+        rssi: Int,
+    ) {
         activeConnections.values.apply {
             synchronized(this) {
                 val connectedDevice =
-                    find { it.connection.gatt!!.device.address == gatt.device.address }
+                    find {
+                        it.connection.gatt!!
+                            .device.address == gatt.device.address
+                    }
                 connectedDevice?.bluetoothInfo?.rssi = rssi
             }
         }
@@ -881,6 +940,7 @@ class BluetoothService : LocalService<BluetoothService>() {
     }
 
     fun getActiveConnection(address: String) = activeConnections[address]
+
     fun getActiveConnections() = activeConnections.values.toList()
 
     fun addDeviceLog(log: Log) {
@@ -889,17 +949,15 @@ class BluetoothService : LocalService<BluetoothService>() {
         }
     }
 
-    fun getLogsForDevice(address: String): List<Log> {
-        return synchronized(connectionLogs) {
+    fun getLogsForDevice(address: String): List<Log> =
+        synchronized(connectionLogs) {
             connectionLogs.filter { it.deviceAddress == address }
         }
-    }
 
-    fun clearLogsForDevice(address: String) {
-        return synchronized(connectionLogs) {
+    fun clearLogsForDevice(address: String) =
+        synchronized(connectionLogs) {
             connectionLogs.removeIf { it.deviceAddress == address }
         }
-    }
 
     fun addGattDisconnectListener(listener: GattDisconnectListener) {
         if (!gattDisconnectListeners.contains(listener)) {
@@ -911,7 +969,10 @@ class BluetoothService : LocalService<BluetoothService>() {
         gattDisconnectListeners.remove(listener)
     }
 
-    private fun notifyGattDisconnected(deviceAddress: String, status: Int) {
+    private fun notifyGattDisconnected(
+        deviceAddress: String,
+        status: Int,
+    ) {
         gattDisconnectListeners.forEach { it.onGattDisconnected(deviceAddress, status) }
     }
 
@@ -925,219 +986,269 @@ class BluetoothService : LocalService<BluetoothService>() {
         extraGattCallback = null
     }
 
-    private val gattCallback: BluetoothGattCallback = object : BluetoothGattCallback() {
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            super.onConnectionStateChange(gatt, status, newState)
-            Timber.d("onConnectionStateChange(): gatt device = ${gatt.device.address}, status = $status, newState = $newState")
-            addDeviceLog(ConnectionStateChangeLog(gatt, status, newState))
+    private val gattCallback: BluetoothGattCallback =
+        object : BluetoothGattCallback() {
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt,
+                status: Int,
+                newState: Int,
+            ) {
+                super.onConnectionStateChange(gatt, status, newState)
+                Timber.d("onConnectionStateChange(): gatt device = ${gatt.device.address}, status = $status, newState = $newState")
+                addDeviceLog(ConnectionStateChangeLog(gatt, status, newState))
 
-            when (newState) {
-                BluetoothProfile.STATE_CONNECTED -> {
-                    if (status == BluetoothGatt.GATT_SUCCESS) {
-                        if (activeConnections.isEmpty()) handler.post(rssiUpdateRunnable)
+                when (newState) {
+                    BluetoothProfile.STATE_CONNECTED -> {
+                        if (status == BluetoothGatt.GATT_SUCCESS) {
+                            if (activeConnections.isEmpty()) handler.post(rssiUpdateRunnable)
 
-                        handler.removeCallbacks(connectionTimeoutRunnable)
-                        pendingConnections[gatt.device.address]?.let { addActiveConnection(it) }
-                        removePendingConnection(gatt.device.address)
-                        retryAttempts = 0
+                            handler.removeCallbacks(connectionTimeoutRunnable)
+                            pendingConnections[gatt.device.address]?.let { addActiveConnection(it) }
+                            removePendingConnection(gatt.device.address)
+                            retryAttempts = 0
+                        }
+                    }
+
+                    BluetoothProfile.STATE_DISCONNECTED -> {
+                        when (status) {
+                            133 -> {
+                                handleReconnection(gatt)
+                            }
+
+                            else -> {
+                                notifyGattDisconnected(gatt.device.address, status)
+                                clearGattConnection(gatt.device.address)
+                            }
+                        }
                     }
                 }
 
-                BluetoothProfile.STATE_DISCONNECTED ->
-                    when (status) {
-                        133 -> handleReconnection(gatt)
-                        else -> {
-                            notifyGattDisconnected(gatt.device.address, status)
-                            clearGattConnection(gatt.device.address)
-                        }
-                    }
+                if (retryAttempts < RECONNECTION_RETRIES) {
+                    extraGattCallback?.onConnectionStateChange(gatt, status, newState)
+                } else {
+                    extraGattCallback?.onMaxRetriesExceeded(gatt)
+                    retryAttempts = 0
+                    handler.removeCallbacks(connectionTimeoutRunnable)
+                }
             }
 
-            if (retryAttempts < RECONNECTION_RETRIES) {
-                extraGattCallback?.onConnectionStateChange(gatt, status, newState)
-            } else {
-                extraGattCallback?.onMaxRetriesExceeded(gatt)
-                retryAttempts = 0
-                handler.removeCallbacks(connectionTimeoutRunnable)
-            }
-        }
-
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            super.onServicesDiscovered(gatt, status)
-            Timber.d("onServicesDiscovered(): gatt device = ${gatt.device.address}, status = $status")
-            addDeviceLog(
-                GattOperationWithParameterLog(
-                    gatt, GattOperationLog.Type.SERVICES_DISCOVERED,
-                    status
-                )
-            )
-            //gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
-            extraGattCallback?.onServicesDiscovered(gatt, status)
-        }
-
-        @Deprecated("Deprecated in Java")
-        override fun onCharacteristicRead(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int
-        ) {
-            super.onCharacteristicRead(gatt, characteristic, status)
-            Timber.d(
-                "onCharacteristicRead(): gatt device = ${gatt.device.address}, uuid = ${
-                    characteristic.uuid
-                }, value = ${characteristic.value?.contentToString()}"
-            )
-            val safeValue = characteristic.value ?: ByteArray(0)
-            addDeviceLog(
-                GattOperationWithDataLog(
-                    gatt, GattOperationLog.Type.READ_CHARACTERISTIC,
-                    status, characteristic.uuid, safeValue
-                )
-            )
-            extraGattCallback?.onCharacteristicRead(gatt, characteristic, status)
-        }
-
-        override fun onCharacteristicWrite(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int
-        ) {
-            super.onCharacteristicWrite(gatt, characteristic, status)
-            Timber.d(
-                "onCharacteristicWrite(): gatt device = ${gatt.device.address}, uuid = ${
-                    characteristic.uuid
-                }, status = $status, value = ${characteristic.value?.contentToString()}"
-            )
-            addDeviceLog(
-                GattOperationWithDataLog(
-                    gatt, GattOperationLog.Type.WRITE_CHARACTERISTIC,
-                    status, characteristic.uuid, characteristic.value
-                )
-            )
-            extraGattCallback?.onCharacteristicWrite(gatt, characteristic, status)
-        }
-
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic
-        ) {
-            super.onCharacteristicChanged(gatt, characteristic)
-            Timber.d(
-                "onCharacteristicChanged(): gatt device = ${gatt.device.address}, uuid = ${
-                    characteristic.uuid
-                }, value = ${characteristic.value?.contentToString()}"
-            )
-            addDeviceLog(
-                GattOperationWithDataLog(
-                    gatt, GattOperationLog.Type.CHARACTERISTIC_CHANGED,
-                    null, characteristic.uuid, characteristic.value
-                )
-            )
-            extraGattCallback?.onCharacteristicChanged(gatt, characteristic)
-        }
-
-        override fun onDescriptorRead(
-            gatt: BluetoothGatt,
-            descriptor: BluetoothGattDescriptor,
-            status: Int
-        ) {
-            super.onDescriptorRead(gatt, descriptor, status)
-            Timber.d(
-                "onDescriptorRead(): gatt device = ${gatt.device.address}, uuid = ${
-                    descriptor.uuid
-                }, descriptor's characteristic = ${
-                    descriptor.characteristic.uuid
-                }, value = ${descriptor.value?.contentToString()}"
-            )
-            addDeviceLog(
-                GattOperationWithDataLog(
-                    gatt, GattOperationLog.Type.READ_DESCRIPTOR,
-                    status, descriptor.uuid, descriptor.value
-                )
-            )
-            extraGattCallback?.onDescriptorRead(gatt, descriptor, status)
-        }
-
-        override fun onDescriptorWrite(
-            gatt: BluetoothGatt,
-            descriptor: BluetoothGattDescriptor,
-            status: Int
-        ) {
-            super.onDescriptorWrite(gatt, descriptor, status)
-            Timber.d(
-                "onDescriptorWrite(): gatt device = ${gatt.device.address}, uuid = ${
-                    descriptor.uuid
-                }, descriptor's characteristic = ${
-                    descriptor.characteristic.uuid
-                }, value = ${descriptor.value?.contentToString()}"
-            )
-            addDeviceLog(
-                GattOperationWithDataLog(
-                    gatt, GattOperationLog.Type.WRITE_DESCRIPTOR,
-                    status, descriptor.uuid, descriptor.value
-                )
-            )
-            extraGattCallback?.onDescriptorWrite(gatt, descriptor, status)
-        }
-
-        override fun onReliableWriteCompleted(gatt: BluetoothGatt, status: Int) {
-            super.onReliableWriteCompleted(gatt, status)
-            Timber.d("onReliableWriteCompleted(): gatt device = ${gatt.device.address}, status = $status")
-            addDeviceLog(
-                GattOperationWithParameterLog(
-                    gatt, GattOperationLog.Type.RELIABLE_WRITE_COMPLETED,
-                    status
-                )
-            )
-            extraGattCallback?.onReliableWriteCompleted(gatt, status)
-        }
-
-        override fun onReadRemoteRssi(gatt: BluetoothGatt, rssi: Int, status: Int) {
-            super.onReadRemoteRssi(gatt, rssi, status)
-            Timber.d("onReadRemoteRssi(): gatt device = ${gatt.device.address}, rssi = $rssi, status = $status")
-            addDeviceLog(
-                GattOperationWithParameterLog(
-                    gatt, GattOperationLog.Type.READ_RSSI,
-                    status, "rssi = $rssi"
-                )
-            )
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                updateConnectionRssi(gatt, rssi)
-                extraGattCallback?.onReadRemoteRssi(gatt, rssi, status)
-            }
-        }
-
-        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
-            super.onMtuChanged(gatt, mtu, status)
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                Timber.d("onMtuChanged(): gatt device =${gatt.device.address}, mtu = $mtu")
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt,
+                status: Int,
+            ) {
+                super.onServicesDiscovered(gatt, status)
+                Timber.d("onServicesDiscovered(): gatt device = ${gatt.device.address}, status = $status")
                 addDeviceLog(
                     GattOperationWithParameterLog(
-                        gatt, GattOperationLog.Type.MTU_CHANGED,
-                        status, "mtu = $mtu"
-                    )
+                        gatt,
+                        GattOperationLog.Type.SERVICES_DISCOVERED,
+                        status,
+                    ),
                 )
-                extraGattCallback?.onMtuChanged(gatt, mtu, status)
+                // gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                extraGattCallback?.onServicesDiscovered(gatt, status)
             }
 
-        }
-
-        override fun onPhyUpdate(gatt: BluetoothGatt, txPhy: Int, rxPhy: Int, status: Int) {
-            super.onPhyUpdate(gatt, txPhy, rxPhy, status)
-            Timber.d(
-                "onPhyUpdate(): gatt device = ${gatt.device?.address}, txPhy = ${
-                    txPhy
-                }, rxPhy = $rxPhy, status = $status"
-            )
-            addDeviceLog(
-                GattOperationWithParameterLog(
-                    gatt, GattOperationLog.Type.PHY_UPDATED,
-                    status, "txPhy = $txPhy, rxPhy = $rxPhy"
+            @Deprecated("Deprecated in Java")
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicRead(gatt, characteristic, status)
+                Timber.d(
+                    "onCharacteristicRead(): gatt device = ${gatt.device.address}, uuid = ${
+                        characteristic.uuid
+                    }, value = ${characteristic.value?.contentToString()}",
                 )
-            )
-            extraGattCallback?.onPhyUpdate(gatt, txPhy, rxPhy, status)
+                val safeValue = characteristic.value ?: ByteArray(0)
+                addDeviceLog(
+                    GattOperationWithDataLog(
+                        gatt,
+                        GattOperationLog.Type.READ_CHARACTERISTIC,
+                        status,
+                        characteristic.uuid,
+                        safeValue,
+                    ),
+                )
+                extraGattCallback?.onCharacteristicRead(gatt, characteristic, status)
+            }
+
+            override fun onCharacteristicWrite(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicWrite(gatt, characteristic, status)
+                Timber.d(
+                    "onCharacteristicWrite(): gatt device = ${gatt.device.address}, uuid = ${
+                        characteristic.uuid
+                    }, status = $status, value = ${characteristic.value?.contentToString()}",
+                )
+                addDeviceLog(
+                    GattOperationWithDataLog(
+                        gatt,
+                        GattOperationLog.Type.WRITE_CHARACTERISTIC,
+                        status,
+                        characteristic.uuid,
+                        characteristic.value,
+                    ),
+                )
+                extraGattCallback?.onCharacteristicWrite(gatt, characteristic, status)
+            }
+
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                super.onCharacteristicChanged(gatt, characteristic)
+                Timber.d(
+                    "onCharacteristicChanged(): gatt device = ${gatt.device.address}, uuid = ${
+                        characteristic.uuid
+                    }, value = ${characteristic.value?.contentToString()}",
+                )
+                addDeviceLog(
+                    GattOperationWithDataLog(
+                        gatt,
+                        GattOperationLog.Type.CHARACTERISTIC_CHANGED,
+                        null,
+                        characteristic.uuid,
+                        characteristic.value,
+                    ),
+                )
+                extraGattCallback?.onCharacteristicChanged(gatt, characteristic)
+            }
+
+            override fun onDescriptorRead(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                super.onDescriptorRead(gatt, descriptor, status)
+                Timber.d(
+                    "onDescriptorRead(): gatt device = ${gatt.device.address}, uuid = ${
+                        descriptor.uuid
+                    }, descriptor's characteristic = ${
+                        descriptor.characteristic.uuid
+                    }, value = ${descriptor.value?.contentToString()}",
+                )
+                addDeviceLog(
+                    GattOperationWithDataLog(
+                        gatt,
+                        GattOperationLog.Type.READ_DESCRIPTOR,
+                        status,
+                        descriptor.uuid,
+                        descriptor.value,
+                    ),
+                )
+                extraGattCallback?.onDescriptorRead(gatt, descriptor, status)
+            }
+
+            override fun onDescriptorWrite(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                super.onDescriptorWrite(gatt, descriptor, status)
+                Timber.d(
+                    "onDescriptorWrite(): gatt device = ${gatt.device.address}, uuid = ${
+                        descriptor.uuid
+                    }, descriptor's characteristic = ${
+                        descriptor.characteristic.uuid
+                    }, value = ${descriptor.value?.contentToString()}",
+                )
+                addDeviceLog(
+                    GattOperationWithDataLog(
+                        gatt,
+                        GattOperationLog.Type.WRITE_DESCRIPTOR,
+                        status,
+                        descriptor.uuid,
+                        descriptor.value,
+                    ),
+                )
+                extraGattCallback?.onDescriptorWrite(gatt, descriptor, status)
+            }
+
+            override fun onReliableWriteCompleted(
+                gatt: BluetoothGatt,
+                status: Int,
+            ) {
+                super.onReliableWriteCompleted(gatt, status)
+                Timber.d("onReliableWriteCompleted(): gatt device = ${gatt.device.address}, status = $status")
+                addDeviceLog(
+                    GattOperationWithParameterLog(
+                        gatt,
+                        GattOperationLog.Type.RELIABLE_WRITE_COMPLETED,
+                        status,
+                    ),
+                )
+                extraGattCallback?.onReliableWriteCompleted(gatt, status)
+            }
+
+            override fun onReadRemoteRssi(
+                gatt: BluetoothGatt,
+                rssi: Int,
+                status: Int,
+            ) {
+                super.onReadRemoteRssi(gatt, rssi, status)
+                Timber.d("onReadRemoteRssi(): gatt device = ${gatt.device.address}, rssi = $rssi, status = $status")
+                addDeviceLog(
+                    GattOperationWithParameterLog(
+                        gatt,
+                        GattOperationLog.Type.READ_RSSI,
+                        status,
+                        "rssi = $rssi",
+                    ),
+                )
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    updateConnectionRssi(gatt, rssi)
+                    extraGattCallback?.onReadRemoteRssi(gatt, rssi, status)
+                }
+            }
+
+            override fun onMtuChanged(
+                gatt: BluetoothGatt,
+                mtu: Int,
+                status: Int,
+            ) {
+                super.onMtuChanged(gatt, mtu, status)
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    Timber.d("onMtuChanged(): gatt device =${gatt.device.address}, mtu = $mtu")
+                    addDeviceLog(
+                        GattOperationWithParameterLog(
+                            gatt,
+                            GattOperationLog.Type.MTU_CHANGED,
+                            status,
+                            "mtu = $mtu",
+                        ),
+                    )
+                    extraGattCallback?.onMtuChanged(gatt, mtu, status)
+                }
+            }
+
+            override fun onPhyUpdate(
+                gatt: BluetoothGatt,
+                txPhy: Int,
+                rxPhy: Int,
+                status: Int,
+            ) {
+                super.onPhyUpdate(gatt, txPhy, rxPhy, status)
+                Timber.d(
+                    "onPhyUpdate(): gatt device = ${gatt.device?.address}, txPhy = ${
+                        txPhy
+                    }, rxPhy = $rxPhy, status = $status",
+                )
+                addDeviceLog(
+                    GattOperationWithParameterLog(
+                        gatt,
+                        GattOperationLog.Type.PHY_UPDATED,
+                        status,
+                        "txPhy = $txPhy, rxPhy = $rxPhy",
+                    ),
+                )
+                extraGattCallback?.onPhyUpdate(gatt, txPhy, rxPhy, status)
+            }
         }
-    }
 
     fun unregisterGattServerCallback() {
         gattServerCallback = null
@@ -1147,167 +1258,176 @@ class BluetoothService : LocalService<BluetoothService>() {
         this.gattServerCallback = callback
     }
 
-    private val bluetoothGattServerCallback = object : BluetoothGattServerCallback() {
-        @SuppressLint("BinaryOperationInTimber")
-        override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
-            super.onConnectionStateChange(device, status, newState)
-            Timber.d(
-                "onServerConnectionStateChange(): device = ${device.address}," +
-                        "status = $status, newState = $newState"
-            )
-
-            when (newState) {
-                BluetoothGatt.STATE_CONNECTED -> if (status == BluetoothGatt.GATT_SUCCESS) {
-                    // GATT-server debug notification disabled; previous behavior:
-                    // if (gattServerCallback != null) {
-                    //     gattServerCallback?.onConnectionStateChange(device, status, newState)
-                    // } else if (isNotificationEnabled) showDebugConnectionNotification(device)
-                    gattServerCallback?.onConnectionStateChange(device, status, newState)
-                }
-            }
-        }
-
-        override fun onServiceAdded(status: Int, service: BluetoothGattService?) {
-            super.onServiceAdded(status, service)
-            gattServerServicesToAdd?.let { services ->
-                if (services.isNotEmpty()) bluetoothGattServer?.addService(services.pop())
-            }
-        }
-
-        override fun onCharacteristicReadRequest(
-            device: BluetoothDevice?,
-            requestId: Int,
-            offset: Int,
-            characteristic: BluetoothGattCharacteristic?
-        ) {
-            super.onCharacteristicReadRequest(device, requestId, offset, characteristic)
-            bluetoothGattServer?.sendResponse(
-                device,
-                requestId,
-                BluetoothGatt.GATT_SUCCESS,
-                offset,
-                characteristic?.value
-            )
-        }
-
-        override fun onDescriptorReadRequest(
-            device: BluetoothDevice?,
-            requestId: Int,
-            offset: Int,
-            descriptor: BluetoothGattDescriptor?
-        ) {
-            super.onDescriptorReadRequest(device, requestId, offset, descriptor)
-            bluetoothGattServer?.sendResponse(
-                device,
-                requestId,
-                BluetoothGatt.GATT_SUCCESS,
-                offset,
-                descriptor?.value
-            )
-        }
-
-        override fun onCharacteristicWriteRequest(
-            device: BluetoothDevice?,
-            requestId: Int,
-            characteristic: BluetoothGattCharacteristic?,
-            preparedWrite: Boolean,
-            responseNeeded: Boolean,
-            offset: Int,
-            value: ByteArray?
-        ) {
-            super.onCharacteristicWriteRequest(
-                device,
-                requestId,
-                characteristic,
-                preparedWrite,
-                responseNeeded,
-                offset,
-                value
-            )
-            Timber.i("onCharacteristicWriteRequest")
-            characteristic?.value = value
-            if (responseNeeded) {
-                bluetoothGattServer?.sendResponse(
-                    device,
-                    requestId,
-                    BluetoothGatt.GATT_SUCCESS,
-                    offset,
-                    value
-                )
-            }
-        }
-
-        override fun onDescriptorWriteRequest(
-            device: BluetoothDevice?,
-            requestId: Int,
-            descriptor: BluetoothGattDescriptor?,
-            preparedWrite: Boolean,
-            responseNeeded: Boolean,
-            offset: Int,
-            value: ByteArray?
-        ) {
-            super.onDescriptorWriteRequest(
-                device,
-                requestId,
-                descriptor,
-                preparedWrite,
-                responseNeeded,
-                offset,
-                value
-            )
-            Timber.i("onDescriptorWriteRequest")
-            descriptor?.value = value
-            if (
-                descriptor != null && device != null && value != null
-                && descriptor.uuid == UuidConsts.CLIENT_CHARACTERISTIC_CONFIG_DESCRIPTOR
+    private val bluetoothGattServerCallback =
+        object : BluetoothGattServerCallback() {
+            @SuppressLint("BinaryOperationInTimber")
+            override fun onConnectionStateChange(
+                device: BluetoothDevice,
+                status: Int,
+                newState: Int,
             ) {
-                val characteristicUuid = descriptor.characteristic.uuid
+                super.onConnectionStateChange(device, status, newState)
+                Timber.d(
+                    "onServerConnectionStateChange(): device = ${device.address}," +
+                        "status = $status, newState = $newState",
+                )
 
-                when (value.asList()) {
-                    Notifications.DISABLED.descriptorValue.asList() -> {
-                        devicesToNotify[characteristicUuid]?.remove(device)
-                        devicesToIndicate[characteristicUuid]?.remove(device)
-                    }
-
-                    Notifications.NOTIFY.descriptorValue.asList() -> {
-                        devicesToNotify
-                            .getOrPut(characteristicUuid) { mutableSetOf() }
-                            .add(device)
-                        devicesToIndicate[characteristicUuid]?.remove(device)
-                    }
-
-                    Notifications.INDICATE.descriptorValue.asList() -> {
-                        devicesToIndicate
-                            .getOrPut(characteristicUuid) { mutableSetOf() }
-                            .add(device)
-                        devicesToNotify[characteristicUuid]?.remove(device)
+                when (newState) {
+                    BluetoothGatt.STATE_CONNECTED -> {
+                        if (status == BluetoothGatt.GATT_SUCCESS) {
+                            // GATT-server debug notification disabled; previous behavior:
+                            // if (gattServerCallback != null) {
+                            //     gattServerCallback?.onConnectionStateChange(device, status, newState)
+                            // } else if (isNotificationEnabled) showDebugConnectionNotification(device)
+                            gattServerCallback?.onConnectionStateChange(device, status, newState)
+                        }
                     }
                 }
             }
-            if (responseNeeded) {
+
+            override fun onServiceAdded(
+                status: Int,
+                service: BluetoothGattService?,
+            ) {
+                super.onServiceAdded(status, service)
+                gattServerServicesToAdd?.let { services ->
+                    if (services.isNotEmpty()) bluetoothGattServer?.addService(services.pop())
+                }
+            }
+
+            override fun onCharacteristicReadRequest(
+                device: BluetoothDevice?,
+                requestId: Int,
+                offset: Int,
+                characteristic: BluetoothGattCharacteristic?,
+            ) {
+                super.onCharacteristicReadRequest(device, requestId, offset, characteristic)
                 bluetoothGattServer?.sendResponse(
                     device,
                     requestId,
                     BluetoothGatt.GATT_SUCCESS,
                     offset,
-                    value
+                    characteristic?.value,
                 )
+            }
+
+            override fun onDescriptorReadRequest(
+                device: BluetoothDevice?,
+                requestId: Int,
+                offset: Int,
+                descriptor: BluetoothGattDescriptor?,
+            ) {
+                super.onDescriptorReadRequest(device, requestId, offset, descriptor)
+                bluetoothGattServer?.sendResponse(
+                    device,
+                    requestId,
+                    BluetoothGatt.GATT_SUCCESS,
+                    offset,
+                    descriptor?.value,
+                )
+            }
+
+            override fun onCharacteristicWriteRequest(
+                device: BluetoothDevice?,
+                requestId: Int,
+                characteristic: BluetoothGattCharacteristic?,
+                preparedWrite: Boolean,
+                responseNeeded: Boolean,
+                offset: Int,
+                value: ByteArray?,
+            ) {
+                super.onCharacteristicWriteRequest(
+                    device,
+                    requestId,
+                    characteristic,
+                    preparedWrite,
+                    responseNeeded,
+                    offset,
+                    value,
+                )
+                Timber.i("onCharacteristicWriteRequest")
+                characteristic?.value = value
+                if (responseNeeded) {
+                    bluetoothGattServer?.sendResponse(
+                        device,
+                        requestId,
+                        BluetoothGatt.GATT_SUCCESS,
+                        offset,
+                        value,
+                    )
+                }
+            }
+
+            override fun onDescriptorWriteRequest(
+                device: BluetoothDevice?,
+                requestId: Int,
+                descriptor: BluetoothGattDescriptor?,
+                preparedWrite: Boolean,
+                responseNeeded: Boolean,
+                offset: Int,
+                value: ByteArray?,
+            ) {
+                super.onDescriptorWriteRequest(
+                    device,
+                    requestId,
+                    descriptor,
+                    preparedWrite,
+                    responseNeeded,
+                    offset,
+                    value,
+                )
+                Timber.i("onDescriptorWriteRequest")
+                descriptor?.value = value
+                if (
+                    descriptor != null && device != null && value != null &&
+                    descriptor.uuid == UuidConsts.CLIENT_CHARACTERISTIC_CONFIG_DESCRIPTOR
+                ) {
+                    val characteristicUuid = descriptor.characteristic.uuid
+
+                    when (value.asList()) {
+                        Notifications.DISABLED.descriptorValue.asList() -> {
+                            devicesToNotify[characteristicUuid]?.remove(device)
+                            devicesToIndicate[characteristicUuid]?.remove(device)
+                        }
+
+                        Notifications.NOTIFY.descriptorValue.asList() -> {
+                            devicesToNotify
+                                .getOrPut(characteristicUuid) { mutableSetOf() }
+                                .add(device)
+                            devicesToIndicate[characteristicUuid]?.remove(device)
+                        }
+
+                        Notifications.INDICATE.descriptorValue.asList() -> {
+                            devicesToIndicate
+                                .getOrPut(characteristicUuid) { mutableSetOf() }
+                                .add(device)
+                            devicesToNotify[characteristicUuid]?.remove(device)
+                        }
+                    }
+                }
+                if (responseNeeded) {
+                    bluetoothGattServer?.sendResponse(
+                        device,
+                        requestId,
+                        BluetoothGatt.GATT_SUCCESS,
+                        offset,
+                        value,
+                    )
+                }
+            }
+
+            override fun onNotificationSent(
+                device: BluetoothDevice?,
+                status: Int,
+            ) {
+                super.onNotificationSent(device, status)
+                gattServerCallback?.onNotificationSent(device, status)
             }
         }
 
-        override fun onNotificationSent(device: BluetoothDevice?, status: Int) {
-            super.onNotificationSent(device, status)
-            gattServerCallback?.onNotificationSent(device, status)
-        }
-    }
+    fun getClientsToNotify(characteristicUuid: UUID): Collection<BluetoothDevice> = devicesToNotify[characteristicUuid] ?: emptySet()
 
-    fun getClientsToNotify(characteristicUuid: UUID): Collection<BluetoothDevice> {
-        return devicesToNotify[characteristicUuid] ?: emptySet()
-    }
-
-    fun getClientsToIndicate(characteristicUuid: UUID): Collection<BluetoothDevice> {
-        return devicesToIndicate[characteristicUuid] ?: emptySet()
-    }
+    fun getClientsToIndicate(characteristicUuid: UUID): Collection<BluetoothDevice> = devicesToIndicate[characteristicUuid] ?: emptySet()
 
     // private fun getYesPendingIntent(device: BluetoothDevice): PendingIntent {
     //     val intent = Intent(ACTION_GATT_SERVER_DEBUG_CONNECTION)
@@ -1412,8 +1532,9 @@ class BluetoothService : LocalService<BluetoothService>() {
         notificationManager.cancel(NOTIFICATION_ID)
     }
 
-    private class ScanListeners : ArrayList<ScanListener>(), ScanListener {
-
+    private class ScanListeners :
+        ArrayList<ScanListener>(),
+        ScanListener {
         override fun handleScanResult(scanResult: ScanResultCompat) {
             forEach { it.handleScanResult(scanResult) }
         }
@@ -1427,47 +1548,57 @@ class BluetoothService : LocalService<BluetoothService>() {
         }
     }
 
-    private val keyMissingAndEncryptionChangeReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                BluetoothDevice.ACTION_KEY_MISSING -> {
-                    // Inform user and guide to re-pair
-                    val message = getString(R.string.bluetooth_key_missing)
-                    val toastIntent = Intent(ACTION_SHOW_CUSTOM_TOAST).apply {
-                        putExtra(EXTRA_TOAST_MESSAGE, message)
+    private val keyMissingAndEncryptionChangeReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context?,
+                intent: Intent?,
+            ) {
+                when (intent?.action) {
+                    BluetoothDevice.ACTION_KEY_MISSING -> {
+                        // Inform user and guide to re-pair
+                        val message = getString(R.string.bluetooth_key_missing)
+                        val toastIntent =
+                            Intent(ACTION_SHOW_CUSTOM_TOAST).apply {
+                                putExtra(EXTRA_TOAST_MESSAGE, message)
+                            }
+                        LocalBroadcastManager
+                            .getInstance(this@BluetoothService)
+                            .sendBroadcast(toastIntent)
+                        // Disconnect all active GATT connections
+                        disconnectAllGatts()
+                        // Launch Bluetooth settings to prompt user to re-pair
+                        val settingsIntent =
+                            Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                        startActivity(settingsIntent)
                     }
-                    LocalBroadcastManager.getInstance(this@BluetoothService)
-                        .sendBroadcast(toastIntent)
-                    // Disconnect all active GATT connections
-                    disconnectAllGatts()
-                    // Launch Bluetooth settings to prompt user to re-pair
-                    val settingsIntent = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    startActivity(settingsIntent)
-                }
 
-                BluetoothDevice.ACTION_ENCRYPTION_CHANGE -> {
-                    // Optionally handle encryption state change
-                    val device: BluetoothDevice? =
-                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-                    val encrypted: Boolean =
-                        intent.getBooleanExtra("android.bluetooth.device.extra.ENCRYPTED", false)
+                    BluetoothDevice.ACTION_ENCRYPTION_CHANGE -> {
+                        // Optionally handle encryption state change
+                        val device: BluetoothDevice? =
+                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                        val encrypted: Boolean =
+                            intent.getBooleanExtra("android.bluetooth.device.extra.ENCRYPTED", false)
 
-                    val message = if (encrypted) {
-                        getString(R.string.bluetooth_encryption_enabled, device?.name ?: "Device")
-                    } else {
-                        getString(R.string.bluetooth_encryption_disabled, device?.name ?: "Device")
+                        val message =
+                            if (encrypted) {
+                                getString(R.string.bluetooth_encryption_enabled, device?.name ?: "Device")
+                            } else {
+                                getString(R.string.bluetooth_encryption_disabled, device?.name ?: "Device")
+                            }
+                        val toastIntent =
+                            Intent(ACTION_SHOW_CUSTOM_TOAST).apply {
+                                putExtra(EXTRA_TOAST_MESSAGE, message)
+                            }
+                        LocalBroadcastManager
+                            .getInstance(this@BluetoothService)
+                            .sendBroadcast(toastIntent)
                     }
-                    val toastIntent = Intent(ACTION_SHOW_CUSTOM_TOAST).apply {
-                        putExtra(EXTRA_TOAST_MESSAGE, message)
-                    }
-                    LocalBroadcastManager.getInstance(this@BluetoothService)
-                        .sendBroadcast(toastIntent)
                 }
             }
         }
-    }
 
     /**
      * Removes the Bluetooth bond for a companion device using the new Android 16+ API.
@@ -1490,7 +1621,8 @@ class BluetoothService : LocalService<BluetoothService>() {
         if (cdm != null) {
             val associations = cdm.myAssociations
             for (info in associations) {
-                if (info.deviceMacAddress?.toString()
+                if (info.deviceMacAddress
+                        ?.toString()
                         ?.equals(deviceAddress, ignoreCase = true) == true
                 ) {
                     return info.id
@@ -1501,36 +1633,43 @@ class BluetoothService : LocalService<BluetoothService>() {
     }
 
     // Register a receiver to monitor bond state changes
-    private val bondStateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (BluetoothDevice.ACTION_BOND_STATE_CHANGED == intent?.action) {
-                val reason = intent?.getIntExtra("android.bluetooth.device.extra.REASON", -1) ?: -1
-                // Debug: reason can help diagnose OEM-specific bond loss causes
-                val device: BluetoothDevice? =
-                    intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-                val bondState = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
-                val prevBondState =
-                    intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1)
-                // val reason = intent.getIntExtra("android.bluetooth.device.extra.REASON", -1) // Not used
-                if (bondState == BluetoothDevice.BOND_NONE && prevBondState == BluetoothDevice.BOND_BONDED) {
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        // Custom bond loss handling for Android < 16
-                        device?.let {
-                            disconnectGatt(it.address)
+    private val bondStateReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context?,
+                intent: Intent?,
+            ) {
+                if (BluetoothDevice.ACTION_BOND_STATE_CHANGED == intent?.action) {
+                    val reason = intent?.getIntExtra("android.bluetooth.device.extra.REASON", -1) ?: -1
+                    // Debug: reason can help diagnose OEM-specific bond loss causes
+                    val device: BluetoothDevice? =
+                        intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                    val bondState = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
+                    val prevBondState =
+                        intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1)
+                    // val reason = intent.getIntExtra("android.bluetooth.device.extra.REASON", -1) // Not used
+                    if (bondState == BluetoothDevice.BOND_NONE && prevBondState == BluetoothDevice.BOND_BONDED) {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            // Custom bond loss handling for Android < 16
+                            device?.let {
+                                disconnectGatt(it.address)
+                            }
+                            val dialogIntent = Intent(ACTION_SHOW_BOND_LOSS_DIALOG)
+                            dialogIntent.putExtra(
+                                EXTRA_TOAST_MESSAGE,
+                                getString(R.string.bluetooth_bond_lost) + " " + (
+                                    device?.name
+                                        ?: "Device"
+                                ),
+                            )
+                            // dialogIntent.putExtra(EXTRA_DEVICE_ADDRESS, device?.address)
+                            LocalBroadcastManager
+                                .getInstance(this@BluetoothService)
+                                .sendBroadcast(dialogIntent)
                         }
-                        val dialogIntent = Intent(ACTION_SHOW_BOND_LOSS_DIALOG)
-                        dialogIntent.putExtra(
-                            EXTRA_TOAST_MESSAGE,
-                            getString(R.string.bluetooth_bond_lost) + " " + (device?.name
-                                ?: "Device")
-                        )
-                        // dialogIntent.putExtra(EXTRA_DEVICE_ADDRESS, device?.address)
-                        LocalBroadcastManager.getInstance(this@BluetoothService)
-                            .sendBroadcast(dialogIntent)
+                        // On Android 16+, let the system handle bond loss natively
                     }
-                    // On Android 16+, let the system handle bond loss natively
                 }
             }
         }
-    }
 }

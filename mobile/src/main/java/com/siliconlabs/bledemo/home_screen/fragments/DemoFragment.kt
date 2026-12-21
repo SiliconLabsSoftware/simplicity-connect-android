@@ -2,8 +2,8 @@ package com.siliconlabs.bledemo.home_screen.fragments
 
 import android.content.Context
 import android.content.DialogInterface
-import android.content.res.ColorStateList
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -19,22 +19,28 @@ import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.ContextCompat.getColor
+import androidx.lifecycle.lifecycleScope
+import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.GridLayoutManager
 import by.kirich1409.viewbindingdelegate.viewBinding
+import com.google.android.material.button.MaterialButton
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.bluetooth.services.BluetoothService
 import com.siliconlabs.bledemo.databinding.FragmentDemoBinding
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogDemoTypes
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
+import com.siliconlabs.bledemo.features.activity_log.data.BrowserActivityLogSessionManager
+import com.siliconlabs.bledemo.features.demo.cbap.ui.activities.CbapDemoActivity
 import com.siliconlabs.bledemo.features.demo.channel_sounding.activities.ReflectorDashboardActivity
 import com.siliconlabs.bledemo.features.demo.channel_sounding.utils.ChannelSoundingDetectorUtils
 import com.siliconlabs.bledemo.features.demo.channel_sounding.utils.ReflectorSessionPreferences
 import com.siliconlabs.bledemo.features.demo.energyharvesting.EnergyHarvestingActivity
 import com.siliconlabs.bledemo.features.demo.matter_demo.activities.MatterDemoActivity
-import com.siliconlabs.bledemo.features.demo.cbap.ui.activities.CbapDemoActivity
 import com.siliconlabs.bledemo.features.demo.range_test.activities.RangeTestActivity
 import com.siliconlabs.bledemo.features.demo.wifi_ota_update.AlertErrorDialog
+import com.siliconlabs.bledemo.features.demo.wifi_ota_update.OtaSessionState
 import com.siliconlabs.bledemo.features.demo.wifi_ota_update.WiFiOtaFileManager
 import com.siliconlabs.bledemo.features.demo.wifi_ota_update.WiFiOtaFileSelectionDialog
-import com.siliconlabs.bledemo.features.demo.wifi_ota_update.OtaSessionState
 import com.siliconlabs.bledemo.features.demo.wifi_ota_update.WiFiOtaProgressDialog
 import com.siliconlabs.bledemo.features.demo.wifi_ota_update.activities.WifiOtaLiveLogActivity
 import com.siliconlabs.bledemo.features.demo.wifi_provisioning.activities.WiFiProvisioningActivity
@@ -47,6 +53,7 @@ import com.siliconlabs.bledemo.home_screen.dialogs.ChannelSoundingModeDialog
 import com.siliconlabs.bledemo.home_screen.dialogs.SelectDeviceDialog
 import com.siliconlabs.bledemo.home_screen.menu_items.AWSIOTDemo
 import com.siliconlabs.bledemo.home_screen.menu_items.Blinky
+import com.siliconlabs.bledemo.home_screen.menu_items.CBAP_CPMSDemo
 import com.siliconlabs.bledemo.home_screen.menu_items.ChannelSoundingDemo
 import com.siliconlabs.bledemo.home_screen.menu_items.ConnectedLighting
 import com.siliconlabs.bledemo.home_screen.menu_items.DemoMenuItem
@@ -64,17 +71,9 @@ import com.siliconlabs.bledemo.home_screen.menu_items.Throughput
 import com.siliconlabs.bledemo.home_screen.menu_items.WiFiProvisioning
 import com.siliconlabs.bledemo.home_screen.menu_items.WiFiThroughput
 import com.siliconlabs.bledemo.home_screen.menu_items.WifiCommissioning
-import com.google.android.material.button.MaterialButton
 import com.siliconlabs.bledemo.utils.BLEUtils
 import com.siliconlabs.bledemo.utils.CustomToastManager
-import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogDemoTypes
-import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
-import com.siliconlabs.bledemo.features.activity_log.data.BrowserActivityLogSessionManager
-import androidx.lifecycle.lifecycleScope
-import androidx.navigation.fragment.findNavController
-import com.siliconlabs.bledemo.home_screen.menu_items.CBAP_CPMSDemo
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileInputStream
@@ -92,12 +91,15 @@ import java.util.Locale
 import java.util.Timer
 import java.util.TimerTask
 import java.util.UUID
+import javax.inject.Inject
 
 @AndroidEntryPoint
-class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoItemClickListener,
+class DemoFragment :
+    BaseServiceDependentMainMenuFragment(),
+    DemoAdapter.OnDemoItemClickListener,
     DialogInterface.OnDismissListener {
-
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var browserActivityLogSessionManager: BrowserActivityLogSessionManager
 
     private var logsMenuCount = 0
@@ -130,12 +132,13 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
     private var lastLoggedOtaProgressPercent = -1
     private var otaTransferUiCompleted = false
 
-    private val otaLiveLogLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) {
-        isViewingOtaLiveLog = false
-        restoreOtaProgressDialogIfNeeded()
-    }
+    private val otaLiveLogLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult(),
+        ) {
+            isViewingOtaLiveLog = false
+            restoreOtaProgressDialogIfNeeded()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -143,140 +146,139 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         otaFileManager = WiFiOtaFileManager(requireContext())
         initOtaProgressDialog()
 
-
         list.apply {
             add(
                 HealthThermometer(
                     R.drawable.redesign_ic_demo_health_thermometer,
                     getString(R.string.title_Health_Thermometer),
-                    getString(R.string.main_menu_description_thermometer)
-                )
+                    getString(R.string.main_menu_description_thermometer),
+                ),
             )
             add(
                 ConnectedLighting(
                     R.drawable.redesign_ic_demo_connected_lighting,
                     "Connected Device",
-                    getString(R.string.main_menu_description_connected_lighting)
-                )
+                    getString(R.string.main_menu_description_connected_lighting),
+                ),
             )
             add(
                 RangeTest(
                     R.drawable.redesign_ic_demo_range_test,
                     getString(R.string.title_Range_Test),
-                    getString(R.string.main_menu_description_range_test)
-                )
+                    getString(R.string.main_menu_description_range_test),
+                ),
             )
             add(
                 Blinky(
                     R.drawable.redesign_ic_demo_blinky,
                     getString(R.string.title_Blinky),
-                    getString(R.string.main_menu_description_blinky)
-                )
+                    getString(R.string.main_menu_description_blinky),
+                ),
             )
             add(
                 Throughput(
                     R.drawable.redesign_ic_demo_throughput,
                     getString(R.string.title_Throughput),
-                    getString(R.string.main_menu_description_throughput)
-                )
+                    getString(R.string.main_menu_description_throughput),
+                ),
             )
             add(
                 Motion(
                     R.drawable.redesign_ic_demo_motion,
                     getString(R.string.motion_demo_title),
-                    getString(R.string.motion_demo_description)
-                )
+                    getString(R.string.motion_demo_description),
+                ),
             )
             add(
                 Environment(
                     R.drawable.redesign_ic_demo_environment,
                     getString(R.string.environment_demo_title),
-                    getString(R.string.environment_demo_description)
-                )
+                    getString(R.string.environment_demo_description),
+                ),
             )
             add(
                 WifiCommissioning(
                     R.drawable.redesign_ic_demo_wifi_commissioning,
                     getString(R.string.wifi_commissioning_label),
-                    getString(R.string.wifi_commissioning_description)
-                )
+                    getString(R.string.wifi_commissioning_description),
+                ),
             )
             add(
                 EslDemo(
                     R.drawable.redesign_ic_demo_esl,
                     getString(R.string.demo_item_title_esl_demo),
-                    getString(R.string.demo_item_description_esl_demo)
-                )
+                    getString(R.string.demo_item_description_esl_demo),
+                ),
             )
             add(
                 MatterDemo(
                     R.drawable.redesign_ic_demo_matter,
                     getString(R.string.matter_demo_title),
-                    getString(R.string.matter_demo_description)
-                )
+                    getString(R.string.matter_demo_description),
+                ),
             )
             add(
                 OTADemo(
                     R.drawable.redesign_ic_demo_ota,
                     getString(R.string.ota_demo_title),
-                    getString(R.string.ota_demo_title_desc)
-                )
+                    getString(R.string.ota_demo_title_desc),
+                ),
             )
             add(
                 DevKitSensorDemo(
                     R.drawable.redesign_ic_demo_dks_917,
                     getString(R.string.dev_kit_sensor_917_title),
-                    getString(R.string.dev_kit_sensor_917_desc)
-                )
+                    getString(R.string.dev_kit_sensor_917_desc),
+                ),
             )
             add(
                 WiFiThroughput(
                     R.drawable.redesign_ic_demo_wifi_throughput,
                     getString(R.string.wifi_title_Throughput),
-                    getString(R.string.wifi_main_menu_description_wifi_throughput)
-                )
+                    getString(R.string.wifi_main_menu_description_wifi_throughput),
+                ),
             )
             add(
                 WiFiProvisioning(
                     R.drawable.redesign_ic_demo_wifi_provisioning,
                     getString(R.string.wifi_provisioning_label),
-                    getString(R.string.wifi_provisioning_description)
-                )
+                    getString(R.string.wifi_provisioning_description),
+                ),
             )
             add(
                 AWSIOTDemo(
                     R.drawable.ic_aws_iot_icon,
                     getString(R.string.aws_title),
-                    getString(R.string.aws_desc)
-                )
+                    getString(R.string.aws_desc),
+                ),
             )
             add(
                 SmartLockDemo(
                     R.drawable.ic_smartlock_icon,
                     getString(R.string.smart_lock_demo_title),
-                    getString(R.string.smart_lock_demo_description)
-                )
+                    getString(R.string.smart_lock_demo_description),
+                ),
             )
             add(
                 ChannelSoundingDemo(
                     R.drawable.ic_channel_sound,
                     getString(R.string.channel_sounding_title),
-                    getString(R.string.channel_sounding_description)
-                )
+                    getString(R.string.channel_sounding_description),
+                ),
             )
             add(
                 EnergyHarvestingDemo(
                     R.drawable.ic_energy_icon,
                     getString(R.string.energy_harvesting_demo_title),
-                    getString(R.string.energy_harvesting_demo_description)
-                )
+                    getString(R.string.energy_harvesting_demo_description),
+                ),
             )
             add(
                 CBAP_CPMSDemo(
                     R.drawable.ic_cpab_icon,
                     getString(R.string.cbap_cpms_title),
-                    getString(R.string.cbap_cpms_desc)
-                )
+                    getString(R.string.cbap_cpms_desc),
+                ),
             )
         }
     }
@@ -287,7 +289,10 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         savedInstanceState: Bundle?,
     ): View? = inflater.inflate(R.layout.fragment_demo, container, false)
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         activity?.title = getString(R.string.main_navigation_demo_title)
         initRecyclerView()
@@ -316,7 +321,10 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         demoAdapter?.toggleItemsEnabled(isBluetoothOperationPossible())
     }
 
-    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
+    override fun onCreateOptionsMenu(
+        menu: Menu,
+        inflater: MenuInflater,
+    ) {
         inflater.inflate(R.menu.menu_demo_fragment, menu)
     }
 
@@ -324,15 +332,17 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         menu.findItem(R.id.demo_logs)?.title = getString(R.string.demo_logs_menu, logsMenuCount)
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             R.id.demo_logs -> {
                 findNavController().navigate(R.id.action_demoFragment_to_recentActivityLogsFragment)
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun refreshLogsMenuBadge() {
         lifecycleScope.launch {
@@ -341,54 +351,51 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         }
     }
 
-    override val bluetoothDependent = object : BluetoothDependent {
+    override val bluetoothDependent =
+        object : BluetoothDependent {
+            override fun onBluetoothStateChanged(isBluetoothOn: Boolean) {
+                toggleBluetoothBar(isBluetoothOn, binding.bluetoothBar)
+                demoAdapter?.toggleItemsEnabled(isBluetoothOperationPossible())
+                if (!isBluetoothOn) selectDeviceDialog?.dismiss()
+            }
 
-        override fun onBluetoothStateChanged(isBluetoothOn: Boolean) {
-            toggleBluetoothBar(isBluetoothOn, binding.bluetoothBar)
-            demoAdapter?.toggleItemsEnabled(isBluetoothOperationPossible())
-            if (!isBluetoothOn) selectDeviceDialog?.dismiss()
+            override fun onBluetoothPermissionsStateChanged(arePermissionsGranted: Boolean) {
+                toggleBluetoothPermissionsBar(arePermissionsGranted, binding.bluetoothPermissionsBar)
+                demoAdapter?.toggleItemsEnabled(isBluetoothOperationPossible())
+                if (!arePermissionsGranted) selectDeviceDialog?.dismiss()
+            }
+
+            override fun refreshBluetoothDependentUi(isBluetoothOperationPossible: Boolean) {
+                demoAdapter?.toggleItemsEnabled(isBluetoothOperationPossible)
+            }
+
+            override fun setupBluetoothPermissionsBarButtons() {
+                binding.bluetoothPermissionsBar.setFragmentManager(childFragmentManager)
+            }
         }
 
-        override fun onBluetoothPermissionsStateChanged(arePermissionsGranted: Boolean) {
-            toggleBluetoothPermissionsBar(arePermissionsGranted, binding.bluetoothPermissionsBar)
-            demoAdapter?.toggleItemsEnabled(isBluetoothOperationPossible())
-            if (!arePermissionsGranted) selectDeviceDialog?.dismiss()
+    override val locationDependent =
+        object : LocationDependent {
+            override fun onLocationStateChanged(isLocationOn: Boolean) {
+                toggleLocationBar(isLocationOn, binding.locationBar)
+            }
+
+            override fun onLocationPermissionStateChanged(isPermissionGranted: Boolean) {
+                toggleLocationPermissionBar(isPermissionGranted, binding.locationPermissionBar)
+                demoAdapter?.toggleItemsEnabled(isPermissionGranted)
+                if (!isPermissionGranted) selectDeviceDialog?.dismiss()
+            }
+
+            override fun setupLocationBarButtons() {
+                binding.locationBar.setFragmentManager(childFragmentManager)
+            }
+
+            override fun setupLocationPermissionBarButtons() {
+                binding.locationPermissionBar.setFragmentManager(childFragmentManager)
+            }
         }
-
-        override fun refreshBluetoothDependentUi(isBluetoothOperationPossible: Boolean) {
-            demoAdapter?.toggleItemsEnabled(isBluetoothOperationPossible)
-        }
-
-        override fun setupBluetoothPermissionsBarButtons() {
-            binding.bluetoothPermissionsBar.setFragmentManager(childFragmentManager)
-        }
-    }
-
-    override val locationDependent = object : LocationDependent {
-
-        override fun onLocationStateChanged(isLocationOn: Boolean) {
-            toggleLocationBar(isLocationOn, binding.locationBar)
-        }
-
-        override fun onLocationPermissionStateChanged(isPermissionGranted: Boolean) {
-            toggleLocationPermissionBar(isPermissionGranted, binding.locationPermissionBar)
-            demoAdapter?.toggleItemsEnabled(isPermissionGranted)
-            if (!isPermissionGranted) selectDeviceDialog?.dismiss()
-        }
-
-        override fun setupLocationBarButtons() {
-            binding.locationBar.setFragmentManager(childFragmentManager)
-        }
-
-        override fun setupLocationPermissionBarButtons() {
-            binding.locationPermissionBar.setFragmentManager(childFragmentManager)
-        }
-    }
-
 
     override fun onDemoItemClicked(demoItem: DemoMenuItem) {
-
-
         if (demoItem.connectType == BluetoothService.GattConnectType.MATTER_DEMO) {
             requireContext().startActivity(Intent(requireContext(), MatterDemoActivity::class.java))
         } else if (demoItem.connectType == BluetoothService.GattConnectType.CBAP_CPMS_DEMO) {
@@ -401,17 +408,18 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
             startActivity(Intent(requireContext(), EnergyHarvestingActivity::class.java))
         } else if (demoItem.connectType == BluetoothService.GattConnectType.WIFI_OTA_UPDATE) {
             if (isNetworkAvailable(context)) {
-                otaFileSelectionDialog = WiFiOtaFileSelectionDialog(
-                    object : WiFiOtaFileSelectionDialog.CancelCallback {
-                        override fun onDismiss() {
-                            otaFileSelectionDialog?.dismiss()
-                        }
-                    },
-                    listener = fileSelectionListener,
-                    getLocalIpAddress()
-                ).also {
-                    it.show(childFragmentManager, "ota_file_selection_dialog")
-                }
+                otaFileSelectionDialog =
+                    WiFiOtaFileSelectionDialog(
+                        object : WiFiOtaFileSelectionDialog.CancelCallback {
+                            override fun onDismiss() {
+                                otaFileSelectionDialog?.dismiss()
+                            }
+                        },
+                        listener = fileSelectionListener,
+                        getLocalIpAddress(),
+                    ).also {
+                        it.show(childFragmentManager, "ota_file_selection_dialog")
+                    }
             } else {
                 CustomToastManager.show(requireContext(), getString(R.string.turn_on_wifi), 5000)
             }
@@ -420,8 +428,8 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                 requireContext().startActivity(
                     Intent(
                         requireContext(),
-                        WifiThroughputActivity::class.java
-                    )
+                        WifiThroughputActivity::class.java,
+                    ),
                 )
             } else {
                 CustomToastManager.show(requireContext(), getString(R.string.turn_on_wifi), 5000)
@@ -431,8 +439,8 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                 requireContext().startActivity(
                     Intent(
                         requireContext(),
-                        WiFiProvisioningActivity::class.java
-                    )
+                        WiFiProvisioningActivity::class.java,
+                    ),
                 )
             } else {
                 CustomToastManager.show(requireContext(), getString(R.string.turn_on_wifi), 5000)
@@ -444,7 +452,7 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
             if (!csSupported) {
                 CustomToastManager.showError(
                     requireContext(),
-                    "Channel Sounding Demo is not supported in this Device"
+                    "Channel Sounding Demo is not supported in this Device",
                 )
                 return
             }
@@ -454,10 +462,11 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
             // Prevent multiple dialogs
             val existingDialog = childFragmentManager.findFragmentByTag("select_device_dialog")
             if (existingDialog == null || !existingDialog.isVisible) {
-                selectDeviceDialog = SelectDeviceDialog.newDialog(
-                    demoItem.connectType,
-                    showProtocolIcon = demoItem is ConnectedLighting,
-                )
+                selectDeviceDialog =
+                    SelectDeviceDialog.newDialog(
+                        demoItem.connectType,
+                        showProtocolIcon = demoItem is ConnectedLighting,
+                    )
                 selectDeviceDialog?.show(childFragmentManager, "select_device_dialog")
             }
         }
@@ -473,22 +482,25 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
             return // Dialog already showing
         }
 
-        val modeDialog = ChannelSoundingModeDialog.newInstance(object : ChannelSoundingModeDialog.Callback {
-            override fun onInitiatorModeSelected() {
-                // Continue with existing initiator flow
-                BLEUtils.GATT_DEVICE_SELECTED = BluetoothService.GattConnectType.CHANNEL_SOUNDING_DEMO
-                selectDeviceDialog = SelectDeviceDialog.newDialog(BluetoothService.GattConnectType.CHANNEL_SOUNDING_DEMO)
-                selectDeviceDialog?.show(childFragmentManager, "select_device_dialog")
-            }
+        val modeDialog =
+            ChannelSoundingModeDialog.newInstance(
+                object : ChannelSoundingModeDialog.Callback {
+                    override fun onInitiatorModeSelected() {
+                        // Continue with existing initiator flow
+                        BLEUtils.GATT_DEVICE_SELECTED = BluetoothService.GattConnectType.CHANNEL_SOUNDING_DEMO
+                        selectDeviceDialog = SelectDeviceDialog.newDialog(BluetoothService.GattConnectType.CHANNEL_SOUNDING_DEMO)
+                        selectDeviceDialog?.show(childFragmentManager, "select_device_dialog")
+                    }
 
-            override fun onReflectorModeSelected() {
-                openReflectorDashboardOrStartScan()
-            }
+                    override fun onReflectorModeSelected() {
+                        openReflectorDashboardOrStartScan()
+                    }
 
-            override fun onCancelled() {
-                // User cancelled - do nothing
-            }
-        })
+                    override fun onCancelled() {
+                        // User cancelled - do nothing
+                    }
+                },
+            )
         modeDialog.show(childFragmentManager, ChannelSoundingModeDialog.TAG)
     }
 
@@ -501,7 +513,7 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         val paired = ReflectorSessionPreferences.getPairedDevice(context)
         if (paired != null && ReflectorSessionPreferences.hasActivePairedSession(context)) {
             startActivity(
-                ReflectorDashboardActivity.createIntent(context, paired.first, paired.second)
+                ReflectorDashboardActivity.createIntent(context, paired.first, paired.second),
             )
             return
         }
@@ -535,9 +547,14 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
             (requireContext().getSystemService(Context.WIFI_SERVICE) as WifiManager)
         val wifiInfo = wifiManager.connectionInfo
         val ipInt = wifiInfo.ipAddress
-        return InetAddress.getByAddress(
-            ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(ipInt).array()
-        ).hostAddress
+        return InetAddress
+            .getByAddress(
+                ByteBuffer
+                    .allocate(4)
+                    .order(ByteOrder.LITTLE_ENDIAN)
+                    .putInt(ipInt)
+                    .array(),
+            ).hostAddress
     }
 
     private fun isNetworkAvailable(context: Context?): Boolean {
@@ -563,56 +580,54 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         return false
     }
 
-    private val fileSelectionListener = object : WiFiOtaFileSelectionDialog.FileSelectionListener {
-        override fun onSelectFileButtonClicked() {
-            otaFileSelectionDialog?.disableUploadButton()
-            Intent(Intent.ACTION_GET_CONTENT)
-                .apply { type = "*/*" }
-                .also {
-                    startActivityForResult(
-                        Intent.createChooser(
-                            it,
-                            getString(R.string.ota_choose_file)
-                        ),
-                        RPS_FILE_CHOICE_REQUEST_CODE
-                    )
-                }
-        }
+    private val fileSelectionListener =
+        object : WiFiOtaFileSelectionDialog.FileSelectionListener {
+            override fun onSelectFileButtonClicked() {
+                otaFileSelectionDialog?.disableUploadButton()
+                Intent(Intent.ACTION_GET_CONTENT)
+                    .apply { type = "*/*" }
+                    .also {
+                        startActivityForResult(
+                            Intent.createChooser(
+                                it,
+                                getString(R.string.ota_choose_file),
+                            ),
+                            RPS_FILE_CHOICE_REQUEST_CODE,
+                        )
+                    }
+            }
 
-        override fun onOtaButtonClicked() {
-            if (otaFileSelectionDialog?.checkPortNumberValid() == true) {
-                otaFileManager?.otaFile?.let {
-                    startOtaProcess()
-                } ?: if (otaFileManager?.otaFilename != null) {
-                    CustomToastManager.show(
-                        requireContext(),
-                        getString(R.string.incorrect_file),
-                        5000
-                    )
-
+            override fun onOtaButtonClicked() {
+                if (otaFileSelectionDialog?.checkPortNumberValid() == true) {
+                    otaFileManager?.otaFile?.let {
+                        startOtaProcess()
+                    } ?: if (otaFileManager?.otaFilename != null) {
+                        CustomToastManager.show(
+                            requireContext(),
+                            getString(R.string.incorrect_file),
+                            5000,
+                        )
+                    } else {
+                        CustomToastManager.show(
+                            requireContext(),
+                            getString(R.string.no_file_chosen),
+                            5000,
+                        )
+                    }
                 } else {
                     CustomToastManager.show(
                         requireContext(),
-                        getString(R.string.no_file_chosen),
-                        5000
+                        getString(R.string.port_id_validation),
+                        5000,
                     )
-
                 }
-            } else {
-                CustomToastManager.show(
-                    requireContext(),
-                    getString(R.string.port_id_validation),
-                    5000
-                )
+            }
 
+            override fun onCancelButtonClicked() {
+                otaFileSelectionDialog?.dismiss()
+                otaFileSelectionDialog = null
             }
         }
-
-        override fun onCancelButtonClicked() {
-            otaFileSelectionDialog?.dismiss()
-            otaFileSelectionDialog = null
-        }
-    }
 
     private fun initOtaProgressDialog() {
         otaProgressDialog = WiFiOtaProgressDialog(requireContext())
@@ -651,8 +666,8 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         otaProgressDialog?.firmwareStatus?.setTextColor(
             getColor(
                 requireContext(),
-                R.color.silabs_redtheme_button_fill_color
-            )
+                R.color.silabs_redtheme_button_fill_color,
+            ),
         )
     }
 
@@ -670,56 +685,57 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                 otaFileManager?.otaFilename,
                 otaFileManager?.otaFile?.size,
                 ipAddress,
-                portId.toString()
+                portId.toString(),
             )
-
         }
-        //Start OTA_data Upload in another thread
-        val otaUpload = Thread {
-
-            try {
-                serverSocket = ServerSocket(portId)
-                serverSocket?.receiveBufferSize = RECEIVER_BUFFER_SIZE
+        // Start OTA_data Upload in another thread
+        val otaUpload =
+            Thread {
+                try {
+                    serverSocket = ServerSocket(portId)
+                    serverSocket?.receiveBufferSize = RECEIVER_BUFFER_SIZE
 //                serverSocket.soTimeout = 60000
-                while (true) {
-                    println("Waiting for client to connect")
-                    socket = serverSocket?.accept()
-                    println("Accept success")
+                    while (true) {
+                        println("Waiting for client to connect")
+                        socket = serverSocket?.accept()
+                        println("Accept success")
 
-                    Thread {
-                        otaFilePath?.let {
-                            getInputStreamFromUri(requireContext(), it)?.let {
-                                processRequest(it)
+                        Thread {
+                            otaFilePath?.let {
+                                getInputStreamFromUri(requireContext(), it)?.let {
+                                    processRequest(it)
+                                }
                             }
-                        }
-                        socket?.close() //close socket
-                    }.start()
+                            socket?.close() // close socket
+                        }.start()
+                    }
+                } catch (e: SocketTimeoutException) {
+                    showTimeOutError()
+                    e.printStackTrace()
+                } catch (e: IOException) {
+                    socket?.close()
+                    serverSocket?.close()
+                    e.printStackTrace()
                 }
-            } catch (e: SocketTimeoutException) {
-                showTimeOutError()
-                e.printStackTrace()
-            } catch (e: IOException) {
-                socket?.close()
-                serverSocket?.close()
-                e.printStackTrace()
             }
-
-        }
         otaUpload.start()
     }
 
     private fun showTimeOutAlertDialog() {
         activity?.runOnUiThread {
-            alertErrorDialog = AlertErrorDialog(object : AlertErrorDialog.OtaErrorCallback {
-                override fun onDismiss() {
-                    otaSessionLogKey?.let { activityLogRepository.addWifiOtaTcpTimeoutEntry(it) }
-                    endOtaActivityLogSession(END_REASON_TCP_TIMEOUT)
-                    initializeToDefaultValues()
-                    otaProgressDialog?.dismiss()
-                    socket?.close()
-                    serverSocket?.close()
-                }
-            })
+            alertErrorDialog =
+                AlertErrorDialog(
+                    object : AlertErrorDialog.OtaErrorCallback {
+                        override fun onDismiss() {
+                            otaSessionLogKey?.let { activityLogRepository.addWifiOtaTcpTimeoutEntry(it) }
+                            endOtaActivityLogSession(END_REASON_TCP_TIMEOUT)
+                            initializeToDefaultValues()
+                            otaProgressDialog?.dismiss()
+                            socket?.close()
+                            serverSocket?.close()
+                        }
+                    },
+                )
 
             alertErrorDialog?.show(childFragmentManager, "error_dialog")
         }
@@ -733,15 +749,18 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                 otaProgressDialog?.firmwareStatus?.setTextColor(
                     getColor(
                         requireContext(),
-                        R.color.silabs_primary_color
-                    )
+                        R.color.silabs_primary_color,
+                    ),
                 )
 //                otaProgressDialog?.btnOtaEnd?.isEnabled = true
             }
         }
     }
 
-    private fun getInputStreamFromUri(context: Context, uri: Uri): FileInputStream? {
+    private fun getInputStreamFromUri(
+        context: Context,
+        uri: Uri,
+    ): FileInputStream? {
         try {
             val inputStream = context.contentResolver.openInputStream(uri)
             if (inputStream != null) {
@@ -756,7 +775,10 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         return null
     }
 
-    private fun createTempFileFromInputStream(inputStream: InputStream, cacheDir: File): File {
+    private fun createTempFileFromInputStream(
+        inputStream: InputStream,
+        cacheDir: File,
+    ): File {
         val tempFile = File.createTempFile("temp", null, cacheDir)
         tempFile.deleteOnExit()
         FileOutputStream(tempFile).use { fileOutputStream ->
@@ -820,27 +842,31 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                     println("Error while sending")
                     return 0
                 }
-                //Update the Progress Dialog UI
+                // Update the Progress Dialog UI
                 ctr++
                 packetCount = ctr
                 updateProgressDialog(ctr, totalPackets)
-                if (ctr < totalPackets)
+                if (ctr < totalPackets) {
                     checkTimeOut(ctr)
+                }
             }
         } catch (e: IOException) {
             e.printStackTrace()
             return 0
         }
-
     }
 
     private fun checkTimeOut(ctr: Int) {
-        Timer().schedule(object : TimerTask() {
-            override fun run() {
-                if (packetCount == ctr)
-                    showTimeOutAlertDialog()
-            }
-        }, 30000)
+        Timer().schedule(
+            object : TimerTask() {
+                override fun run() {
+                    if (packetCount == ctr) {
+                        showTimeOutAlertDialog()
+                    }
+                }
+            },
+            30000,
+        )
     }
 
     private fun calculateTotalOtaPackets(fileSize: Int): Int {
@@ -855,11 +881,12 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         forceComplete: Boolean = false,
     ) {
         val safeTotalPackets = totalPackets.coerceAtLeast(1)
-        val percentageSent = if (forceComplete) {
-            100
-        } else {
-            ((packetCount * 100) / safeTotalPackets).coerceIn(0, 100)
-        }
+        val percentageSent =
+            if (forceComplete) {
+                100
+            } else {
+                ((packetCount * 100) / safeTotalPackets).coerceIn(0, 100)
+            }
         val isComplete = forceComplete || percentageSent >= 100 || packetCount >= safeTotalPackets
         if (otaTransferUiCompleted && !forceComplete) return
 
@@ -885,29 +912,32 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                 (otaProgressDialog?.btnOtaEnd as? MaterialButton)?.backgroundTintList =
                     ContextCompat.getColorStateList(
                         requireContext(),
-                        R.color.dialog_positive_button_selector
+                        R.color.dialog_positive_button_selector,
                     )
                 otaProgressDialog?.firmwareStatus?.text =
                     getString(R.string.firmware_update_completed)
                 otaProgressDialog?.firmwareStatus?.setTextColor(
                     getColor(
                         requireContext(),
-                        R.color.silabs_green
-                    )
+                        R.color.silabs_green,
+                    ),
                 )
             } else {
                 otaProgressDialog?.firmwareStatus?.text = getString(R.string.client_connected)
                 otaProgressDialog?.firmwareStatus?.setTextColor(
                     getColor(
                         requireContext(),
-                        R.color.silabs_primary_color
-                    )
+                        R.color.silabs_primary_color,
+                    ),
                 )
             }
         }
     }
 
-    private fun beginOtaActivityLogSession(ipAddress: String?, port: String) {
+    private fun beginOtaActivityLogSession(
+        ipAddress: String?,
+        port: String,
+    ) {
         val sessionId = UUID.randomUUID().toString()
         val logKey = "wifi_ota:$sessionId"
         otaSessionId = sessionId
@@ -943,17 +973,18 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                 logKey,
                 getString(R.string.activity_log_demo_stopped_description, getString(R.string.ota_demo_title)),
             )
-            val session = activityLogRepository.buildArchiveSession(
-                id = sessionId,
-                demoType = ActivityLogDemoTypes.WIFI_OTA,
-                demoName = getString(R.string.ota_demo_title),
-                deviceName = otaSessionDeviceLabel ?: getString(R.string.unknown),
-                deviceAddress = logKey,
-                startedAt = otaSessionStartTime,
-                endedAt = System.currentTimeMillis(),
-                endReason = endReason,
-                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-            )
+            val session =
+                activityLogRepository.buildArchiveSession(
+                    id = sessionId,
+                    demoType = ActivityLogDemoTypes.WIFI_OTA,
+                    demoName = getString(R.string.ota_demo_title),
+                    deviceName = otaSessionDeviceLabel ?: getString(R.string.unknown),
+                    deviceAddress = logKey,
+                    startedAt = otaSessionStartTime,
+                    endedAt = System.currentTimeMillis(),
+                    endReason = endReason,
+                    lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+                )
             activityLogRepository.archiveSession(session)
             otaSessionArchived = true
             otaSessionId = null
@@ -962,7 +993,11 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         }
     }
 
-    private fun logOtaTransferProgressIfNeeded(packetCount: Int, totalPackets: Int, percent: Int) {
+    private fun logOtaTransferProgressIfNeeded(
+        packetCount: Int,
+        totalPackets: Int,
+        percent: Int,
+    ) {
         val logKey = otaSessionLogKey ?: return
         if (!otaClientConnectedLogged) {
             otaClientConnectedLogged = true
@@ -985,11 +1020,12 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         val clampedPercent = percent.coerceIn(0, 99)
         if (clampedPercent <= lastLoggedOtaProgressPercent) return
         for (milestone in (lastLoggedOtaProgressPercent + 1)..clampedPercent) {
-            val packetsAtPercent = if (milestone == clampedPercent) {
-                packetCount.coerceAtMost(totalPackets)
-            } else {
-                (totalPackets * milestone / 100).coerceAtMost(totalPackets)
-            }
+            val packetsAtPercent =
+                if (milestone == clampedPercent) {
+                    packetCount.coerceAtMost(totalPackets)
+                } else {
+                    (totalPackets * milestone / 100).coerceAtMost(totalPackets)
+                }
             activityLogRepository.addWifiOtaTransferProgressEntry(
                 logKey,
                 milestone,
@@ -1021,10 +1057,13 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
         otaProgressDialog?.show()
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, intent: Intent?) {
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        intent: Intent?,
+    ) {
         super.onActivityResult(requestCode, resultCode, intent)
         when (requestCode) {
-
             RPS_FILE_CHOICE_REQUEST_CODE -> {
                 intent?.data?.let {
                     otaFilePath = it
@@ -1037,15 +1076,14 @@ class DemoFragment : BaseServiceDependentMainMenuFragment(), DemoAdapter.OnDemoI
                         CustomToastManager.show(
                             requireContext(),
                             getString(R.string.incorrect_file),
-                            5000
+                            5000,
                         )
                     }
                 } ?: CustomToastManager.show(
                     requireContext(),
                     getString(R.string.chosen_file_not_found),
-                    5000
+                    5000,
                 )
-
             }
         }
     }

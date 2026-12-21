@@ -15,14 +15,9 @@ class NonSwipeViewPager : ViewPager {
     constructor(context: Context, attrs: AttributeSet?) : super(context, attrs)
 
     // Prevent swiping to switch between pages
-    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-        return false
-    }
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean = false
 
     // Prevent touch events from triggering page changes
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        return false
-    }
+    override fun onTouchEvent(event: MotionEvent): Boolean = false
 }
-

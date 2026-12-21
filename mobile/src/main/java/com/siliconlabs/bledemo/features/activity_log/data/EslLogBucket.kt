@@ -6,8 +6,6 @@ enum class EslLogBucket {
     ;
 
     companion object {
-        fun fromName(name: String?): EslLogBucket? {
-            return entries.firstOrNull { it.name == name }
-        }
+        fun fromName(name: String?): EslLogBucket? = entries.firstOrNull { it.name == name }
     }
 }

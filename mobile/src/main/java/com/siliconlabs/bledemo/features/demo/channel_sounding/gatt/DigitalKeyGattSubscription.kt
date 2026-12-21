@@ -27,8 +27,16 @@ class DigitalKeyGattSubscription(
 ) {
     interface Listener {
         fun onSubscribed(gatt: BluetoothGatt)
-        fun onSubscribeFailed(reason: String, recoverable: Boolean)
-        fun onLockState(state: ReflectorDigitalKeyLockState, source: String)
+
+        fun onSubscribeFailed(
+            reason: String,
+            recoverable: Boolean,
+        )
+
+        fun onLockState(
+            state: ReflectorDigitalKeyLockState,
+            source: String,
+        )
     }
 
     enum class Phase {
@@ -36,7 +44,7 @@ class DigitalKeyGattSubscription(
         PENDING_START,
         READING_BEFORE_CCCD,
         WRITING_CCCD,
-        SUBSCRIBED
+        SUBSCRIBED,
     }
 
     private var phase: Phase = Phase.IDLE
@@ -67,13 +75,14 @@ class DigitalKeyGattSubscription(
         gatt: BluetoothGatt,
         resolved: DigitalKeyGattResolver.Resolved?,
         delayMs: Long = 200L,
-        forceReadBeforeCccd: Boolean = false
+        forceReadBeforeCccd: Boolean = false,
     ) {
         cancelPending()
-        val r = Runnable {
-            pendingRunnable = null
-            runSubscribeAttempt(gatt, resolved, forceReadBeforeCccd)
-        }
+        val r =
+            Runnable {
+                pendingRunnable = null
+                runSubscribeAttempt(gatt, resolved, forceReadBeforeCccd)
+            }
         pendingRunnable = r
         if (delayMs <= 0L) {
             mainHandler.post(r)
@@ -85,7 +94,7 @@ class DigitalKeyGattSubscription(
     private fun runSubscribeAttempt(
         gatt: BluetoothGatt,
         resolved: DigitalKeyGattResolver.Resolved?,
-        forceReadBeforeCccd: Boolean
+        forceReadBeforeCccd: Boolean,
     ) {
         if (phase == Phase.SUBSCRIBED) return
 
@@ -93,7 +102,7 @@ class DigitalKeyGattSubscription(
         if (snapshot == null) {
             listener.onSubscribeFailed(
                 DigitalKeyGattResolver.userVisibleMissingMessage(),
-                recoverable = true
+                recoverable = true,
             )
             return
         }
@@ -104,7 +113,7 @@ class DigitalKeyGattSubscription(
         if (!DigitalKeyGattResolver.hasNotifyProperty(characteristic)) {
             listener.onSubscribeFailed(
                 "Lock characteristic 0xBBCC does not support NOTIFY on this firmware build.",
-                recoverable = false
+                recoverable = false,
             )
             return
         }
@@ -114,17 +123,19 @@ class DigitalKeyGattSubscription(
         // Android transparently re-encrypts with the stored LTK on reconnect when BONDED.
         when (gatt.device.bondState) {
             BluetoothDevice.BOND_BONDED -> { /* proceed */ }
+
             BluetoothDevice.BOND_BONDING -> {
                 Timber.tag(logTag).i("Bonding in progress; defer Digital Key subscribe")
                 phase = Phase.PENDING_START
                 return
             }
+
             else -> {
                 Timber.tag(logTag).w("Device not bonded; not re-pairing in background (reuse existing bond)")
                 phase = Phase.IDLE
                 listener.onSubscribeFailed(
                     "Existing pairing not found. Please re-pair with the lock.",
-                    recoverable = true
+                    recoverable = true,
                 )
                 return
             }
@@ -132,8 +143,9 @@ class DigitalKeyGattSubscription(
 
         DigitalKeyGattClient.logGattSecurityContext(gatt, characteristic, descriptor)
 
-        val readFirst = forceReadBeforeCccd ||
-            (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0)
+        val readFirst =
+            forceReadBeforeCccd ||
+                (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_READ != 0)
         if (readFirst) {
             phase = Phase.READING_BEFORE_CCCD
             pendingLockChar = characteristic
@@ -153,7 +165,7 @@ class DigitalKeyGattSubscription(
     private fun writeCccd(
         gatt: BluetoothGatt,
         characteristic: BluetoothGattCharacteristic,
-        descriptor: BluetoothGattDescriptor
+        descriptor: BluetoothGattDescriptor,
     ) {
         phase = Phase.WRITING_CCCD
         val useLegacy = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && retryCount >= 2
@@ -168,7 +180,7 @@ class DigitalKeyGattSubscription(
         gatt: BluetoothGatt,
         characteristic: BluetoothGattCharacteristic,
         value: ByteArray?,
-        status: Int
+        status: Int,
     ) {
         if (!DigitalKeyGattResolver.isLockStateCharacteristic(characteristic)) return
 
@@ -183,7 +195,7 @@ class DigitalKeyGattSubscription(
                 Timber.tag(logTag).w(
                     "BBCC read-before-CCCD failed status=%s bond=%s",
                     DigitalKeyGattClient.gattStatusName(status),
-                    DigitalKeyGattClient.bondStateName(gatt.device.bondState)
+                    DigitalKeyGattClient.bondStateName(gatt.device.bondState),
                 )
                 // Reuse the existing bond; never re-pair here. If the peer rejected encryption
                 // it will drop the link and autoConnect will retry the existing bond on reconnect.
@@ -208,7 +220,7 @@ class DigitalKeyGattSubscription(
     fun onDescriptorWrite(
         gatt: BluetoothGatt,
         descriptor: BluetoothGattDescriptor,
-        status: Int
+        status: Int,
     ) {
         if (!DigitalKeyGattResolver.isLockStateCharacteristic(descriptor.characteristic)) return
         if (descriptor.uuid != UuidConsts.CLIENT_CHARACTERISTIC_CONFIG_DESCRIPTOR &&
@@ -223,7 +235,7 @@ class DigitalKeyGattSubscription(
                 "CCCD write failed status=%s (%s) retry=%s",
                 status,
                 DigitalKeyGattClient.gattStatusName(status),
-                retryCount
+                retryCount,
             )
             // Reuse the existing bond; never re-pair here. Let autoConnect retry on reconnect.
             val forceRead = gatt.device.bondState == BluetoothDevice.BOND_BONDED && status == 3
@@ -236,8 +248,9 @@ class DigitalKeyGattSubscription(
         Timber.tag(logTag).i("DigitalKey CCCD OK; subscribed")
         listener.onSubscribed(gatt)
 
-        val lockChar = DigitalKeyGattResolver.resolve(gatt)?.lockCharacteristic
-            ?: descriptor.characteristic
+        val lockChar =
+            DigitalKeyGattResolver.resolve(gatt)?.lockCharacteristic
+                ?: descriptor.characteristic
         activityLogNotifier?.onReadRequested(gatt, lockChar)
         if (!gatt.readCharacteristic(lockChar)) {
             Timber.tag(logTag).w("post-CCCD readCharacteristic(BBCC) returned false")
@@ -246,17 +259,21 @@ class DigitalKeyGattSubscription(
 
     fun onCharacteristicChanged(
         characteristic: BluetoothGattCharacteristic,
-        value: ByteArray?
+        value: ByteArray?,
     ) {
         if (!DigitalKeyGattResolver.isLockStateCharacteristic(characteristic)) return
         applyPayload(value, "notify")
     }
 
-    private fun applyPayload(value: ByteArray?, source: String) {
-        val state = DigitalKeyGattClient.parseLockState(value) ?: run {
-            Timber.tag(logTag).w("DigitalKey [%s] empty/invalid payload; ignoring", source)
-            return
-        }
+    private fun applyPayload(
+        value: ByteArray?,
+        source: String,
+    ) {
+        val state =
+            DigitalKeyGattClient.parseLockState(value) ?: run {
+                Timber.tag(logTag).w("DigitalKey [%s] empty/invalid payload; ignoring", source)
+                return
+            }
         listener.onLockState(state, source)
     }
 
@@ -264,7 +281,7 @@ class DigitalKeyGattSubscription(
         gatt: BluetoothGatt,
         resolved: DigitalKeyGattResolver.Resolved?,
         reason: String,
-        forceReadBeforeCccd: Boolean = true
+        forceReadBeforeCccd: Boolean = true,
     ) {
         if (retryCount < MAX_RETRIES) {
             retryCount++

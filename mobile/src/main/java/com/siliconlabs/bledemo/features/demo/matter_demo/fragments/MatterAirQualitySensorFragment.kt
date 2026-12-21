@@ -32,11 +32,11 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResu
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
-import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.utils.CustomToastManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +45,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import timber.log.Timber
-
 
 class MatterAirQualitySensorFragment : Fragment() {
     private lateinit var dialog: MessageDialogFragment
@@ -69,10 +68,11 @@ class MatterAirQualitySensorFragment : Fragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mPrefs = requireContext().getSharedPreferences(
-            MatterDemoActivity.MATTER_PREF,
-            AppCompatActivity.MODE_PRIVATE
-        )
+        mPrefs =
+            requireContext().getSharedPreferences(
+                MatterDemoActivity.MATTER_PREF,
+                AppCompatActivity.MODE_PRIVATE,
+            )
         if (requireArguments() != null) {
             model = requireArguments().getParcelable(ARG_DEVICE_MODEL)!!
             deviceId = model.deviceId
@@ -99,20 +99,20 @@ class MatterAirQualitySensorFragment : Fragment() {
 
     private fun startOfflineWatcher() {
         offlineWatcher?.cancel()
-        offlineWatcher = MatterOfflineWatcher(
-            scope = viewLifecycleOwner.lifecycleScope,
-            context = requireContext(),
-            nodeId = deviceId,
-            isActive = { isAdded && subscriptionActive },
-            onOffline = {
-                model.isDeviceOnline = false
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                removeProgress()
-                showMessageDialog()
-            },
-        ).also { it.start() }
+        offlineWatcher =
+            MatterOfflineWatcher(
+                scope = viewLifecycleOwner.lifecycleScope,
+                context = requireContext(),
+                nodeId = deviceId,
+                isActive = { isAdded && subscriptionActive },
+                onOffline = {
+                    model.isDeviceOnline = false
+                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+                    removeProgress()
+                    showMessageDialog()
+                },
+            ).also { it.start() }
     }
-
 
     private fun showMessageDialog() {
         try {
@@ -126,10 +126,11 @@ class MatterAirQualitySensorFragment : Fragment() {
                             if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
                                 requireActivity().supportFragmentManager.popBackStack()
                             } else {
-                                FragmentUtils.getHost(
-                                    this@MatterAirQualitySensorFragment,
-                                    MatterAirQualitySensorFragment.CallBackHandler::class.java
-                                ).onBackHandler()
+                                FragmentUtils
+                                    .getHost(
+                                        this@MatterAirQualitySensorFragment,
+                                        MatterAirQualitySensorFragment.CallBackHandler::class.java,
+                                    ).onBackHandler()
                             }
                         }
                         val transaction: FragmentTransaction =
@@ -144,8 +145,6 @@ class MatterAirQualitySensorFragment : Fragment() {
         } catch (e: Exception) {
             Timber.e("device offline $e")
         }
-
-
     }
 
     private fun removeProgress() {
@@ -160,19 +159,21 @@ class MatterAirQualitySensorFragment : Fragment() {
         customProgressDialog!!.setMessage(message)
         customProgressDialog!!.setCanceledOnTouchOutside(false)
         customProgressDialog!!.show()
-
     }
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
     ): View? {
-
         binding = FragmentMatterAirQualitySensorBinding.inflate(inflater, container, false)
         return binding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         (activity as MatterDemoActivity).hideQRScanner()
         scope = viewLifecycleOwner.lifecycleScope
@@ -208,20 +209,21 @@ class MatterAirQualitySensorFragment : Fragment() {
         if (subscriptionJob?.isActive == true) return
         subscriptionActive = true
         startOfflineWatcher()
-        subscriptionJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            while (subscriptionActive && isActive) {
-                try {
-                    handleSubscription()
-                    return@launch
-                } catch (error: Exception) {
-                    if (subscriptionActive) {
-                        Timber.tag(TAG).e(error, "Air quality subscription failed")
-                        offlineWatcher?.recordFailure()
-                        delay(SUBSCRIPTION_RETRY_DELAY_MS)
+        subscriptionJob =
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                while (subscriptionActive && isActive) {
+                    try {
+                        handleSubscription()
+                        return@launch
+                    } catch (error: Exception) {
+                        if (subscriptionActive) {
+                            Timber.tag(TAG).e(error, "Air quality subscription failed")
+                            offlineWatcher?.recordFailure()
+                            delay(SUBSCRIPTION_RETRY_DELAY_MS)
+                        }
                     }
                 }
             }
-        }
     }
 
     private fun stopBackgroundTask() {
@@ -232,9 +234,7 @@ class MatterAirQualitySensorFragment : Fragment() {
         offlineWatcher = null
     }
 
-    private fun matterLogListener(): MatterActivityLogListener? {
-        return activity as? MatterActivityLogListener
-    }
+    private fun matterLogListener(): MatterActivityLogListener? = activity as? MatterActivityLogListener
 
     override fun onDestroyView() {
         stopBackgroundTask()
@@ -242,27 +242,27 @@ class MatterAirQualitySensorFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private val onBackPressedCallback = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {
-            if (this@MatterAirQualitySensorFragment.consumeMatterActivityLogBack()) return
-            if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
-                requireActivity().supportFragmentManager.popBackStack()
-            } else {
-                FragmentUtils.getHost(
-                    this@MatterAirQualitySensorFragment,
-                    CallBackHandler::class.java
-                )
-                    .onBackHandler()
+    private val onBackPressedCallback =
+        object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (this@MatterAirQualitySensorFragment.consumeMatterActivityLogBack()) return
+                if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
+                    requireActivity().supportFragmentManager.popBackStack()
+                } else {
+                    FragmentUtils
+                        .getHost(
+                            this@MatterAirQualitySensorFragment,
+                            CallBackHandler::class.java,
+                        ).onBackHandler()
+                }
             }
         }
-    }
 
-    private suspend fun getAirQualitySensorClusterForDevice(): ChipClusters.AirQualityCluster {
-        return ChipClusters.AirQualityCluster(
+    private suspend fun getAirQualitySensorClusterForDevice(): ChipClusters.AirQualityCluster =
+        ChipClusters.AirQualityCluster(
             ChipClient.getConnectedDevicePointer(requireContext(), deviceId),
-            endpointId
+            endpointId,
         )
-    }
 
     fun roundDoubleToInt(value: Double): Int {
         val roundedValue = (value + 0.5).toInt()
@@ -287,37 +287,42 @@ class MatterAirQualitySensorFragment : Fragment() {
 
     private suspend fun handleSubscription() {
         getAirQualitySensorClusterForDevice()
-            .subscribeAirQualityAttribute(object : ChipClusters.IntegerAttributeCallback {
-                override fun onError(error: java.lang.Exception?) {
-                    Timber.tag(TAG).e("Air quality subscription failure: $error")
-                    offlineWatcher?.recordFailure()
-                }
-
-                @SuppressLint("SetTextI18n")
-                override fun onSuccess(value: Int) {
-                    offlineWatcher?.recordSuccess()
-                    if (!subscriptionActive || !isAdded || requireActivity().isFinishing) return
-                    requireActivity().runOnUiThread {
-                        if (!isAdded) return@runOnUiThread
-                        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-                        displayAQIValue(value)
-                        logAirQualityValue(value, fromRefresh = false)
+            .subscribeAirQualityAttribute(
+                object : ChipClusters.IntegerAttributeCallback {
+                    override fun onError(error: java.lang.Exception?) {
+                        Timber.tag(TAG).e("Air quality subscription failure: $error")
+                        offlineWatcher?.recordFailure()
                     }
-                }
-            }, 0, 10)
+
+                    @SuppressLint("SetTextI18n")
+                    override fun onSuccess(value: Int) {
+                        offlineWatcher?.recordSuccess()
+                        if (!subscriptionActive || !isAdded || requireActivity().isFinishing) return
+                        requireActivity().runOnUiThread {
+                            if (!isAdded) return@runOnUiThread
+                            SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                            displayAQIValue(value)
+                            logAirQualityValue(value, fromRefresh = false)
+                        }
+                    }
+                },
+                0,
+                10,
+            )
     }
 
     private fun airQualityStateLabel(value: Int): String {
-        val quality = when (value) {
-            0 -> getString(R.string.matter_air_quality_sensor_unknown)
-            1 -> getString(R.string.matter_air_quality_sensor_good)
-            2 -> getString(R.string.matter_air_quality_sensor_fair)
-            3 -> getString(R.string.matter_air_quality_sensor_moderate)
-            4 -> getString(R.string.matter_air_quality_sensor_poor)
-            5 -> getString(R.string.matter_air_quality_sensor_v_poor)
-            6 -> getString(R.string.matter_air_quality_sensor_e_poor)
-            else -> getString(R.string.matter_air_quality_sensor_unknown)
-        }
+        val quality =
+            when (value) {
+                0 -> getString(R.string.matter_air_quality_sensor_unknown)
+                1 -> getString(R.string.matter_air_quality_sensor_good)
+                2 -> getString(R.string.matter_air_quality_sensor_fair)
+                3 -> getString(R.string.matter_air_quality_sensor_moderate)
+                4 -> getString(R.string.matter_air_quality_sensor_poor)
+                5 -> getString(R.string.matter_air_quality_sensor_v_poor)
+                6 -> getString(R.string.matter_air_quality_sensor_e_poor)
+                else -> getString(R.string.matter_air_quality_sensor_unknown)
+            }
         return "AQI $value - $quality"
     }
 
@@ -341,55 +346,59 @@ class MatterAirQualitySensorFragment : Fragment() {
     private suspend fun sendReadValueCommandClick() {
         val readCommand = getString(R.string.matter_temp_refresh)
         matterLogListener()?.onMatterAirQualityReadCommandSent(readCommand)
-        getAirQualitySensorClusterForDevice().readAirQualityAttribute(object :
-            ChipClusters.IntegerAttributeCallback {
-            override fun onError(error: java.lang.Exception?) {
-                if (!isAdded) return
-                matterLogListener()?.onMatterAirQualityReadCommandResponse(
-                    command = readCommand,
-                    result = "Failed",
-                    state = getString(R.string.unknown),
-                )
-                Timber.tag(TAG).e("read local temp command failure:$error")
-                offlineWatcher?.recordFailure()
-            }
-
-            @SuppressLint("SetTextI18n")
-            override fun onSuccess(value: Int) {
-                offlineWatcher?.recordSuccess()
-                if (!isAdded || requireActivity().isFinishing) return
-                requireActivity().runOnUiThread {
-                    if (!isAdded) return@runOnUiThread
-                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-                    displayAQIValue(value)
-                    logAirQualityValue(value, fromRefresh = true)
+        getAirQualitySensorClusterForDevice().readAirQualityAttribute(
+            object :
+                ChipClusters.IntegerAttributeCallback {
+                override fun onError(error: java.lang.Exception?) {
+                    if (!isAdded) return
                     matterLogListener()?.onMatterAirQualityReadCommandResponse(
                         command = readCommand,
-                        result = "Success",
-                        state = airQualityStateLabel(value),
+                        result = "Failed",
+                        state = getString(R.string.unknown),
                     )
+                    Timber.tag(TAG).e("read local temp command failure:$error")
+                    offlineWatcher?.recordFailure()
                 }
-            }
 
-        })
+                @SuppressLint("SetTextI18n")
+                override fun onSuccess(value: Int) {
+                    offlineWatcher?.recordSuccess()
+                    if (!isAdded || requireActivity().isFinishing) return
+                    requireActivity().runOnUiThread {
+                        if (!isAdded) return@runOnUiThread
+                        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                        displayAQIValue(value)
+                        logAirQualityValue(value, fromRefresh = true)
+                        matterLogListener()?.onMatterAirQualityReadCommandResponse(
+                            command = readCommand,
+                            result = "Success",
+                            state = airQualityStateLabel(value),
+                        )
+                    }
+                }
+            },
+        )
     }
-
 
     private fun showMessage(msg: String) {
         if (!isAdded) return
         requireActivity().runOnUiThread {
             if (!isAdded) return@runOnUiThread
             CustomToastManager.show(
-                requireContext(), msg, 5000
+                requireContext(),
+                msg,
+                5000,
             )
         }
     }
 
-
     inner class AirQualitySensorChipControllerCallback : GenericChipDeviceListener() {
         override fun onConnectDeviceComplete() {}
 
-        override fun onCommissioningComplete(nodeId: Long, errorCode: Long) {
+        override fun onCommissioningComplete(
+            nodeId: Long,
+            errorCode: Long,
+        ) {
             Timber.d(TAG, "onCommissioningComplete for nodeId $nodeId: $errorCode")
             showMessage("Address update complete for nodeId $nodeId with code $errorCode")
         }
@@ -412,7 +421,10 @@ class MatterAirQualitySensorFragment : Fragment() {
         fun onBackHandler()
     }
 
-    private fun logAirQualityValue(value: Int, fromRefresh: Boolean) {
+    private fun logAirQualityValue(
+        value: Int,
+        fromRefresh: Boolean,
+    ) {
         val state = airQualityStateLabel(value)
         when {
             fromRefresh -> {
@@ -420,11 +432,13 @@ class MatterAirQualitySensorFragment : Fragment() {
                 airQualityStateLogged = true
                 matterLogListener()?.onMatterAirQualityStateReceived(state, "Read")
             }
+
             !airQualityStateLogged -> {
                 airQualityStateLogged = true
                 lastAirQualityValue = value
                 matterLogListener()?.onMatterAirQualityStateReceived(state, "Read")
             }
+
             lastAirQualityValue != value -> {
                 lastAirQualityValue = value
                 matterLogListener()?.onMatterAirQualityStateReceived(state, "Subscription")
@@ -439,8 +453,7 @@ class MatterAirQualitySensorFragment : Fragment() {
     companion object {
         private val TAG = Companion::class.java.simpleName.toString()
         private const val SUBSCRIPTION_RETRY_DELAY_MS = 2_000L
+
         fun newInstance(): MatterAirQualitySensorFragment = MatterAirQualitySensorFragment()
     }
-
-
 }

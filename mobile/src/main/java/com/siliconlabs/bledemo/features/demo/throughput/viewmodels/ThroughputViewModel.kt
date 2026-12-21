@@ -50,30 +50,54 @@ class ThroughputViewModel : ViewModel() {
     var isDownloadingNotifications = true
     private var uploadUsesNotifications = true
 
-    fun updateDownload(characteristic: BluetoothGattCharacteristic, gattCharacteristic: GattCharacteristic) {
+    fun updateDownload(
+        characteristic: BluetoothGattCharacteristic,
+        gattCharacteristic: GattCharacteristic,
+    ) {
         when (gattCharacteristic) {
-            GattCharacteristic.ThroughputPhyStatus -> updatePhyStatus(characteristic)
-            GattCharacteristic.ThroughputConnectionInterval -> updateConnectionInterval(characteristic)
-            GattCharacteristic.ThroughputSlaveLatency -> updateSlaveLatency(characteristic)
-            GattCharacteristic.ThroughputSupervisionTimeout -> updateSupervisionTimeout(characteristic)
-            GattCharacteristic.ThroughputMtuSize -> updateMtuSize(characteristic)
-            GattCharacteristic.ThroughputPduSize -> updatePduSize(characteristic)
+            GattCharacteristic.ThroughputPhyStatus -> {
+                updatePhyStatus(characteristic)
+            }
+
+            GattCharacteristic.ThroughputConnectionInterval -> {
+                updateConnectionInterval(characteristic)
+            }
+
+            GattCharacteristic.ThroughputSlaveLatency -> {
+                updateSlaveLatency(characteristic)
+            }
+
+            GattCharacteristic.ThroughputSupervisionTimeout -> {
+                updateSupervisionTimeout(characteristic)
+            }
+
+            GattCharacteristic.ThroughputMtuSize -> {
+                updateMtuSize(characteristic)
+            }
+
+            GattCharacteristic.ThroughputPduSize -> {
+                updatePduSize(characteristic)
+            }
 
             GattCharacteristic.ThroughputTransmissionOn -> {
                 val toggleOn = (characteristic.value[0] == 1.toByte())
                 toggleTestState(toggleOn, false)
             }
+
             GattCharacteristic.ThroughputIndications -> {
                 isDownloadingNotifications = false
                 addBitsToCount(characteristic.value.size)
             }
+
             GattCharacteristic.ThroughputNotifications -> {
                 isDownloadingNotifications = true
                 addBitsToCount(characteristic.value.size)
             }
+
             GattCharacteristic.ThroughputResult -> {
                 characteristic.value?.let { _throughputResult.postValue(it) }
             }
+
             else -> { }
         }
     }
@@ -89,21 +113,33 @@ class ThroughputViewModel : ViewModel() {
 
     fun currentUploadUsesNotifications(): Boolean = uploadUsesNotifications
 
-    fun toggleTestState(toggleOn: Boolean, isUpload: Boolean) {
+    fun toggleTestState(
+        toggleOn: Boolean,
+        isUpload: Boolean,
+    ) {
         Timber.d("Toggle test state. IsActive = %s, isUpload = %s", toggleOn, isUpload)
         if (toggleOn) {
-            if (isUpload) isUploadActive = true
-            else isDownloadActive.postValue(true)
+            if (isUpload) {
+                isUploadActive = true
+            } else {
+                isDownloadActive.postValue(true)
+            }
         } else {
-            if (isUpload) isUploadActive = false
-            else isDownloadActive.postValue(false)
+            if (isUpload) {
+                isUploadActive = false
+            } else {
+                isDownloadActive.postValue(false)
+            }
         }
         toggleClock(toggleOn)
     }
 
     private fun toggleClock(toggleOn: Boolean) {
         when (toggleOn) {
-            true -> startTimer()
+            true -> {
+                startTimer()
+            }
+
             false -> {
                 publishDataTransferMetrics(testActive = false, speedBitsPerSec = 0, packetCount = 0)
                 cancelTimer()

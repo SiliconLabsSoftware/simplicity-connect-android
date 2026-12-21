@@ -41,15 +41,17 @@ import io.github.g00fy2.quickie.QRResult
 import io.github.g00fy2.quickie.ScanCustomCode
 import io.github.g00fy2.quickie.config.BarcodeFormat
 import io.github.g00fy2.quickie.config.ScannerConfig
-import java.util.UUID
-import javax.inject.Inject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.util.UUID
+import javax.inject.Inject
 
 @AndroidEntryPoint
-class EslDemoActivity : BaseDemoActivity(), ActivityLogHost {
-
+class EslDemoActivity :
+    BaseDemoActivity(),
+    ActivityLogHost {
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
 
     private lateinit var binding: ActivityEslDemoBinding
@@ -92,19 +94,21 @@ class EslDemoActivity : BaseDemoActivity(), ActivityLogHost {
     }
 
     private val scanCustomCode = registerForActivityResult(ScanCustomCode(), ::handleScanResult)
-    private val scannerConfig = ScannerConfig.build {
-        setBarcodeFormats(listOf(BarcodeFormat.FORMAT_QR_CODE))
-        setOverlayStringRes(R.string.scan_qr_code)
-        setShowCloseButton(true)
-        setShowTorchToggle(true)
-        setUseFrontCamera(false)
-    }
+    private val scannerConfig =
+        ScannerConfig.build {
+            setBarcodeFormats(listOf(BarcodeFormat.FORMAT_QR_CODE))
+            setOverlayStringRes(R.string.scan_qr_code)
+            setShowCloseButton(true)
+            setShowTorchToggle(true)
+            setUseFrontCamera(false)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityEslDemoBinding.inflate(layoutInflater).also {
-            setContentView(it.root)
-        }
+        binding =
+            ActivityEslDemoBinding.inflate(layoutInflater).also {
+                setContentView(it.root)
+            }
         initDefaultFragment()
         prepareToolBar()
         setupModeTabs()
@@ -150,19 +154,22 @@ class EslDemoActivity : BaseDemoActivity(), ActivityLogHost {
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@EslDemoActivity,
-                        binding.logFragmentContainer,
-                        this@EslDemoActivity,
-                    )
-                } else {
-                    exitDemo()
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@EslDemoActivity,
+                            binding.logFragmentContainer,
+                            this@EslDemoActivity,
+                        )
+                    } else {
+                        exitDemo()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun exitDemo() {
@@ -190,15 +197,17 @@ class EslDemoActivity : BaseDemoActivity(), ActivityLogHost {
         binding.scanQRCode.visibility = toolbarActionVisibility
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun showActivityLog() {
         val sessionId = ensureSessionId()
@@ -243,9 +252,7 @@ class EslDemoActivity : BaseDemoActivity(), ActivityLogHost {
 
     override fun getLiveLogDeviceAddress(): String? = null
 
-    override fun isLogHostDeviceConnected(): Boolean {
-        return service?.isGattConnected(connectionAddress) == true
-    }
+    override fun isLogHostDeviceConnected(): Boolean = service?.isGattConnected(connectionAddress) == true
 
     override fun onLiveActivityLogCleared() {
         if (!isLogVisible) return
@@ -339,18 +346,19 @@ class EslDemoActivity : BaseDemoActivity(), ActivityLogHost {
             )
         }
         val entries = activityLogRepository.buildEslArchiveEntries(sessionId)
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.ESL_DEMO,
-            demoName = getString(R.string.demo_item_title_esl_demo),
-            deviceName = gatt?.device?.name ?: getString(R.string.unknown),
-            deviceAddress = address,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-            entries = entries,
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.ESL_DEMO,
+                demoName = getString(R.string.demo_item_title_esl_demo),
+                deviceName = gatt?.device?.name ?: getString(R.string.unknown),
+                deviceAddress = address,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+                entries = entries,
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
@@ -415,10 +423,12 @@ class EslDemoActivity : BaseDemoActivity(), ActivityLogHost {
             dialogBinding.btnCancel.setText(R.string.return_to_demos)
             dialogBinding.btnOk.setText(R.string.view_activity_log)
 
-            val dialog = AlertDialog.Builder(this)
-                .setView(dialogBinding.root)
-                .setCancelable(false)
-                .create()
+            val dialog =
+                AlertDialog
+                    .Builder(this)
+                    .setView(dialogBinding.root)
+                    .setCancelable(false)
+                    .create()
 
             dialogBinding.btnOk.setOnClickListener {
                 dialog.dismiss()
@@ -458,7 +468,7 @@ class EslDemoActivity : BaseDemoActivity(), ActivityLogHost {
         if (serviceHasBeenSet && (
                 service == null ||
                     service?.isGattConnected(connectionAddress) != true
-                )
+            )
         ) {
             onDemoDisconnected(0)
         }
@@ -531,14 +541,21 @@ class EslDemoActivity : BaseDemoActivity(), ActivityLogHost {
         }
     }
 
-    fun logTimedCommandScheduled(commandName: String, time: String, groupLabel: String?) {
+    fun logTimedCommandScheduled(
+        commandName: String,
+        time: String,
+        groupLabel: String?,
+    ) {
         currentSessionId?.let {
             activityLogRepository.addEslTimedCommandScheduledEntry(it, commandName, time, groupLabel)
             refreshVisibleLogFragment()
         }
     }
 
-    fun logTagMoved(eslId: Int, groupLabel: String) {
+    fun logTagMoved(
+        eslId: Int,
+        groupLabel: String,
+    ) {
         currentSessionId?.let {
             activityLogRepository.addEslTagMovedEntry(it, eslId, groupLabel)
             refreshVisibleLogFragment()
@@ -559,7 +576,10 @@ class EslDemoActivity : BaseDemoActivity(), ActivityLogHost {
         }
     }
 
-    fun logGroupDisplay(groupLabel: String, time: String?) {
+    fun logGroupDisplay(
+        groupLabel: String,
+        time: String?,
+    ) {
         currentSessionId?.let {
             activityLogRepository.addEslGroupDisplayEntry(it, groupLabel, time)
             refreshVisibleLogFragment()
@@ -583,9 +603,11 @@ class EslDemoActivity : BaseDemoActivity(), ActivityLogHost {
 
     private fun initDefaultFragment() {
         tagDataFragment = TagDataFragment()
-        supportFragmentManager.beginTransaction().apply {
-            add(binding.eslDemoFragmentContainer.id, tagDataFragment)
-        }.commit()
+        supportFragmentManager
+            .beginTransaction()
+            .apply {
+                add(binding.eslDemoFragmentContainer.id, tagDataFragment)
+            }.commit()
     }
 
     private fun showScannerFragment() {
@@ -670,7 +692,10 @@ class EslDemoActivity : BaseDemoActivity(), ActivityLogHost {
         return currentSessionId!!
     }
 
-    private fun ensureBucketLifecycle(sessionId: String, bucket: EslLogBucket) {
+    private fun ensureBucketLifecycle(
+        sessionId: String,
+        bucket: EslLogBucket,
+    ) {
         if (!seededLogBuckets.add(bucket)) return
         activityLogRepository.addEslDemoStartedEntry(sessionId, bucket, sessionStartTime)
     }

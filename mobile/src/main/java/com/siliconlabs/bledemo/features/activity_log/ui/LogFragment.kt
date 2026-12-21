@@ -20,11 +20,11 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.fragment.findNavController
 import androidx.paging.CombinedLoadStates
 import androidx.paging.LoadState
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import androidx.navigation.fragment.findNavController
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.databinding.DialogActivityLogDisconnectedBinding
 import com.siliconlabs.bledemo.databinding.DialogInfoOkCancelBinding
@@ -36,16 +36,15 @@ import com.siliconlabs.bledemo.features.activity_log.data.model.ActivityLogMode
 import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogHost
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 @AndroidEntryPoint
 class LogFragment : Fragment() {
-
     private var _binding: FragmentLogBinding? = null
     private val binding get() = _binding!!
 
@@ -67,12 +66,19 @@ class LogFragment : Fragment() {
         setHasOptionsMenu(true)
     }
 
-    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
         _binding = FragmentLogBinding.inflate(inflater, container, false)
         return binding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         if (parentFragment !is ActivityLogDetailFragment) {
             activity?.title = getString(R.string.activity_log)
@@ -101,39 +107,47 @@ class LogFragment : Fragment() {
     }
 
     private fun setupDisconnectBanner() {
-        disconnectBanner = TextView(requireContext()).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-            setBackgroundColor(requireContext().getColor(R.color.bar_with_additional_info))
-            setPadding(
-                resources.getDimensionPixelSize(R.dimen.space_S),
-                resources.getDimensionPixelSize(R.dimen.space_XS),
-                resources.getDimensionPixelSize(R.dimen.space_S),
-                resources.getDimensionPixelSize(R.dimen.space_XS),
-            )
-            setTextColor(requireContext().getColor(R.color.silabs_black))
-            text = getString(R.string.activity_log_disconnected_banner)
-            visibility = View.GONE
-        }
+        disconnectBanner =
+            TextView(requireContext()).apply {
+                layoutParams =
+                    ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    )
+                setBackgroundColor(requireContext().getColor(R.color.bar_with_additional_info))
+                setPadding(
+                    resources.getDimensionPixelSize(R.dimen.space_S),
+                    resources.getDimensionPixelSize(R.dimen.space_XS),
+                    resources.getDimensionPixelSize(R.dimen.space_S),
+                    resources.getDimensionPixelSize(R.dimen.space_XS),
+                )
+                setTextColor(requireContext().getColor(R.color.silabs_black))
+                text = getString(R.string.activity_log_disconnected_banner)
+                visibility = View.GONE
+            }
         (binding.root as ViewGroup).addView(disconnectBanner, 0)
     }
 
     private fun setupRecyclerView() {
-        binding.rvLog.layoutManager = LinearLayoutManager(requireContext(), RecyclerView.VERTICAL, false).apply {
-            stackFromEnd = !viewModel.uiState.value.isReadOnly
-        }
-        binding.rvLog.adapter = listAdapter
-        binding.rvLog.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                super.onScrollStateChanged(recyclerView, newState)
-                if (!viewModel.uiState.value.isReadOnly) {
-                    viewModel.setAutoScrollEnabled(!recyclerView.canScrollVertically(1))
-                }
-                activity?.invalidateOptionsMenu()
+        binding.rvLog.layoutManager =
+            LinearLayoutManager(requireContext(), RecyclerView.VERTICAL, false).apply {
+                stackFromEnd = !viewModel.uiState.value.isReadOnly
             }
-        })
+        binding.rvLog.adapter = listAdapter
+        binding.rvLog.addOnScrollListener(
+            object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(
+                    recyclerView: RecyclerView,
+                    newState: Int,
+                ) {
+                    super.onScrollStateChanged(recyclerView, newState)
+                    if (!viewModel.uiState.value.isReadOnly) {
+                        viewModel.setAutoScrollEnabled(!recyclerView.canScrollVertically(1))
+                    }
+                    activity?.invalidateOptionsMenu()
+                }
+            },
+        )
     }
 
     private fun setupWindowInsets() {
@@ -192,10 +206,13 @@ class LogFragment : Fragment() {
                                 listAdapter.submitList(state.entries) {
                                     val callbackBinding = _binding ?: return@submitList
                                     when {
-                                        state.autoScrollEnabled && state.entries.isNotEmpty() ->
+                                        state.autoScrollEnabled && state.entries.isNotEmpty() -> {
                                             jumpToLogPosition(callbackBinding.rvLog, state.entries.lastIndex)
-                                        state.isReadOnly && state.entries.isNotEmpty() ->
+                                        }
+
+                                        state.isReadOnly && state.entries.isNotEmpty() -> {
                                             jumpToLogPosition(callbackBinding.rvLog, 0)
+                                        }
                                     }
                                 }
                             }
@@ -210,9 +227,7 @@ class LogFragment : Fragment() {
         }
     }
 
-    private fun canScrollDownLog(): Boolean {
-        return hasMorePagedItems() || lastLogPosition() > 0
-    }
+    private fun canScrollDownLog(): Boolean = hasMorePagedItems() || lastLogPosition() > 0
 
     private fun isLogScrollable(): Boolean {
         val recyclerView = _binding?.rvLog ?: return false
@@ -226,15 +241,17 @@ class LogFragment : Fragment() {
             (append is LoadState.NotLoading && !append.endOfPaginationReached)
     }
 
-    private fun lastLogPosition(): Int {
-        return if (usingPaging) {
+    private fun lastLogPosition(): Int =
+        if (usingPaging) {
             pagingAdapter.itemCount - 1
         } else {
             listAdapter.currentList.lastIndex
         }
-    }
 
-    private fun jumpToLogPosition(recyclerView: RecyclerView, position: Int) {
+    private fun jumpToLogPosition(
+        recyclerView: RecyclerView,
+        position: Int,
+    ) {
         if (position < 0) return
         val layoutManager = recyclerView.layoutManager as? LinearLayoutManager ?: return
         layoutManager.scrollToPositionWithOffset(position, 0)
@@ -243,7 +260,11 @@ class LogFragment : Fragment() {
         }
     }
 
-    private fun pinItemToBottom(recyclerView: RecyclerView, position: Int, attempt: Int = 0) {
+    private fun pinItemToBottom(
+        recyclerView: RecyclerView,
+        position: Int,
+        attempt: Int = 0,
+    ) {
         if (attempt > PIN_BOTTOM_MAX_ATTEMPTS) return
         val layoutManager = recyclerView.layoutManager as? LinearLayoutManager ?: return
         val view = layoutManager.findViewByPosition(position)
@@ -293,58 +314,60 @@ class LogFragment : Fragment() {
         val recyclerView = _binding?.rvLog ?: return
         userScrollingToEnd = true
         scrollToEndJob?.cancel()
-        scrollToEndJob = viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                var hops = 0
-                var stuckRetries = 0
-                while (isActive && hops < SCROLL_PAGING_MAX_HOPS) {
-                    hops++
-                    val lastPosition = pagingAdapter.itemCount - 1
-                    jumpToLogPosition(recyclerView, lastPosition)
-                    recyclerView.post { recyclerView.scrollBy(0, 1) }
+        scrollToEndJob =
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    var hops = 0
+                    var stuckRetries = 0
+                    while (isActive && hops < SCROLL_PAGING_MAX_HOPS) {
+                        hops++
+                        val lastPosition = pagingAdapter.itemCount - 1
+                        jumpToLogPosition(recyclerView, lastPosition)
+                        recyclerView.post { recyclerView.scrollBy(0, 1) }
 
-                    val appendState = latestLoadStates?.append
-                    if (appendState is LoadState.Error) return@launch
-                    if (appendState is LoadState.NotLoading && appendState.endOfPaginationReached) {
-                        recyclerView.post { pinItemToBottom(recyclerView, pagingAdapter.itemCount - 1) }
-                        return@launch
-                    }
-
-                    val countBefore = pagingAdapter.itemCount
-                    val progressed = withTimeoutOrNull(SCROLL_PAGING_PAGE_TIMEOUT_MS) {
-                        pagingAdapter.loadStateFlow.first { states ->
-                            val append = states.append
-                            pagingAdapter.itemCount > countBefore ||
-                                (append is LoadState.NotLoading && append.endOfPaginationReached) ||
-                                append is LoadState.Error
+                        val appendState = latestLoadStates?.append
+                        if (appendState is LoadState.Error) return@launch
+                        if (appendState is LoadState.NotLoading && appendState.endOfPaginationReached) {
+                            recyclerView.post { pinItemToBottom(recyclerView, pagingAdapter.itemCount - 1) }
+                            return@launch
                         }
-                    }
-                    if (progressed != null && pagingAdapter.itemCount > countBefore) {
-                        stuckRetries = 0
-                        continue
-                    }
-                    if (progressed == null && pagingAdapter.itemCount == countBefore) {
-                        jumpToLogPosition(recyclerView, pagingAdapter.itemCount - 1)
-                        delay(SCROLL_PAGING_RETRY_DELAY_MS)
-                        val retryAppend = latestLoadStates?.append
-                        if (retryAppend is LoadState.NotLoading &&
-                            !retryAppend.endOfPaginationReached &&
-                            pagingAdapter.itemCount == countBefore
-                        ) {
-                            stuckRetries++
-                            if (stuckRetries >= SCROLL_PAGING_STUCK_LIMIT) {
-                                recyclerView.post { pinItemToBottom(recyclerView, pagingAdapter.itemCount - 1) }
-                                return@launch
+
+                        val countBefore = pagingAdapter.itemCount
+                        val progressed =
+                            withTimeoutOrNull(SCROLL_PAGING_PAGE_TIMEOUT_MS) {
+                                pagingAdapter.loadStateFlow.first { states ->
+                                    val append = states.append
+                                    pagingAdapter.itemCount > countBefore ||
+                                        (append is LoadState.NotLoading && append.endOfPaginationReached) ||
+                                        append is LoadState.Error
+                                }
+                            }
+                        if (progressed != null && pagingAdapter.itemCount > countBefore) {
+                            stuckRetries = 0
+                            continue
+                        }
+                        if (progressed == null && pagingAdapter.itemCount == countBefore) {
+                            jumpToLogPosition(recyclerView, pagingAdapter.itemCount - 1)
+                            delay(SCROLL_PAGING_RETRY_DELAY_MS)
+                            val retryAppend = latestLoadStates?.append
+                            if (retryAppend is LoadState.NotLoading &&
+                                !retryAppend.endOfPaginationReached &&
+                                pagingAdapter.itemCount == countBefore
+                            ) {
+                                stuckRetries++
+                                if (stuckRetries >= SCROLL_PAGING_STUCK_LIMIT) {
+                                    recyclerView.post { pinItemToBottom(recyclerView, pagingAdapter.itemCount - 1) }
+                                    return@launch
+                                }
                             }
                         }
                     }
+                    recyclerView.post { pinItemToBottom(recyclerView, pagingAdapter.itemCount - 1) }
+                } finally {
+                    userScrollingToEnd = false
+                    activity?.invalidateOptionsMenu()
                 }
-                recyclerView.post { pinItemToBottom(recyclerView, pagingAdapter.itemCount - 1) }
-            } finally {
-                userScrollingToEnd = false
-                activity?.invalidateOptionsMenu()
             }
-        }
     }
 
     private fun observePaging() {
@@ -365,8 +388,14 @@ class LogFragment : Fragment() {
                         val state = viewModel.uiState.value
                         val currentBinding = _binding ?: return@collect
                         when {
-                            userScrollingToEnd -> Unit
-                            state.autoScrollEnabled -> jumpToLogPosition(currentBinding.rvLog, count - 1)
+                            userScrollingToEnd -> {
+                                Unit
+                            }
+
+                            state.autoScrollEnabled -> {
+                                jumpToLogPosition(currentBinding.rvLog, count - 1)
+                            }
+
                             state.isReadOnly && !didInitialReadOnlyScroll -> {
                                 didInitialReadOnlyScroll = true
                                 jumpToLogPosition(currentBinding.rvLog, 0)
@@ -395,26 +424,28 @@ class LogFragment : Fragment() {
         val dialogBinding = DialogActivityLogDisconnectedBinding.inflate(layoutInflater)
         dialogBinding.tvDisconnectedTitle.text = "Device Disconnected or Connection Ended"
 
-        disconnectedDialog = AlertDialog.Builder(requireContext())
-            .setView(dialogBinding.root)
-            .setOnDismissListener { disconnectedDialog = null }
-            .create()
-            .also { dialog ->
-                dialog.setCancelable(false)
-                dialogBinding.btnDisconnectedOk.setOnClickListener {
-                    dialog.dismiss()
-                    (activity as? ActivityLogHost)?.onDisconnectedExitToDemos()
+        disconnectedDialog =
+            AlertDialog
+                .Builder(requireContext())
+                .setView(dialogBinding.root)
+                .setOnDismissListener { disconnectedDialog = null }
+                .create()
+                .also { dialog ->
+                    dialog.setCancelable(false)
+                    dialogBinding.btnDisconnectedOk.setOnClickListener {
+                        dialog.dismiss()
+                        (activity as? ActivityLogHost)?.onDisconnectedExitToDemos()
+                    }
+                    dialog.show()
+                    dialog.window?.apply {
+                        setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                        setLayout(
+                            (resources.displayMetrics.widthPixels * 0.75f).toInt(),
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        )
+                        setDimAmount(0.55f)
+                    }
                 }
-                dialog.show()
-                dialog.window?.apply {
-                    setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-                    setLayout(
-                        (resources.displayMetrics.widthPixels * 0.75f).toInt(),
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    )
-                    setDimAmount(0.55f)
-                }
-            }
     }
 
     fun refreshConnectionState() {
@@ -437,17 +468,20 @@ class LogFragment : Fragment() {
     private fun showDeleteConfirmationDialog() {
         val binding = DialogInfoOkCancelBinding.inflate(layoutInflater)
         binding.tvDialogTitle.setText(R.string.activity_log_delete_title)
-        binding.tvDialogContent.text = getString(
-            R.string.activity_log_delete_message,
-            getString(R.string.activity_log),
-        )
+        binding.tvDialogContent.text =
+            getString(
+                R.string.activity_log_delete_message,
+                getString(R.string.activity_log),
+            )
         binding.cbDontShowAgain.visibility = View.GONE
         binding.btnCancel.setText(R.string.cancel)
         binding.btnOk.setText(R.string.activity_log_delete_confirm)
 
-        val dialog = AlertDialog.Builder(requireContext())
-            .setView(binding.root)
-            .create()
+        val dialog =
+            AlertDialog
+                .Builder(requireContext())
+                .setView(binding.root)
+                .create()
 
         binding.btnCancel.setOnClickListener { dialog.dismiss() }
         binding.btnOk.setOnClickListener {
@@ -476,21 +510,21 @@ class LogFragment : Fragment() {
         viewModel.refreshConnectionState(host.isLogHostDeviceConnected())
     }
 
-    private fun isMatterDemoSession(): Boolean {
-        return arguments?.getString(ARG_DEVICE_ADDRESS)?.startsWith("matter_demo:") == true
-    }
+    private fun isMatterDemoSession(): Boolean = arguments?.getString(ARG_DEVICE_ADDRESS)?.startsWith("matter_demo:") == true
 
-    private fun shouldSuppressDisconnectedPrompt(): Boolean {
-        return isMatterDemoSession() ||
+    private fun shouldSuppressDisconnectedPrompt(): Boolean =
+        isMatterDemoSession() ||
             (activity as? ActivityLogHost)?.suppressDisconnectedPrompt() == true
-    }
 
     override fun onResume() {
         super.onResume()
         updateConnectionFromHost()
     }
 
-    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
+    override fun onCreateOptionsMenu(
+        menu: Menu,
+        inflater: MenuInflater,
+    ) {
         inflater.inflate(R.menu.menu_logs, menu)
     }
 
@@ -521,7 +555,10 @@ class LogFragment : Fragment() {
         menu.findItem(R.id.request_mtu)?.isVisible = false
     }
 
-    private fun updateDetailsToggleMenuItem(menu: Menu, detailsVisible: Boolean) {
+    private fun updateDetailsToggleMenuItem(
+        menu: Menu,
+        detailsVisible: Boolean,
+    ) {
         val toggleItem = menu.findItem(R.id.menu_icon_toggle_log_details) ?: return
         if (detailsVisible) {
             toggleItem.setIcon(R.drawable.ic_activity_log_visibility_off)
@@ -532,20 +569,23 @@ class LogFragment : Fragment() {
         }
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             R.id.menu_icon_toggle_log_details -> {
                 viewModel.toggleDetailsVisible()
                 true
             }
+
             R.id.menu_icon_scroll_to_top -> {
                 scrollToTopOfLog()
                 true
             }
+
             R.id.menu_icon_scroll_to_bottom -> {
                 scrollToBottomOfLog()
                 true
             }
+
             R.id.menu_icon_clear_logs -> {
                 val detailParent = parentFragment as? ActivityLogDetailFragment
                 if (detailParent != null) {
@@ -555,17 +595,21 @@ class LogFragment : Fragment() {
                 }
                 true
             }
+
             R.id.menu_icon_export_logs -> {
                 viewModel.exportLogsToDownloads(requireContext())
                 true
             }
+
             android.R.id.home -> {
                 requireActivity().onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     override fun onDestroyView() {
         scrollToEndJob?.cancel()
@@ -582,7 +626,10 @@ class LogFragment : Fragment() {
         super.onDestroyView()
     }
 
-    fun updateRangeTestBucket(bucket: RangeTestLogBucket, deviceAddresses: List<String>) {
+    fun updateRangeTestBucket(
+        bucket: RangeTestLogBucket,
+        deviceAddresses: List<String>,
+    ) {
         viewModel.updateRangeTestBucket(bucket, deviceAddresses)
     }
 
@@ -594,7 +641,10 @@ class LogFragment : Fragment() {
         viewModel.refreshRangeTestEntries()
     }
 
-    fun updateEslBucket(bucket: EslLogBucket, deviceAddresses: List<String>) {
+    fun updateEslBucket(
+        bucket: EslLogBucket,
+        deviceAddresses: List<String>,
+    ) {
         viewModel.updateEslBucket(bucket, deviceAddresses)
     }
 
@@ -641,89 +691,90 @@ class LogFragment : Fragment() {
             mode: ActivityLogMode,
             deviceAddress: String? = null,
             sessionId: String? = null,
-        ): LogFragment {
-            return LogFragment().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_MODE, mode.name)
-                    deviceAddress?.let { putString(ARG_DEVICE_ADDRESS, it) }
-                    sessionId?.let { putString(ARG_SESSION_ID, it) }
-                }
+        ): LogFragment =
+            LogFragment().apply {
+                arguments =
+                    Bundle().apply {
+                        putString(ARG_MODE, mode.name)
+                        deviceAddress?.let { putString(ARG_DEVICE_ADDRESS, it) }
+                        sessionId?.let { putString(ARG_SESSION_ID, it) }
+                    }
             }
-        }
 
         fun newRangeTestInstance(
             sessionId: String,
             bucket: RangeTestLogBucket,
             deviceAddresses: List<String>,
-        ): LogFragment {
-            return LogFragment().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_MODE, ActivityLogMode.LIVE.name)
-                    putString(ARG_RANGE_TEST_SESSION_ID, sessionId)
-                    putString(ARG_RANGE_TEST_BUCKET, bucket.name)
-                    putStringArray(ARG_RANGE_TEST_ADDRESSES, deviceAddresses.toTypedArray())
-                }
+        ): LogFragment =
+            LogFragment().apply {
+                arguments =
+                    Bundle().apply {
+                        putString(ARG_MODE, ActivityLogMode.LIVE.name)
+                        putString(ARG_RANGE_TEST_SESSION_ID, sessionId)
+                        putString(ARG_RANGE_TEST_BUCKET, bucket.name)
+                        putStringArray(ARG_RANGE_TEST_ADDRESSES, deviceAddresses.toTypedArray())
+                    }
             }
-        }
+
         fun newArchivedRangeTestInstance(
             sessionId: String,
             bucket: RangeTestLogBucket,
-        ): LogFragment {
-            return LogFragment().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_MODE, ActivityLogMode.ARCHIVED.name)
-                    putString(ARG_SESSION_ID, sessionId)
-                    putString(ARG_RANGE_TEST_BUCKET, bucket.name)
-                }
+        ): LogFragment =
+            LogFragment().apply {
+                arguments =
+                    Bundle().apply {
+                        putString(ARG_MODE, ActivityLogMode.ARCHIVED.name)
+                        putString(ARG_SESSION_ID, sessionId)
+                        putString(ARG_RANGE_TEST_BUCKET, bucket.name)
+                    }
             }
-        }
 
-        fun newEslInstance(sessionId: String): LogFragment {
-            return LogFragment().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_MODE, ActivityLogMode.LIVE.name)
-                    putString(ARG_ESL_SESSION_ID, sessionId)
-                }
+        fun newEslInstance(sessionId: String): LogFragment =
+            LogFragment().apply {
+                arguments =
+                    Bundle().apply {
+                        putString(ARG_MODE, ActivityLogMode.LIVE.name)
+                        putString(ARG_ESL_SESSION_ID, sessionId)
+                    }
             }
-        }
 
         fun newArchivedEslInstance(
             sessionId: String,
             bucket: EslLogBucket,
-        ): LogFragment {
-            return LogFragment().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_MODE, ActivityLogMode.ARCHIVED.name)
-                    putString(ARG_SESSION_ID, sessionId)
-                    putString(ARG_ESL_BUCKET, bucket.name)
-                }
+        ): LogFragment =
+            LogFragment().apply {
+                arguments =
+                    Bundle().apply {
+                        putString(ARG_MODE, ActivityLogMode.ARCHIVED.name)
+                        putString(ARG_SESSION_ID, sessionId)
+                        putString(ARG_ESL_BUCKET, bucket.name)
+                    }
             }
-        }
 
         fun newCbapInstance(
             sessionId: String,
             bucket: CbapLogBucket,
-        ): LogFragment {
-            return LogFragment().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_MODE, ActivityLogMode.LIVE.name)
-                    putString(ARG_CBAP_SESSION_ID, sessionId)
-                    putString(ARG_CBAP_BUCKET, bucket.name)
-                }
+        ): LogFragment =
+            LogFragment().apply {
+                arguments =
+                    Bundle().apply {
+                        putString(ARG_MODE, ActivityLogMode.LIVE.name)
+                        putString(ARG_CBAP_SESSION_ID, sessionId)
+                        putString(ARG_CBAP_BUCKET, bucket.name)
+                    }
             }
-        }
 
         fun newArchivedCbapInstance(
             sessionId: String,
             bucket: CbapLogBucket,
-        ): LogFragment {
-            return LogFragment().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_MODE, ActivityLogMode.ARCHIVED.name)
-                    putString(ARG_SESSION_ID, sessionId)
-                    putString(ARG_CBAP_BUCKET, bucket.name)
-                }
+        ): LogFragment =
+            LogFragment().apply {
+                arguments =
+                    Bundle().apply {
+                        putString(ARG_MODE, ActivityLogMode.ARCHIVED.name)
+                        putString(ARG_SESSION_ID, sessionId)
+                        putString(ARG_CBAP_BUCKET, bucket.name)
+                    }
             }
-        }
     }
 }

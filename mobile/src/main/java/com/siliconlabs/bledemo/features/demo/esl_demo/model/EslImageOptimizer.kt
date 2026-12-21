@@ -27,7 +27,10 @@ object EslImageOptimizer {
         val needsOptimization: Boolean,
     )
 
-    fun info(context: Context, uri: Uri): OptimizationInfo? {
+    fun info(
+        context: Context,
+        uri: Uri,
+    ): OptimizationInfo? {
         val originalBytes = readBytes(context, uri) ?: return null
         val bounds = decodeBounds(originalBytes) ?: return null
         val originalWidth = bounds.first
@@ -36,11 +39,12 @@ object EslImageOptimizer {
         val longEdge = max(originalWidth, originalHeight)
         val needsOptimization = longEdge > MAX_LONG_EDGE
         val target = targetPixelSize(originalWidth, originalHeight)
-        val approximateOptimizedSizeKb = if (needsOptimization) {
-            createOptimizedJpegBytes(originalBytes)?.size?.div(1024.0) ?: originalSizeKb
-        } else {
-            originalSizeKb
-        }
+        val approximateOptimizedSizeKb =
+            if (needsOptimization) {
+                createOptimizedJpegBytes(originalBytes)?.size?.div(1024.0) ?: originalSizeKb
+            } else {
+                originalSizeKb
+            }
         return OptimizationInfo(
             originalWidth = originalWidth,
             originalHeight = originalHeight,
@@ -55,7 +59,10 @@ object EslImageOptimizer {
     /**
      * Writes an optimized JPEG into cache and returns its [Uri], or null if optimization failed.
      */
-    fun writeOptimizedVariant(context: Context, sourceUri: Uri): Uri? {
+    fun writeOptimizedVariant(
+        context: Context,
+        sourceUri: Uri,
+    ): Uri? {
         val originalBytes = readBytes(context, sourceUri) ?: return null
         val optimizedBytes = createOptimizedJpegBytes(originalBytes) ?: return null
         val outFile = File(context.cacheDir, "esl_opt_${System.currentTimeMillis()}.jpg")
@@ -73,20 +80,22 @@ object EslImageOptimizer {
         val (targetWidth, targetHeight) = targetPixelSize(originalWidth, originalHeight)
         val sampleSize = calculateInSampleSize(originalWidth, originalHeight, targetWidth, targetHeight)
         val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        val decoded = BitmapFactory.decodeByteArray(
-            originalBytes,
-            0,
-            originalBytes.size,
-            decodeOptions,
-        ) ?: return null
+        val decoded =
+            BitmapFactory.decodeByteArray(
+                originalBytes,
+                0,
+                originalBytes.size,
+                decodeOptions,
+            ) ?: return null
 
-        val scaled = if (decoded.width != targetWidth || decoded.height != targetHeight) {
-            Bitmap.createScaledBitmap(decoded, targetWidth, targetHeight, true).also {
-                if (it !== decoded) decoded.recycle()
+        val scaled =
+            if (decoded.width != targetWidth || decoded.height != targetHeight) {
+                Bitmap.createScaledBitmap(decoded, targetWidth, targetHeight, true).also {
+                    if (it !== decoded) decoded.recycle()
+                }
+            } else {
+                decoded
             }
-        } else {
-            decoded
-        }
 
         return try {
             ByteArrayOutputStream().use { stream ->
@@ -98,7 +107,10 @@ object EslImageOptimizer {
         }
     }
 
-    fun targetPixelSize(pixelWidth: Int, pixelHeight: Int): Pair<Int, Int> {
+    fun targetPixelSize(
+        pixelWidth: Int,
+        pixelHeight: Int,
+    ): Pair<Int, Int> {
         val longEdge = max(pixelWidth, pixelHeight).toFloat()
         if (longEdge <= MAX_LONG_EDGE) {
             return pixelWidth to pixelHeight
@@ -132,11 +144,13 @@ object EslImageOptimizer {
         return options.outWidth to options.outHeight
     }
 
-    private fun readBytes(context: Context, uri: Uri): ByteArray? {
-        return try {
+    private fun readBytes(
+        context: Context,
+        uri: Uri,
+    ): ByteArray? =
+        try {
             context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         } catch (_: Exception) {
             null
         }
-    }
 }

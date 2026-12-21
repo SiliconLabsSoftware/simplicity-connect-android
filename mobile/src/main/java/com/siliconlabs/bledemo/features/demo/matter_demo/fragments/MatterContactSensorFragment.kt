@@ -26,12 +26,12 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResu
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
-import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterLogValueFormatter
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,9 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
-
 class MatterContactSensorFragment : Fragment() {
-
     private lateinit var dialog: MessageDialogFragment
     private val dialogTag = "MessageDialog"
     private val deviceController: ChipDeviceController
@@ -64,24 +62,29 @@ class MatterContactSensorFragment : Fragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mPrefs = requireContext().getSharedPreferences(
-            MatterDemoActivity.MATTER_PREF,
-            AppCompatActivity.MODE_PRIVATE
-        )
+        mPrefs =
+            requireContext().getSharedPreferences(
+                MatterDemoActivity.MATTER_PREF,
+                AppCompatActivity.MODE_PRIVATE,
+            )
         model = requireArguments().getParcelable(ARG_DEVICE_MODEL)!!
         deviceId = model.deviceId
         Timber.tag(TAG).e("deviceID: $model")
     }
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
     ): View {
         binding = FragmentMatterContactSensorBinding.inflate(inflater, container, false)
         return binding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         operationsActive = true
         scope = viewLifecycleOwner.lifecycleScope
@@ -131,35 +134,37 @@ class MatterContactSensorFragment : Fragment() {
 
     private fun startOfflineWatcher() {
         offlineWatcher?.cancel()
-        offlineWatcher = MatterOfflineWatcher(
-            scope = viewLifecycleOwner.lifecycleScope,
-            context = requireContext(),
-            nodeId = deviceId,
-            isActive = { isAdded && operationsActive },
-            onOffline = {
-                model.isDeviceOnline = false
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                removeProgress()
-                showMessageDialog()
-            },
-        ).also { it.start() }
+        offlineWatcher =
+            MatterOfflineWatcher(
+                scope = viewLifecycleOwner.lifecycleScope,
+                context = requireContext(),
+                nodeId = deviceId,
+                isActive = { isAdded && operationsActive },
+                onOffline = {
+                    model.isDeviceOnline = false
+                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+                    removeProgress()
+                    showMessageDialog()
+                },
+            ).also { it.start() }
     }
 
     private fun startBackgroundTask() {
         startOfflineWatcher()
-        observationJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-            while (coroutineContext.isActive && operationsActive) {
-                try {
-                    sendReadValue()
-                } catch (error: Exception) {
-                    if (operationsActive && isAdded) {
-                        Timber.tag(TAG).w(error, "Contact state read failed")
+        observationJob =
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                while (coroutineContext.isActive && operationsActive) {
+                    try {
+                        sendReadValue()
+                    } catch (error: Exception) {
+                        if (operationsActive && isAdded) {
+                            Timber.tag(TAG).w(error, "Contact state read failed")
+                        }
+                        offlineWatcher?.recordFailure()
                     }
-                    offlineWatcher?.recordFailure()
+                    delay(STATE_POLL_INTERVAL_MS)
                 }
-                delay(STATE_POLL_INTERVAL_MS)
             }
-        }
     }
 
     private fun stopBackgroundTask() {
@@ -169,9 +174,7 @@ class MatterContactSensorFragment : Fragment() {
         offlineWatcher = null
     }
 
-    private fun matterLogListener(): MatterActivityLogListener? {
-        return activity as? MatterActivityLogListener
-    }
+    private fun matterLogListener(): MatterActivityLogListener? = activity as? MatterActivityLogListener
 
     private fun removeProgress() {
         if (customProgressDialog?.isShowing == true) {
@@ -194,26 +197,27 @@ class MatterContactSensorFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private val onBackPressedCallback = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {
-            if (this@MatterContactSensorFragment.consumeMatterActivityLogBack()) return
-            if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
-                requireActivity().supportFragmentManager.popBackStack()
-            } else {
-                FragmentUtils.getHost(
-                    this@MatterContactSensorFragment,
-                    CallBackHandler::class.java,
-                ).onBackHandler()
+    private val onBackPressedCallback =
+        object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (this@MatterContactSensorFragment.consumeMatterActivityLogBack()) return
+                if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
+                    requireActivity().supportFragmentManager.popBackStack()
+                } else {
+                    FragmentUtils
+                        .getHost(
+                            this@MatterContactSensorFragment,
+                            CallBackHandler::class.java,
+                        ).onBackHandler()
+                }
             }
         }
-    }
 
-    private suspend fun getContactSensorClusterForDevice(): ChipClusters.BooleanStateCluster {
-        return ChipClusters.BooleanStateCluster(
+    private suspend fun getContactSensorClusterForDevice(): ChipClusters.BooleanStateCluster =
+        ChipClusters.BooleanStateCluster(
             ChipClient.getConnectedDevicePointer(requireContext(), deviceId),
             endpointId,
         )
-    }
 
     private suspend fun sendReadValue() {
         getContactSensorClusterForDevice().readStateValueAttribute(
@@ -272,10 +276,11 @@ class MatterContactSensorFragment : Fragment() {
                         if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
                             requireActivity().supportFragmentManager.popBackStack()
                         } else {
-                            FragmentUtils.getHost(
-                                this@MatterContactSensorFragment,
-                                CallBackHandler::class.java,
-                            ).onBackHandler()
+                            FragmentUtils
+                                .getHost(
+                                    this@MatterContactSensorFragment,
+                                    CallBackHandler::class.java,
+                                ).onBackHandler()
                         }
                     }
                     val transaction: FragmentTransaction =
@@ -291,7 +296,10 @@ class MatterContactSensorFragment : Fragment() {
     inner class ContactSensorChipControllerCallback : GenericChipDeviceListener() {
         override fun onConnectDeviceComplete() {}
 
-        override fun onCommissioningComplete(nodeId: Long, errorCode: Long) {
+        override fun onCommissioningComplete(
+            nodeId: Long,
+            errorCode: Long,
+        ) {
             Timber.tag(TAG).d("onCommissioningComplete for nodeId $nodeId: $errorCode")
         }
 

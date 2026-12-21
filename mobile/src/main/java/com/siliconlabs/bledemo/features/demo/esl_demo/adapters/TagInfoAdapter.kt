@@ -18,9 +18,9 @@ import com.siliconlabs.bledemo.features.demo.esl_demo.model.TagInfo
 import com.siliconlabs.bledemo.features.demo.esl_demo.viewmodels.EslDemoViewModel
 import com.siliconlabs.bledemo.utils.RecyclerViewUtils
 
-class TagInfoAdapter(val listener: Listener) :
-    ListAdapter<TagInfoAdapter.Row, RecyclerView.ViewHolder>(RowDiffCallback()) {
-
+class TagInfoAdapter(
+    val listener: Listener,
+) : ListAdapter<TagInfoAdapter.Row, RecyclerView.ViewHolder>(RowDiffCallback()) {
     sealed class Row {
         data class Header(
             val group: EslDemoGroupManager.Group,
@@ -38,33 +38,42 @@ class TagInfoAdapter(val listener: Listener) :
         ) : Row()
     }
 
-    override fun getItemViewType(position: Int): Int = when (getItem(position)) {
-        is Row.Header -> VIEW_TYPE_HEADER
-        is Row.Tag -> VIEW_TYPE_TAG
-    }
+    override fun getItemViewType(position: Int): Int =
+        when (getItem(position)) {
+            is Row.Header -> VIEW_TYPE_HEADER
+            is Row.Tag -> VIEW_TYPE_TAG
+        }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-        return when (viewType) {
+    override fun onCreateViewHolder(
+        parent: ViewGroup,
+        viewType: Int,
+    ): RecyclerView.ViewHolder =
+        when (viewType) {
             VIEW_TYPE_HEADER -> {
-                val binding = AdapterEslGroupHeaderBinding.inflate(
-                    LayoutInflater.from(parent.context),
-                    parent,
-                    false,
-                )
+                val binding =
+                    AdapterEslGroupHeaderBinding.inflate(
+                        LayoutInflater.from(parent.context),
+                        parent,
+                        false,
+                    )
                 HeaderViewHolder(binding, listener)
             }
+
             else -> {
-                val binding = AdapterEslTagInfoBinding.inflate(
-                    LayoutInflater.from(parent.context),
-                    parent,
-                    false,
-                )
+                val binding =
+                    AdapterEslTagInfoBinding.inflate(
+                        LayoutInflater.from(parent.context),
+                        parent,
+                        false,
+                    )
                 TagInfoViewHolder(binding, listener).apply { setupUiListeners() }
             }
         }
-    }
 
-    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+    override fun onBindViewHolder(
+        holder: RecyclerView.ViewHolder,
+        position: Int,
+    ) {
         when (val item = getItem(position)) {
             is Row.Header -> (holder as HeaderViewHolder).bind(item)
             is Row.Tag -> (holder as TagInfoViewHolder).bind(item)
@@ -72,40 +81,63 @@ class TagInfoAdapter(val listener: Listener) :
     }
 
     interface Listener {
-        fun onExpandArrowClicked(index: Int, isViewExpanded: Boolean)
+        fun onExpandArrowClicked(
+            index: Int,
+            isViewExpanded: Boolean,
+        )
+
         fun onLedButtonClicked(index: Int)
+
         fun onUploadImageClicked(index: Int)
+
         fun onDisplayImageClicked(index: Int)
+
         fun onPingButtonClicked(index: Int)
+
         fun onRemoveButtonClicked(index: Int)
+
         fun onMoveTagClicked(index: Int)
+
         fun onGroupHeaderClicked(groupId: Int)
     }
 
     private class RowDiffCallback : DiffUtil.ItemCallback<Row>() {
-        override fun areItemsTheSame(oldItem: Row, newItem: Row): Boolean = when {
-            oldItem is Row.Header && newItem is Row.Header ->
-                oldItem.group.id == newItem.group.id
-            oldItem is Row.Tag && newItem is Row.Tag ->
-                oldItem.tagViewInfo.tagInfo.eslId == newItem.tagViewInfo.tagInfo.eslId
-            else -> false
-        }
+        override fun areItemsTheSame(
+            oldItem: Row,
+            newItem: Row,
+        ): Boolean =
+            when {
+                oldItem is Row.Header && newItem is Row.Header -> {
+                    oldItem.group.id == newItem.group.id
+                }
 
-        override fun areContentsTheSame(oldItem: Row, newItem: Row): Boolean = oldItem == newItem
+                oldItem is Row.Tag && newItem is Row.Tag -> {
+                    oldItem.tagViewInfo.tagInfo.eslId == newItem.tagViewInfo.tagInfo.eslId
+                }
+
+                else -> {
+                    false
+                }
+            }
+
+        override fun areContentsTheSame(
+            oldItem: Row,
+            newItem: Row,
+        ): Boolean = oldItem == newItem
     }
 
     class HeaderViewHolder(
         private val binding: AdapterEslGroupHeaderBinding,
         private val listener: Listener,
     ) : RecyclerView.ViewHolder(binding.root) {
-
         fun bind(row: Row.Header) {
             val context = binding.root.context
-            binding.tvGroupHeader.text = context.getString(
-                R.string.esl_group_name_with_count,
-                EslDemoGroupManager.displayOrdinal(row.group.id),
-                row.memberCount.coerceAtLeast(0),
-            )
+            binding.tvGroupHeader.text =
+                context.getString(
+                    R.string.esl_group_name_with_count,
+                    EslDemoGroupManager.displayOrdinal(row.group.id),
+                    row.memberCount.coerceAtLeast(0),
+                )
             binding.tvGroupSelected.visibility = if (row.isSelected) View.VISIBLE else View.GONE
             binding.btnSelectGroup.visibility = if (row.isSelected) View.GONE else View.VISIBLE
             binding.groupHeaderRoot.setBackgroundColor(
@@ -133,7 +165,6 @@ class TagInfoAdapter(val listener: Listener) :
         private val _binding: AdapterEslTagInfoBinding,
         private val listener: Listener,
     ) : RecyclerView.ViewHolder(_binding.root) {
-
         fun setupUiListeners() {
             _binding.apply {
                 expandArrow.setOnClickListener {
@@ -193,12 +224,16 @@ class TagInfoAdapter(val listener: Listener) :
                 bleAddress.text = tagInfo.bleAddress
                 eslTagId.text = tagIdText
                 eslTagIdFooter.text = tagIdText
-                eslLightButton.iconTint = ColorStateList.valueOf(
-                    context.getColor(
-                        if (tagInfo.isLedOn) R.color.esl_led_on
-                        else R.color.esl_led_off,
-                    ),
-                )
+                eslLightButton.iconTint =
+                    ColorStateList.valueOf(
+                        context.getColor(
+                            if (tagInfo.isLedOn) {
+                                R.color.esl_led_on
+                            } else {
+                                R.color.esl_led_off
+                            },
+                        ),
+                    )
                 eslLightButton.isCheckable = false
                 applyPresentation(row)
             }
@@ -251,7 +286,10 @@ class TagInfoAdapter(val listener: Listener) :
             }
         }
 
-        private fun prepareDetailRows(tagInfo: TagInfo, groupName: String) {
+        private fun prepareDetailRows(
+            tagInfo: TagInfo,
+            groupName: String,
+        ) {
             val context = itemView.context
             _binding.eslTagDetails.apply {
                 removeAllViews()
@@ -262,7 +300,10 @@ class TagInfoAdapter(val listener: Listener) :
             }
         }
 
-        private fun LinearLayout.addDetail(title: String, value: String) {
+        private fun LinearLayout.addDetail(
+            title: String,
+            value: String,
+        ) {
             addView(DetailsRow(context, title, value).binding.root)
         }
 

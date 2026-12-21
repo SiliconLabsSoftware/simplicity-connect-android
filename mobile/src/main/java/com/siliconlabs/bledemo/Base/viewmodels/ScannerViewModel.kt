@@ -10,18 +10,16 @@ import com.siliconlabs.bledemo.bluetooth.parsing.ScanRecordParser
 import com.siliconlabs.bledemo.bluetooth.services.BluetoothService
 
 abstract class ScannerViewModel : ViewModel() {
-
-
     protected val _isAnyDeviceDiscovered: MutableLiveData<Boolean> = MutableLiveData()
     val isAnyDeviceDiscovered: LiveData<Boolean> = _isAnyDeviceDiscovered
     private val _isScanningOn: MutableLiveData<Boolean> = MutableLiveData(false)
     val isScanningOn: LiveData<Boolean> = _isScanningOn
 
-
-    abstract fun handleScanResult(result: ScanResultCompat,
-                                  connectType: BluetoothService.GattConnectType?,
-                                  context: Context?)
-
+    abstract fun handleScanResult(
+        result: ScanResultCompat,
+        connectType: BluetoothService.GattConnectType?,
+        context: Context?,
+    )
 
     fun toggleScanningState() {
         _isScanningOn.value = _isScanningOn.value?.not() ?: false
@@ -31,15 +29,18 @@ abstract class ScannerViewModel : ViewModel() {
 
     fun setIsScanningOn(isOn: Boolean) {
         if (_isScanningOn.value == true && isOn) {
-            /* Don't start scanner twice */
+            // Don't start scanner twice
             return
         }
 
         _isScanningOn.value = isOn
     }
 
-    protected fun updateScanInfo(currentInfo: BluetoothDeviceInfo, result: ScanResultCompat) : BluetoothDeviceInfo {
-        return currentInfo.apply {
+    protected fun updateScanInfo(
+        currentInfo: BluetoothDeviceInfo,
+        result: ScanResultCompat,
+    ): BluetoothDeviceInfo =
+        currentInfo.apply {
             device = result.device!!
             scanInfo = result
             rememberAdvertisedNameFrom(result)
@@ -53,6 +54,4 @@ abstract class ScannerViewModel : ViewModel() {
             }
             timestampLast = result.timestampNanos
         }
-    }
-
 }

@@ -7,19 +7,30 @@ import java.util.Locale
 import java.util.UUID
 
 enum class CBAPGattService {
-    GenericAccess(0x00001800, "org.bluetooth.service.generic_access",
+    GenericAccess(
+        0x00001800,
+        "org.bluetooth.service.generic_access",
         CBAPGattCharacteristic.DeviceName,
-        CBAPGattCharacteristic.Appearance),
-    GenericAttribute(0x00001801, "org.bluetooth.service.generic_attribute",
-        CBAPGattCharacteristic.ServiceChange),
-    DeviceInformation(0x0000180a, "org.bluetooth.service.device_information",
+        CBAPGattCharacteristic.Appearance,
+    ),
+    GenericAttribute(
+        0x00001801,
+        "org.bluetooth.service.generic_attribute",
+        CBAPGattCharacteristic.ServiceChange,
+    ),
+    DeviceInformation(
+        0x0000180a,
+        "org.bluetooth.service.device_information",
         CBAPGattCharacteristic.ManufacturerName,
         CBAPGattCharacteristic.ModelNumberString,
         CBAPGattCharacteristic.SystemId,
         CBAPGattCharacteristic.HardwareRevision,
-        CBAPGattCharacteristic.FirmwareRevision),
+        CBAPGattCharacteristic.FirmwareRevision,
+    ),
 
-    Cbap("d8818cc6-8147-414d-918e-dd40d0285610", "com.silabs.service.cbap",
+    Cbap(
+        "d8818cc6-8147-414d-918e-dd40d0285610",
+        "com.silabs.service.cbap",
         R.string.cbap_plus_service_name,
         CBAPGattCharacteristic.BatchCertServer,
         CBAPGattCharacteristic.BatchCertClient,
@@ -27,14 +38,19 @@ enum class CBAPGattService {
         CBAPGattCharacteristic.DeviceCertClient,
         CBAPGattCharacteristic.session_key_server,
         CBAPGattCharacteristic.session_key_client,
-        CBAPGattCharacteristic.pairing_parameters_server
+        CBAPGattCharacteristic.pairing_parameters_server,
     ),
 
-    AutomationIO(0x00001815, "org.bluetooth.service.automation_io",
-        CBAPGattCharacteristic.Digital);
+    AutomationIO(
+        0x00001815,
+        "org.bluetooth.service.automation_io",
+        CBAPGattCharacteristic.Digital,
+    ),
+    ;
 
     val number: UUID
     val type: String
+
     @StringRes var customNameId: Int? = null
     private val availableCharacteristics: Array<CBAPGattCharacteristic>
 
@@ -65,6 +81,7 @@ enum class CBAPGattService {
     companion object {
         private const val FORMAT_STR = "%08x-0000-1000-8000-00805f9b34fb"
         val UUID_MASK = UUID.fromString("0000ffff-0000-0000-0000-000000000000")
+
         fun fromUuid(uuid: UUID): CBAPGattService? {
             for (service in entries) {
                 if (service.number == uuid) return service

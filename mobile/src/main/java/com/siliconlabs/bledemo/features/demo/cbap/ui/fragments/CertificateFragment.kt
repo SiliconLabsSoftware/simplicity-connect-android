@@ -38,6 +38,7 @@ class CertificateFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val mainViewModel: MainViewModel by activityViewModels()
+
     // Shared with HomeFragment so empty-state updates when certificates change
     private val certificateViewModel: CertificateViewModel by activityViewModels()
 
@@ -61,55 +62,63 @@ class CertificateFragment : Fragment() {
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
-        savedInstanceState: Bundle?
+        savedInstanceState: Bundle?,
     ): View {
         _binding = FragmentCbapCertificateBinding.inflate(inflater, container, false)
         return binding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         (activity as CbapDemoActivity).hideAddCertificateIcon()
         (activity as CbapDemoActivity).updateCertificateTile()
         certificateViewModel.init(requireContext().applicationContext)
 
-        adapter = CertificatesAdapter(
-            onSelect = { item ->
-                BaseAlertDialog.showConfirm(
-                    context = requireContext(),
-                    title = getString(R.string.cbap_set_default_certificate_title),
-                    message = getString(
-                        R.string.cbap_set_default_certificate_message,
-                        labelFor(item.type),
-                        item.name
-                    ),
-                    positiveText = getString(R.string.cbap_confirmed),
-                    negativeText = getString(R.string.cancel),
-                    onConfirm = { certificateViewModel.setDefault(item) }
-                )
-            },
-            onDelete = { item ->
-                BaseAlertDialog.showConfirm(
-                    context = requireContext(),
-                    title = getString(R.string.cbap_delete_certificate_title),
-                    message = getString(
-                        R.string.cbap_delete_certificate_message,
-                        item.name
-                    ),
-                    positiveText = getString(R.string.cbap_delete),
-                    negativeText = getString(R.string.cancel),
-                    positiveTextColor = ContextCompat.getColor(
-                        requireContext(),
-                        R.color.silabs_primary_color
-                    ),
-                    negativeTextColor = ContextCompat.getColor(
-                        requireContext(),
-                        R.color.silabs_grey
-                    ),
-                    onConfirm = { certificateViewModel.removeByUri(item.uri) }
-                )
-            }
-        )
+        adapter =
+            CertificatesAdapter(
+                onSelect = { item ->
+                    BaseAlertDialog.showConfirm(
+                        context = requireContext(),
+                        title = getString(R.string.cbap_set_default_certificate_title),
+                        message =
+                            getString(
+                                R.string.cbap_set_default_certificate_message,
+                                labelFor(item.type),
+                                item.name,
+                            ),
+                        positiveText = getString(R.string.cbap_confirmed),
+                        negativeText = getString(R.string.cancel),
+                        onConfirm = { certificateViewModel.setDefault(item) },
+                    )
+                },
+                onDelete = { item ->
+                    BaseAlertDialog.showConfirm(
+                        context = requireContext(),
+                        title = getString(R.string.cbap_delete_certificate_title),
+                        message =
+                            getString(
+                                R.string.cbap_delete_certificate_message,
+                                item.name,
+                            ),
+                        positiveText = getString(R.string.cbap_delete),
+                        negativeText = getString(R.string.cancel),
+                        positiveTextColor =
+                            ContextCompat.getColor(
+                                requireContext(),
+                                R.color.silabs_primary_color,
+                            ),
+                        negativeTextColor =
+                            ContextCompat.getColor(
+                                requireContext(),
+                                R.color.silabs_grey,
+                            ),
+                        onConfirm = { certificateViewModel.removeByUri(item.uri) },
+                    )
+                },
+            )
         binding.rvCertificates.layoutManager = LinearLayoutManager(requireContext())
         binding.rvCertificates.adapter = adapter
         binding.btnAddCertificate.setOnClickListener { showTypeChooser() }
@@ -144,15 +153,19 @@ class CertificateFragment : Fragment() {
         }
     }
 
-    private fun labelFor(type: CertType): String = when (type) {
-        CertType.ROOT -> getString(R.string.cbap_root_certificate)
-        CertType.FACTORY -> getString(R.string.cbap_factory_certificate)
-        CertType.BATCH -> getString(R.string.cbap_batch_certificate)
-        CertType.DEVICE -> getString(R.string.cbap_device_certificate)
-        CertType.PRIVATE_KEY -> getString(R.string.cbap_private_key)
-    }
+    private fun labelFor(type: CertType): String =
+        when (type) {
+            CertType.ROOT -> getString(R.string.cbap_root_certificate)
+            CertType.FACTORY -> getString(R.string.cbap_factory_certificate)
+            CertType.BATCH -> getString(R.string.cbap_batch_certificate)
+            CertType.DEVICE -> getString(R.string.cbap_device_certificate)
+            CertType.PRIVATE_KEY -> getString(R.string.cbap_private_key)
+        }
 
-    private fun handleSelectedCert(uri: Uri, type: CertType) {
+    private fun handleSelectedCert(
+        uri: Uri,
+        type: CertType,
+    ) {
         val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: "certificate"
         if (!name.endsWith(".pem", ignoreCase = true)) {
             showImportError(getString(R.string.cbap_pem_files_only))
@@ -161,29 +174,32 @@ class CertificateFragment : Fragment() {
         val appContext = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
             // Store only — no chain validation here (validated on back to Home)
-            val outcome = withContext(Dispatchers.IO) {
-                CertificateImport.import(appContext, uri, type, name)
-            }
-            outcome.onSuccess { stored ->
-                certificateViewModel.add(
-                    CertificateItem(type, stored.uri, stored.name, stored.sizeBytes, false)
-                )
-            }.onFailure { error ->
-                showImportError(error.message ?: getString(R.string.cbap_certificate_import_failed))
-            }
+            val outcome =
+                withContext(Dispatchers.IO) {
+                    CertificateImport.import(appContext, uri, type, name)
+                }
+            outcome
+                .onSuccess { stored ->
+                    certificateViewModel.add(
+                        CertificateItem(type, stored.uri, stored.name, stored.sizeBytes, false),
+                    )
+                }.onFailure { error ->
+                    showImportError(error.message ?: getString(R.string.cbap_certificate_import_failed))
+                }
         }
     }
 
     private fun showImportError(message: String) {
-        AlertDialog.Builder(requireContext())
+        AlertDialog
+            .Builder(requireContext())
             .setTitle(getString(R.string.cbap_certificate_import_failed))
             .setMessage(message)
             .setPositiveButton(getString(R.string.cbap_confirmed), null)
             .show()
     }
 
-    private fun queryDisplayName(uri: Uri): String? {
-        return try {
+    private fun queryDisplayName(uri: Uri): String? =
+        try {
             requireContext().contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                 val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (nameIndex >= 0 && cursor.moveToFirst()) cursor.getString(nameIndex) else null
@@ -192,39 +208,44 @@ class CertificateFragment : Fragment() {
             Timber.w(e, "queryDisplayName failed")
             null
         }
-    }
 
     private fun showTypeChooser() {
         val sheet = CbapCertificateBottomSheetFragment.newInstance()
-        sheet.listener = object : CbapCertificateBottomSheetFragment.Listener {
-            override fun onFactoryCertificate() = launchCertPicker(CertType.FACTORY)
-            override fun onBatchCertificate() = launchCertPicker(CertType.BATCH)
-            override fun onDeviceCertificate() = launchCertPicker(CertType.DEVICE)
-            override fun onPrivateKey() = launchCertPicker(CertType.PRIVATE_KEY)
-            override fun onCancel() {
-                Timber.i("Certificate type chooser cancelled")
-            }
+        sheet.listener =
+            object : CbapCertificateBottomSheetFragment.Listener {
+                override fun onFactoryCertificate() = launchCertPicker(CertType.FACTORY)
 
-            override fun onRootCertificate() {
-                launchCertPicker(CertType.ROOT)
+                override fun onBatchCertificate() = launchCertPicker(CertType.BATCH)
+
+                override fun onDeviceCertificate() = launchCertPicker(CertType.DEVICE)
+
+                override fun onPrivateKey() = launchCertPicker(CertType.PRIVATE_KEY)
+
+                override fun onCancel() {
+                    Timber.i("Certificate type chooser cancelled")
+                }
+
+                override fun onRootCertificate() {
+                    launchCertPicker(CertType.ROOT)
+                }
             }
-        }
         sheet.show(
             parentFragmentManager,
-            CbapCertificateBottomSheetFragment::class.java.simpleName
+            CbapCertificateBottomSheetFragment::class.java.simpleName,
         )
     }
 
     private fun launchCertPicker(type: CertType) {
         certificateViewModel.pendingAddType = type
         val prefs = requireContext().getSharedPreferences("cert_prefs", android.content.Context.MODE_PRIVATE)
-        val typeIdx = when (type) {
-            CertType.FACTORY -> 0
-            CertType.BATCH -> 1
-            CertType.DEVICE -> 2
-            CertType.PRIVATE_KEY -> 3
-            CertType.ROOT -> -1 // Not offered in the chooser
-        }
+        val typeIdx =
+            when (type) {
+                CertType.FACTORY -> 0
+                CertType.BATCH -> 1
+                CertType.DEVICE -> 2
+                CertType.PRIVATE_KEY -> 3
+                CertType.ROOT -> -1 // Not offered in the chooser
+            }
         prefs.edit { putInt("last_add_type_idx", typeIdx) }
         openCert.launch(CERT_MIME_TYPES)
     }
@@ -240,13 +261,14 @@ class CertificateFragment : Fragment() {
     }
 
     companion object {
-        private val CERT_MIME_TYPES = arrayOf(
-            "application/pkix-cert",
-            "application/x-x509-ca-cert",
-            "application/x-pem-file",
-            "application/octet-stream",
-            "text/plain",
-            "*/*"
-        )
+        private val CERT_MIME_TYPES =
+            arrayOf(
+                "application/pkix-cert",
+                "application/x-x509-ca-cert",
+                "application/x-pem-file",
+                "application/octet-stream",
+                "text/plain",
+                "*/*",
+            )
     }
 }

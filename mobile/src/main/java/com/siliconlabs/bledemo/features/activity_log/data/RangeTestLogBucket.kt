@@ -6,8 +6,6 @@ enum class RangeTestLogBucket {
     ;
 
     companion object {
-        fun fromName(name: String?): RangeTestLogBucket? {
-            return entries.firstOrNull { it.name == name }
-        }
+        fun fromName(name: String?): RangeTestLogBucket? = entries.firstOrNull { it.name == name }
     }
 }

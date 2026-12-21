@@ -7,7 +7,10 @@ interface MatterActivityLogListener {
 
     fun onMatterQrScannerStarted()
 
-    fun onMatterQrCodeDetected(rawPayload: String, payloadLength: Int)
+    fun onMatterQrCodeDetected(
+        rawPayload: String,
+        payloadLength: Int,
+    )
 
     fun onMatterQrScannerStopped(reason: String)
 
@@ -33,15 +36,27 @@ interface MatterActivityLogListener {
 
     fun onMatterCommissioningSessionEstablished()
 
-    fun onMatterNetworkCredentialsSent(ssid: String?, transport: String)
+    fun onMatterNetworkCredentialsSent(
+        ssid: String?,
+        transport: String,
+    )
 
-    fun onMatterProductIdentityRead(vendorId: Int, productId: Int)
+    fun onMatterProductIdentityRead(
+        vendorId: Int,
+        productId: Int,
+    )
 
-    fun onMatterCommissioningStep5(vendorId: Int, productId: Int)
+    fun onMatterCommissioningStep5(
+        vendorId: Int,
+        productId: Int,
+    )
 
     fun onMatterCommissioningStep6(deviceId: Long)
 
-    fun onMatterCommissioningStep7(ssid: String?, transport: String)
+    fun onMatterCommissioningStep7(
+        ssid: String?,
+        transport: String,
+    )
 
     fun onMatterCommissioningStep8()
 
@@ -63,9 +78,16 @@ interface MatterActivityLogListener {
 
     fun onMatterDescriptorReadStarted(nodeId: Long)
 
-    fun onMatterDeviceTypeDiscovered(deviceType: Int, deviceTypeLabel: String)
+    fun onMatterDeviceTypeDiscovered(
+        deviceType: Int,
+        deviceTypeLabel: String,
+    )
 
-    fun onMatterCommissioningStep10(nodeId: Long, deviceType: Int, deviceTypeLabel: String)
+    fun onMatterCommissioningStep10(
+        nodeId: Long,
+        deviceType: Int,
+        deviceTypeLabel: String,
+    )
 
     fun onMatterDeviceSaved(
         title: String,
@@ -90,13 +112,20 @@ interface MatterActivityLogListener {
 
     fun onMatterDeviceConnected()
 
-    fun onMatterOnOffStateReceived(state: String, source: String)
+    fun onMatterOnOffStateReceived(
+        state: String,
+        source: String,
+    )
 
     fun onMatterOnOffSubscriptionStarted()
 
     fun onMatterOnOffCommandSent(command: String)
 
-    fun onMatterOnOffCommandResponse(command: String, result: String, state: String)
+    fun onMatterOnOffCommandResponse(
+        command: String,
+        result: String,
+        state: String,
+    )
 
     fun onMatterLightControlClosed()
 
@@ -120,13 +149,20 @@ interface MatterActivityLogListener {
 
     fun onMatterDishwasherControlClosed()
 
-    fun onMatterDishwasherOperationalStateReceived(state: String, source: String)
+    fun onMatterDishwasherOperationalStateReceived(
+        state: String,
+        source: String,
+    )
 
     fun onMatterDishwasherOperationalStateObservationStarted()
 
     fun onMatterDishwasherCommandSent(command: String)
 
-    fun onMatterDishwasherCommandResponse(command: String, result: String, state: String)
+    fun onMatterDishwasherCommandResponse(
+        command: String,
+        result: String,
+        state: String,
+    )
 
     fun onMatterSwitchControlOpened(
         deviceName: String,
@@ -146,13 +182,20 @@ interface MatterActivityLogListener {
         commissionedVia: String,
     )
 
-    fun onMatterLockStateReceived(state: String, source: String)
+    fun onMatterLockStateReceived(
+        state: String,
+        source: String,
+    )
 
     fun onMatterLockSubscriptionStarted()
 
     fun onMatterLockCommandSent(command: String)
 
-    fun onMatterLockCommandResponse(command: String, result: String, state: String)
+    fun onMatterLockCommandResponse(
+        command: String,
+        result: String,
+        state: String,
+    )
 
     fun onMatterDoorControlClosed()
 
@@ -164,13 +207,20 @@ interface MatterActivityLogListener {
         commissionedVia: String,
     )
 
-    fun onMatterAirQualityStateReceived(state: String, source: String)
+    fun onMatterAirQualityStateReceived(
+        state: String,
+        source: String,
+    )
 
     fun onMatterAirQualitySubscriptionStarted()
 
     fun onMatterAirQualityReadCommandSent(command: String)
 
-    fun onMatterAirQualityReadCommandResponse(command: String, result: String, state: String)
+    fun onMatterAirQualityReadCommandResponse(
+        command: String,
+        result: String,
+        state: String,
+    )
 
     fun onMatterAirQualityControlClosed()
 
@@ -182,7 +232,10 @@ interface MatterActivityLogListener {
         commissionedVia: String,
     )
 
-    fun onMatterContactSensorStateReceived(state: String, source: String)
+    fun onMatterContactSensorStateReceived(
+        state: String,
+        source: String,
+    )
 
     fun onMatterContactSensorSubscriptionStarted()
 
@@ -196,7 +249,10 @@ interface MatterActivityLogListener {
         commissionedVia: String,
     )
 
-    fun onMatterOccupancySensorStateReceived(state: String, source: String)
+    fun onMatterOccupancySensorStateReceived(
+        state: String,
+        source: String,
+    )
 
     fun onMatterOccupancySensorSubscriptionStarted()
 
@@ -210,9 +266,15 @@ interface MatterActivityLogListener {
         commissionedVia: String,
     )
 
-    fun onMatterMultipleSensorTemperatureReceived(value: String, source: String)
+    fun onMatterMultipleSensorTemperatureReceived(
+        value: String,
+        source: String,
+    )
 
-    fun onMatterMultipleSensorHumidityReceived(value: String, source: String)
+    fun onMatterMultipleSensorHumidityReceived(
+        value: String,
+        source: String,
+    )
 
     fun onMatterMultipleSensorControlClosed()
 
@@ -226,7 +288,10 @@ interface MatterActivityLogListener {
 
     fun onMatterThermostatReadCommandSent()
 
-    fun onMatterThermostatTemperatureReceived(temperature: String, source: String)
+    fun onMatterThermostatTemperatureReceived(
+        temperature: String,
+        source: String,
+    )
 
     fun onMatterThermostatControlClosed()
 
@@ -238,9 +303,16 @@ interface MatterActivityLogListener {
         commissionedVia: String,
     )
 
-    fun onMatterWindowCoverCommandSent(command: String, positionLabel: String? = null)
+    fun onMatterWindowCoverCommandSent(
+        command: String,
+        positionLabel: String? = null,
+    )
 
-    fun onMatterWindowCoverCommandResponse(command: String, result: String, positionLabel: String? = null)
+    fun onMatterWindowCoverCommandResponse(
+        command: String,
+        result: String,
+        positionLabel: String? = null,
+    )
 
     fun onMatterWindowCoverControlClosed()
 
@@ -252,15 +324,25 @@ interface MatterActivityLogListener {
         commissionedVia: String,
     )
 
-    fun onMatterTemperatureSensorTemperatureReceived(temperature: String, source: String)
+    fun onMatterTemperatureSensorTemperatureReceived(
+        temperature: String,
+        source: String,
+    )
 
     fun onMatterTemperatureSensorSubscriptionStarted()
 
     fun onMatterTemperatureSensorControlClosed()
 
-    fun onMatterOvenModeCommandSent(modeId: Int, modeLabel: String)
+    fun onMatterOvenModeCommandSent(
+        modeId: Int,
+        modeLabel: String,
+    )
 
-    fun onMatterOvenModeCommandResponse(modeId: Int, result: String, modeLabel: String)
+    fun onMatterOvenModeCommandResponse(
+        modeId: Int,
+        result: String,
+        modeLabel: String,
+    )
 
     fun onMatterWifiCredentialsDialogOpened()
 
@@ -290,45 +372,106 @@ interface MatterActivityLogListener {
 
     fun onMatterRangeHoodFanCommandSent(command: String)
 
-    fun onMatterRangeHoodFanCommandResponse(command: String, result: String, state: String)
+    fun onMatterRangeHoodFanCommandResponse(
+        command: String,
+        result: String,
+        state: String,
+    )
 
-    fun onMatterRangeHoodFanStateReceived(state: String, source: String)
+    fun onMatterRangeHoodFanStateReceived(
+        state: String,
+        source: String,
+    )
 
     fun onMatterRangeHoodFanStateObservationStarted()
 
-    fun onMatterOvenRangeHoodBindingStarted(ovenNodeId: Long, rangeHoodNodeId: Long)
+    fun onMatterOvenRangeHoodBindingStarted(
+        ovenNodeId: Long,
+        rangeHoodNodeId: Long,
+    )
 
-    fun onMatterAclRead(targetNodeId: Long, entryCount: Int)
+    fun onMatterAclRead(
+        targetNodeId: Long,
+        entryCount: Int,
+    )
 
-    fun onMatterAclWriteSent(targetNodeId: Long, subjectNodeId: Long, entryCount: Int)
+    fun onMatterAclWriteSent(
+        targetNodeId: Long,
+        subjectNodeId: Long,
+        entryCount: Int,
+    )
 
-    fun onMatterAclWriteResponse(success: Boolean, errorMessage: String?)
+    fun onMatterAclWriteResponse(
+        success: Boolean,
+        errorMessage: String?,
+    )
 
-    fun onMatterAclVerify(passed: Boolean, ovenNodeId: Long, rangeHoodNodeId: Long)
+    fun onMatterAclVerify(
+        passed: Boolean,
+        ovenNodeId: Long,
+        rangeHoodNodeId: Long,
+    )
 
-    fun onMatterBindingWriteSent(sourceNodeId: Long, targetNodeId: Long, endpoint: Int)
+    fun onMatterBindingWriteSent(
+        sourceNodeId: Long,
+        targetNodeId: Long,
+        endpoint: Int,
+    )
 
-    fun onMatterBindingWriteResponse(success: Boolean, endpoint: Int, errorMessage: String?)
+    fun onMatterBindingWriteResponse(
+        success: Boolean,
+        endpoint: Int,
+        errorMessage: String?,
+    )
 
-    fun onMatterOvenRangeHoodBindingComplete(ovenNodeId: Long, rangeHoodNodeId: Long, endpoint: Int)
+    fun onMatterOvenRangeHoodBindingComplete(
+        ovenNodeId: Long,
+        rangeHoodNodeId: Long,
+        endpoint: Int,
+    )
 
-    fun onMatterOvenRangeHoodBindingFailed(phase: String, errorMessage: String)
+    fun onMatterOvenRangeHoodBindingFailed(
+        phase: String,
+        errorMessage: String,
+    )
 
-    fun onMatterOvenRangeHoodUnbindStarted(ovenNodeId: Long, rangeHoodNodeId: Long?)
+    fun onMatterOvenRangeHoodUnbindStarted(
+        ovenNodeId: Long,
+        rangeHoodNodeId: Long?,
+    )
 
-    fun onMatterOvenRangeHoodUnbindComplete(ovenNodeId: Long, endpoint: Int)
+    fun onMatterOvenRangeHoodUnbindComplete(
+        ovenNodeId: Long,
+        endpoint: Int,
+    )
 
     fun onMatterOvenRangeHoodUnbindFailed(errorMessage: String)
 
-    fun onMatterSwitchLightBindingStarted(switchNodeId: Long, lightNodeId: Long)
+    fun onMatterSwitchLightBindingStarted(
+        switchNodeId: Long,
+        lightNodeId: Long,
+    )
 
-    fun onMatterSwitchLightBindingComplete(switchNodeId: Long, lightNodeId: Long, endpoint: Int)
+    fun onMatterSwitchLightBindingComplete(
+        switchNodeId: Long,
+        lightNodeId: Long,
+        endpoint: Int,
+    )
 
-    fun onMatterSwitchLightBindingFailed(phase: String, errorMessage: String)
+    fun onMatterSwitchLightBindingFailed(
+        phase: String,
+        errorMessage: String,
+    )
 
-    fun onMatterSwitchLightUnbindStarted(switchNodeId: Long, lightNodeId: Long?)
+    fun onMatterSwitchLightUnbindStarted(
+        switchNodeId: Long,
+        lightNodeId: Long?,
+    )
 
-    fun onMatterSwitchLightUnbindComplete(switchNodeId: Long, endpoint: Int)
+    fun onMatterSwitchLightUnbindComplete(
+        switchNodeId: Long,
+        endpoint: Int,
+    )
 
     fun onMatterSwitchLightUnbindFailed(errorMessage: String)
 
@@ -342,17 +485,37 @@ interface MatterActivityLogListener {
 
     fun onMatterEvseControlClosed()
 
-    fun onMatterEvseChargingStateReceived(state: String, source: String)
+    fun onMatterEvseChargingStateReceived(
+        state: String,
+        source: String,
+    )
 
     fun onMatterEvseChargingStateObservationStarted()
 
-    fun onMatterEvseStateOfChargeReceived(stateOfCharge: String?, source: String)
+    fun onMatterEvseStateOfChargeReceived(
+        stateOfCharge: String?,
+        source: String,
+    )
 
-    fun onMatterEvseModeChangeCommandSent(modeId: Int, modeLabel: String)
+    fun onMatterEvseModeChangeCommandSent(
+        modeId: Int,
+        modeLabel: String,
+    )
 
-    fun onMatterEvseModeChangeCommandResponse(modeId: Int, result: String, modeLabel: String)
+    fun onMatterEvseModeChangeCommandResponse(
+        modeId: Int,
+        result: String,
+        modeLabel: String,
+    )
 
-    fun onMatterEvseCurrentModeReceived(modeId: Int, modeLabel: String?, source: String)
+    fun onMatterEvseCurrentModeReceived(
+        modeId: Int,
+        modeLabel: String?,
+        source: String,
+    )
 
-    fun onMatterEvseVehicleIdReceived(vehicleId: String?, source: String)
+    fun onMatterEvseVehicleIdReceived(
+        vehicleId: String?,
+        source: String,
+    )
 }

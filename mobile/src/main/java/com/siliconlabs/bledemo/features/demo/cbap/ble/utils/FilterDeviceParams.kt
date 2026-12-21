@@ -3,16 +3,24 @@ package com.siliconlabs.bledemo.features.demo.cbap.ble.utils
 import android.content.Context
 import com.siliconlabs.bledemo.features.demo.cbap.ble.utils.StringUtils.removeWhitespaceAndCommaIfNeeded
 
-class FilterDeviceParams(var name: String?, var advertising: String?, var rssiValue: Int, var isRssiFlag: Boolean,
-                         var isOnlyFavourite: Boolean, var isOnlyConnectable: Boolean, var isOnlyBonded: Boolean) {
-
+class FilterDeviceParams(
+    var name: String?,
+    var advertising: String?,
+    var rssiValue: Int,
+    var isRssiFlag: Boolean,
+    var isOnlyFavourite: Boolean,
+    var isOnlyConnectable: Boolean,
+    var isOnlyBonded: Boolean,
+) {
     val isEmptyFilter: Boolean
-        get() = ((name == null || name == "")
-                && (advertising == null || advertising == "")
-                && !isRssiFlag
-                && !isOnlyFavourite
-                && !isOnlyConnectable
-                && !isOnlyBonded)
+        get() = (
+            (name == null || name == "") &&
+                (advertising == null || advertising == "") &&
+                !isRssiFlag &&
+                !isOnlyFavourite &&
+                !isOnlyConnectable &&
+                !isOnlyBonded
+        )
 
     fun getActiveFilterText(context: Context): String {
         val sb = StringBuilder()
@@ -49,9 +57,10 @@ class FilterDeviceParams(var name: String?, var advertising: String?, var rssiVa
         return sb.toString()
     }
 
-    private fun appendFilterData(sb: StringBuilder, text: String) {
+    private fun appendFilterData(
+        sb: StringBuilder,
+        text: String,
+    ) {
         sb.append(text).append(", ")
     }
-
 }
-

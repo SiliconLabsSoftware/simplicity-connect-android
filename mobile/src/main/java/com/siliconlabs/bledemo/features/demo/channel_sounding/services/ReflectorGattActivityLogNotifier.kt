@@ -8,6 +8,14 @@ import android.bluetooth.BluetoothGattCharacteristic
  */
 interface ReflectorGattActivityLogNotifier {
     fun onDiscoverServicesRequested(deviceAddress: String)
-    fun onReadRequested(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic)
-    fun onEnableNotificationsRequested(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic)
+
+    fun onReadRequested(
+        gatt: BluetoothGatt,
+        characteristic: BluetoothGattCharacteristic,
+    )
+
+    fun onEnableNotificationsRequested(
+        gatt: BluetoothGatt,
+        characteristic: BluetoothGattCharacteristic,
+    )
 }

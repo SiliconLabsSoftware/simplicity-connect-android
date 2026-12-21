@@ -24,7 +24,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
 
 @SuppressLint("MissingPermission")
-class MainViewModel(application: Application) : AndroidViewModel(application) {
+class MainViewModel(
+    application: Application,
+) : AndroidViewModel(application) {
     private val _showSelectDeviceDialog = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val showSelectDeviceDialog: SharedFlow<Unit> = _showSelectDeviceDialog.asSharedFlow()
 
@@ -41,10 +43,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val connectedDevice: StateFlow<BluetoothDevice?> = _connectedDevice.asStateFlow()
 
     private var pairingReceiverRegistered: Boolean = false
-    data class PasskeyEvent(val address: String, val passkey: Int)
+
+    data class PasskeyEvent(
+        val address: String,
+        val passkey: Int,
+    )
 
     private val _passkeyEvents = MutableSharedFlow<PasskeyEvent>(extraBufferCapacity = 1)
     val passkeyEvents: SharedFlow<PasskeyEvent> = _passkeyEvents.asSharedFlow()
+
     /** Emits when the Connecting overlay should be dismissed. */
     private val _dismissConnectingOverlay = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val dismissConnectingOverlay: SharedFlow<Unit> = _dismissConnectingOverlay.asSharedFlow()
@@ -90,21 +97,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             private set
     }
 
-    fun isAnyPeerConnected(): Boolean {
-        return _connectedDevices.value.isNotEmpty() || _connectedCentral.value != null
-    }
+    fun isAnyPeerConnected(): Boolean = _connectedDevices.value.isNotEmpty() || _connectedCentral.value != null
 
-    fun wasOrIsAdvertising(): Boolean {
-        return peripheralRunning || _currentMode.value == Mode.ADVERTISING
-    }
+    fun wasOrIsAdvertising(): Boolean = peripheralRunning || _currentMode.value == Mode.ADVERTISING
 
-    private fun emitUiLog(bucket: CbapLogBucket, isHighlight: Boolean, message: String) {
+    private fun emitUiLog(
+        bucket: CbapLogBucket,
+        isHighlight: Boolean,
+        message: String,
+    ) {
         _uiLogs.tryEmit(CbapUiLog(bucket, isHighlight, message))
     }
 
-    private fun activeRoleBucket(): CbapLogBucket {
-        return if (isCentral) CbapLogBucket.CENTRAL else CbapLogBucket.PERIPHERAL
-    }
+    private fun activeRoleBucket(): CbapLogBucket = if (isCentral) CbapLogBucket.CENTRAL else CbapLogBucket.PERIPHERAL
 
     init {
         setupCentralListener()
@@ -112,220 +117,252 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun setupCentralListener() {
-        centralManager.centralGattListener = object : CentralGattListener {
-            override fun onConnected(device: BluetoothDevice) {
-                emitUiLog(CbapLogBucket.CENTRAL, false, "[I] Connected to ${device.address}")
-                _connectedDevices.value += (device.address to device)
-                lastCentralRolePeerAddress = device.address
-                // Central-role session must not leave peripheral "Central connected" UI armed
-                acceptPeripheralClientUi = false
-                _connectedCentral.value = null
-            }
-
-            override fun onDisconnected(device: BluetoothDevice) {
-                _dismissConnectingOverlay.tryEmit(Unit)
-                _connectedDevice.value = null
-                emitUiLog(CbapLogBucket.CENTRAL, false, "[I] Disconnected ${device.address}")
-                _connectedDevices.value -= device.address
-                deviceDigitalStates.remove(device.address)
-            }
-
-            override fun onServicesDiscovered(gatt: BluetoothGatt) {
-                _dismissConnectingOverlay.tryEmit(Unit)
-                emitUiLog(CbapLogBucket.CENTRAL, false, "[I] Services discovered")
-            }
-
-            override fun onCertificateReceived(kind: String, length: Int) {
-                emitUiLog(
-                    CbapLogBucket.CENTRAL,
-                    true,
-                    "[I] $kind certificate received ($length B)",
-                )
-            }
-
-            override fun onCertificateVerifyResult(status: Boolean) {
-                emitUiLog(
-                    CbapLogBucket.CENTRAL,
-                    true,
-                    "[I] Certificate chain verify ${if (status) "successful" else "failed"} against FACTORY",
-                )
-            }
-
-            override fun onSessionVerified() {
-                emitUiLog(CbapLogBucket.CENTRAL, false, "[CBAP] Session signature verified")
-            }
-
-            override fun onPasskeyReady(device: BluetoothDevice, passkey: Int) {
-                showPasskey(CbapLogBucket.CENTRAL, device.address, passkey)
-            }
-
-            override fun onAuthenticated(device: BluetoothDevice) {
-                emitUiLog(
-                    CbapLogBucket.CENTRAL,
-                    false,
-                    "[CBAP] Authenticated with ${device.address}",
-                )
-                _bondedSuccessfully.postValue(true)
-            }
-
-            override fun onError(message: String) {
-                _dismissConnectingOverlay.tryEmit(Unit)
-                emitUiLog(CbapLogBucket.CENTRAL, true, "[ERROR] $message")
-            }
-
-            override fun onLog(isDebug: Boolean, message: String) {
-                // GATT is up; CBAP protocol is starting (see CentralBleManager.beginAfterConnect).
-                if (message.startsWith("Connected. requestMtu")) {
-                    _dismissConnectingOverlay.tryEmit(Unit)
+        centralManager.centralGattListener =
+            object : CentralGattListener {
+                override fun onConnected(device: BluetoothDevice) {
+                    emitUiLog(CbapLogBucket.CENTRAL, false, "[I] Connected to ${device.address}")
+                    _connectedDevices.value += (device.address to device)
+                    lastCentralRolePeerAddress = device.address
+                    // Central-role session must not leave peripheral "Central connected" UI armed
+                    acceptPeripheralClientUi = false
+                    _connectedCentral.value = null
                 }
-                emitUiLog(CbapLogBucket.CENTRAL, isDebug, message)
+
+                override fun onDisconnected(device: BluetoothDevice) {
+                    _dismissConnectingOverlay.tryEmit(Unit)
+                    _connectedDevice.value = null
+                    emitUiLog(CbapLogBucket.CENTRAL, false, "[I] Disconnected ${device.address}")
+                    _connectedDevices.value -= device.address
+                    deviceDigitalStates.remove(device.address)
+                }
+
+                override fun onServicesDiscovered(gatt: BluetoothGatt) {
+                    _dismissConnectingOverlay.tryEmit(Unit)
+                    emitUiLog(CbapLogBucket.CENTRAL, false, "[I] Services discovered")
+                }
+
+                override fun onCertificateReceived(
+                    kind: String,
+                    length: Int,
+                ) {
+                    emitUiLog(
+                        CbapLogBucket.CENTRAL,
+                        true,
+                        "[I] $kind certificate received ($length B)",
+                    )
+                }
+
+                override fun onCertificateVerifyResult(status: Boolean) {
+                    emitUiLog(
+                        CbapLogBucket.CENTRAL,
+                        true,
+                        "[I] Certificate chain verify ${if (status) "successful" else "failed"} against FACTORY",
+                    )
+                }
+
+                override fun onSessionVerified() {
+                    emitUiLog(CbapLogBucket.CENTRAL, false, "[CBAP] Session signature verified")
+                }
+
+                override fun onPasskeyReady(
+                    device: BluetoothDevice,
+                    passkey: Int,
+                ) {
+                    showPasskey(CbapLogBucket.CENTRAL, device.address, passkey)
+                }
+
+                override fun onAuthenticated(device: BluetoothDevice) {
+                    emitUiLog(
+                        CbapLogBucket.CENTRAL,
+                        false,
+                        "[CBAP] Authenticated with ${device.address}",
+                    )
+                    _bondedSuccessfully.postValue(true)
+                }
+
+                override fun onError(message: String) {
+                    _dismissConnectingOverlay.tryEmit(Unit)
+                    emitUiLog(CbapLogBucket.CENTRAL, true, "[ERROR] $message")
+                }
+
+                override fun onLog(
+                    isDebug: Boolean,
+                    message: String,
+                ) {
+                    // GATT is up; CBAP protocol is starting (see CentralBleManager.beginAfterConnect).
+                    if (message.startsWith("Connected. requestMtu")) {
+                        _dismissConnectingOverlay.tryEmit(Unit)
+                    }
+                    emitUiLog(CbapLogBucket.CENTRAL, isDebug, message)
+                }
             }
-        }
     }
 
     private fun setupPeripheralListener() {
-        peripheralManager.listener = object : PeripheralBleManager.PeripheralBleManagerListener {
-            override fun onAdvertisingStarted() {
-                emitUiLog(CbapLogBucket.PERIPHERAL, false, "[I] Peripheral: Advertising started")
-            }
-
-            override fun onConnected(device: BluetoothDevice) {
-                emitUiLog(
-                    CbapLogBucket.PERIPHERAL,
-                    false,
-                    "[I] Peripheral: Client connected ${device.address}",
-                )
-                // Gate UI with session flag — ignores stale/bond noise after central-role visits
-                if (!acceptPeripheralClientUi || !peripheralRunning) {
-                    Timber.i(
-                        "[CBAP] Ignoring peripheral client UI for %s (accept=%s running=%s)",
-                        device.address,
-                        acceptPeripheralClientUi,
-                        peripheralRunning,
-                    )
-                    return
+        peripheralManager.listener =
+            object : PeripheralBleManager.PeripheralBleManagerListener {
+                override fun onAdvertisingStarted() {
+                    emitUiLog(CbapLogBucket.PERIPHERAL, false, "[I] Peripheral: Advertising started")
                 }
-                // Same board used earlier via Scan Device often reconnects when we advertise
-                if (device.address.equals(lastCentralRolePeerAddress, ignoreCase = true)) {
+
+                override fun onConnected(device: BluetoothDevice) {
                     emitUiLog(
                         CbapLogBucket.PERIPHERAL,
                         false,
-                        "[CBAP] Ignoring reconnect from prior scanned device ${device.address}",
+                        "[I] Peripheral: Client connected ${device.address}",
                     )
-                    return
+                    // Gate UI with session flag — ignores stale/bond noise after central-role visits
+                    if (!acceptPeripheralClientUi || !peripheralRunning) {
+                        Timber.i(
+                            "[CBAP] Ignoring peripheral client UI for %s (accept=%s running=%s)",
+                            device.address,
+                            acceptPeripheralClientUi,
+                            peripheralRunning,
+                        )
+                        return
+                    }
+                    // Same board used earlier via Scan Device often reconnects when we advertise
+                    if (device.address.equals(lastCentralRolePeerAddress, ignoreCase = true)) {
+                        emitUiLog(
+                            CbapLogBucket.PERIPHERAL,
+                            false,
+                            "[CBAP] Ignoring reconnect from prior scanned device ${device.address}",
+                        )
+                        return
+                    }
+                    _connectedCentral.value = device
                 }
-                _connectedCentral.value = device
-            }
 
-            override fun onDisconnected(device: BluetoothDevice) {
-                val wasShownConnected = _connectedCentral.value != null
-                // Keep Disconnect visible after user Stop Advertisement; clear on real drop
-                // or explicit Disconnect.
-                if (!preserveConnectedCentralUi) {
-                    _connectedCentral.value = null
-                }
-                preserveConnectedCentralUi = false
-                emitUiLog(
-                    CbapLogBucket.PERIPHERAL,
-                    false,
-                    "[I] Peripheral: Client disconnected ${device.address}",
-                )
-                // Advertising stops once a central connects and is not resumed after it
-                // leaves; return to IDLE so Start Advertisement / Scan Device work again.
-                if (wasShownConnected && peripheralRunning) {
-                    // GATT server callbacks run on a binder thread; tear down on main.
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        if (peripheralRunning) stopPeripheralInternal(emitLog = true)
+                override fun onDisconnected(device: BluetoothDevice) {
+                    val wasShownConnected = _connectedCentral.value != null
+                    // Keep Disconnect visible after user Stop Advertisement; clear on real drop
+                    // or explicit Disconnect.
+                    if (!preserveConnectedCentralUi) {
+                        _connectedCentral.value = null
+                    }
+                    preserveConnectedCentralUi = false
+                    emitUiLog(
+                        CbapLogBucket.PERIPHERAL,
+                        false,
+                        "[I] Peripheral: Client disconnected ${device.address}",
+                    )
+                    // Advertising stops once a central connects and is not resumed after it
+                    // leaves; return to IDLE so Start Advertisement / Scan Device work again.
+                    if (wasShownConnected && peripheralRunning) {
+                        // GATT server callbacks run on a binder thread; tear down on main.
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            if (peripheralRunning) stopPeripheralInternal(emitLog = true)
+                        }
                     }
                 }
-            }
 
-            override fun onCertificateReceived(kind: String, length: Int) {
-                emitUiLog(
-                    CbapLogBucket.PERIPHERAL,
-                    true,
-                    "[I] Peripheral: $kind certificate received ($length B)",
-                )
-            }
+                override fun onCertificateReceived(
+                    kind: String,
+                    length: Int,
+                ) {
+                    emitUiLog(
+                        CbapLogBucket.PERIPHERAL,
+                        true,
+                        "[I] Peripheral: $kind certificate received ($length B)",
+                    )
+                }
 
-            override fun onCertificateVerifyResult(status: Boolean) {
-                emitUiLog(
-                    CbapLogBucket.PERIPHERAL,
-                    true,
-                    "[I] Peripheral: Certificate verify ${if (status) "successful" else "failed"} against FACTORY",
-                )
-            }
+                override fun onCertificateVerifyResult(status: Boolean) {
+                    emitUiLog(
+                        CbapLogBucket.PERIPHERAL,
+                        true,
+                        "[I] Peripheral: Certificate verify ${if (status) "successful" else "failed"} against FACTORY",
+                    )
+                }
 
-            override fun onSessionVerified() {
-                emitUiLog(
-                    CbapLogBucket.PERIPHERAL,
-                    false,
-                    "[CBAP] Peripheral session signature verified",
-                )
-            }
+                override fun onSessionVerified() {
+                    emitUiLog(
+                        CbapLogBucket.PERIPHERAL,
+                        false,
+                        "[CBAP] Peripheral session signature verified",
+                    )
+                }
 
-            override fun onPasskeyReady(device: BluetoothDevice, passkey: Int) {
-                showPasskey(CbapLogBucket.PERIPHERAL, device.address, passkey)
-            }
+                override fun onPasskeyReady(
+                    device: BluetoothDevice,
+                    passkey: Int,
+                ) {
+                    showPasskey(CbapLogBucket.PERIPHERAL, device.address, passkey)
+                }
 
-            override fun onError(message: String) {
-                emitUiLog(CbapLogBucket.PERIPHERAL, false, "[CBAP ERROR] Peripheral: $message")
-            }
+                override fun onError(message: String) {
+                    emitUiLog(CbapLogBucket.PERIPHERAL, false, "[CBAP ERROR] Peripheral: $message")
+                }
 
-            override fun onLog(isFromDevice: Boolean, message: String) {
-                emitUiLog(CbapLogBucket.PERIPHERAL, isFromDevice, message)
+                override fun onLog(
+                    isFromDevice: Boolean,
+                    message: String,
+                ) {
+                    emitUiLog(CbapLogBucket.PERIPHERAL, isFromDevice, message)
+                }
             }
-        }
     }
 
-    private val pairingReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val device = bluetoothDevice(intent)
-            when (intent.action) {
-                BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
-                    val bondState = intent.getIntExtra(
-                        BluetoothDevice.EXTRA_BOND_STATE,
-                        BluetoothDevice.BOND_NONE,
-                    )
-                    val address = device?.address
-                    Timber.i("[Pairing] Bond state → $bondState dev=$address")
-                    when (bondState) {
-                        BluetoothDevice.BOND_BONDED -> {
-                            emitUiLog(
-                                activeRoleBucket(),
-                                false,
-                                "[I] Bonded: ${address ?: "unknown"}",
+    private val pairingReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                val device = bluetoothDevice(intent)
+                when (intent.action) {
+                    BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                        val bondState =
+                            intent.getIntExtra(
+                                BluetoothDevice.EXTRA_BOND_STATE,
+                                BluetoothDevice.BOND_NONE,
                             )
-                            if (address != null) {
-                                if (isCentral) centralManager.onBondState(address, true)
-                                peripheralManager.onBonded(address)
-                            }
-                            _bondedSuccessfully.postValue(true)
-                        }
-                        BluetoothDevice.BOND_BONDING ->
-                            emitUiLog(
-                                activeRoleBucket(),
-                                false,
-                                "[CBAP] Pairing ${address ?: "device"}",
-                            )
-                        BluetoothDevice.BOND_NONE -> {
-                            if (address != null && isCentral) {
-                                centralManager.onBondState(address, false)
-                            } else {
+                        val address = device?.address
+                        Timber.i("[Pairing] Bond state → $bondState dev=$address")
+                        when (bondState) {
+                            BluetoothDevice.BOND_BONDED -> {
                                 emitUiLog(
                                     activeRoleBucket(),
                                     false,
-                                    "[CBAP] Bond cleared for ${address ?: "device"}",
+                                    "[I] Bonded: ${address ?: "unknown"}",
                                 )
+                                if (address != null) {
+                                    if (isCentral) centralManager.onBondState(address, true)
+                                    peripheralManager.onBonded(address)
+                                }
+                                _bondedSuccessfully.postValue(true)
+                            }
+
+                            BluetoothDevice.BOND_BONDING -> {
+                                emitUiLog(
+                                    activeRoleBucket(),
+                                    false,
+                                    "[CBAP] Pairing ${address ?: "device"}",
+                                )
+                            }
+
+                            BluetoothDevice.BOND_NONE -> {
+                                if (address != null && isCentral) {
+                                    centralManager.onBondState(address, false)
+                                } else {
+                                    emitUiLog(
+                                        activeRoleBucket(),
+                                        false,
+                                        "[CBAP] Bond cleared for ${address ?: "device"}",
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
 
-    private fun showPasskey(bucket: CbapLogBucket, address: String, passkey: Int) {
+    private fun showPasskey(
+        bucket: CbapLogBucket,
+        address: String,
+        passkey: Int,
+    ) {
         if (passkey !in 0..999999) {
             emitUiLog(bucket, true, "[CBAP ERROR] Invalid passkey received")
             return
@@ -339,14 +376,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    private fun bluetoothDevice(intent: Intent): BluetoothDevice? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    private fun bluetoothDevice(intent: Intent): BluetoothDevice? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
         } else {
             @Suppress("DEPRECATION")
             intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
         }
-    }
 
     override fun onCleared() {
         super.onCleared()
@@ -432,7 +468,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Disconnect button under the connected-device chips: drops every central-role peer. */
     fun onDisconnectAllDevicesClicked() {
-        _connectedDevices.value.keys.toList().forEach { onDisconnectDeviceClicked(it) }
+        _connectedDevices.value.keys
+            .toList()
+            .forEach { onDisconnectDeviceClicked(it) }
     }
 
     /** User cancelled the scan device picker without connecting. */
@@ -523,9 +561,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun registerPairingReceiverIfNeeded() {
         if (pairingReceiverRegistered) return
         val app = getApplication<Application>()
-        val filter = android.content.IntentFilter().apply {
-            addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-        }
+        val filter =
+            android.content.IntentFilter().apply {
+                addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            }
         val bucket = activeRoleBucket()
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

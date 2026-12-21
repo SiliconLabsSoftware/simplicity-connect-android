@@ -11,6 +11,8 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -18,8 +20,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
@@ -27,6 +27,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.lifecycleScope
@@ -40,6 +41,12 @@ import com.siliconlabs.bledemo.bluetooth.ble.TimeoutGattCallback
 import com.siliconlabs.bledemo.bluetooth.services.BluetoothService
 import com.siliconlabs.bledemo.databinding.ActivityWifiCommissioningBinding
 import com.siliconlabs.bledemo.databinding.DialogInfoOkCancelBinding
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogDemoTypes
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogGattRequestLogger
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogCoordinator
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogHost
+import com.siliconlabs.bledemo.features.activity_log.ui.LogFragment
 import com.siliconlabs.bledemo.features.demo.awsiot.AWSIOTDemoActivity
 import com.siliconlabs.bledemo.features.demo.connected_lighting.activities.ConnectedLightingActivity
 import com.siliconlabs.bledemo.features.demo.devkitsensor917.activities.DevKitSensor917Activity
@@ -48,37 +55,33 @@ import com.siliconlabs.bledemo.features.demo.smartlock.activities.SmartLockActiv
 import com.siliconlabs.bledemo.features.demo.wifi_commissioning.adapters.AccessPointsAdapter
 import com.siliconlabs.bledemo.features.demo.wifi_commissioning.models.AccessPoint
 import com.siliconlabs.bledemo.features.demo.wifi_commissioning.models.BoardCommand
-import com.siliconlabs.bledemo.features.demo.wifi_commissioning.models.WifiCommissioningLogValueDecoder
-import androidx.activity.result.contract.ActivityResultContracts
-import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogDemoTypes
-import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogGattRequestLogger
-import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
-import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogCoordinator
-import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogHost
-import com.siliconlabs.bledemo.features.activity_log.ui.LogFragment
-import com.siliconlabs.bledemo.home_screen.activities.MainActivity
-import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
-import com.siliconlabs.bledemo.utils.Converters
 import com.siliconlabs.bledemo.features.demo.wifi_commissioning.models.SecurityMode
-import com.siliconlabs.bledemo.utils.CustomToastManager
+import com.siliconlabs.bledemo.features.demo.wifi_commissioning.models.WifiCommissioningLogValueDecoder
+import com.siliconlabs.bledemo.home_screen.activities.MainActivity
 import com.siliconlabs.bledemo.utils.AppUtil
+import com.siliconlabs.bledemo.utils.Converters
+import com.siliconlabs.bledemo.utils.CustomToastManager
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.delay
 import timber.log.Timber
 import java.util.Arrays
 import java.util.UUID
+import javax.inject.Inject
 
 /**
  * Created by harika on 18-04-2016.
  */
 @AndroidEntryPoint
 @SuppressLint("MissingPermission")
-class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
-
+class WifiCommissioningActivity :
+    BaseDemoActivity(),
+    ActivityLogHost {
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+
     @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
 
     private var currentSessionId: String? = null
@@ -138,43 +141,46 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
     private val sleepForRead: Long = 500
     private lateinit var sharedPref: SharedPreferences
 
-    var connectType = BluetoothService.GattConnectType.WIFI_COMMISSIONING;
+    var connectType = BluetoothService.GattConnectType.WIFI_COMMISSIONING
     private val timeout = 75000L
 
     private val handler = Handler(Looper.getMainLooper())
     private var isPullRefreshScan = false
     private var isJoinPolling = false
 
-    private val pullRefreshTimeoutRunnable = Runnable {
-        isPullRefreshScan = false
-        _binding.swipeRefreshContainer.isRefreshing = false
-    }
-
-    private val timeoutRunnable = Runnable {
-        showToastOnUi("Timeout Expired")
-        lifecycleScope.launch {
-            delay(5000)
-            finish() // Exit the screen
+    private val pullRefreshTimeoutRunnable =
+        Runnable {
+            isPullRefreshScan = false
+            _binding.swipeRefreshContainer.isRefreshing = false
         }
 
-    }
-
-    private val joinPollingTimeoutHandler = Runnable {
-        if (!isJoinPolling) return@Runnable
-        isJoinPolling = false
-        dismissProgressDialog()
-        connectionAddress?.let { address ->
-            activityLogRepository.addWifiReadPollingStoppedEntry(
-                address,
-                getString(R.string.activity_log_wifi_join_failed),
-            )
+    private val timeoutRunnable =
+        Runnable {
+            showToastOnUi("Timeout Expired")
+            lifecycleScope.launch {
+                delay(5000)
+                finish() // Exit the screen
+            }
         }
-        handleAccessPointConnectionFailure()
-    }
 
-    private val hideAccessPointConnectionErrorBannerHandler = Runnable {
-        hideAccessPointConnectionErrorBanner()
-    }
+    private val joinPollingTimeoutHandler =
+        Runnable {
+            if (!isJoinPolling) return@Runnable
+            isJoinPolling = false
+            dismissProgressDialog()
+            connectionAddress?.let { address ->
+                activityLogRepository.addWifiReadPollingStoppedEntry(
+                    address,
+                    getString(R.string.activity_log_wifi_join_failed),
+                )
+            }
+            handleAccessPointConnectionFailure()
+        }
+
+    private val hideAccessPointConnectionErrorBannerHandler =
+        Runnable {
+            hideAccessPointConnectionErrorBanner()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -205,19 +211,22 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@WifiCommissioningActivity,
-                        _binding.logFragmentContainer,
-                        this@WifiCommissioningActivity,
-                    )
-                } else {
-                    exitDemo()
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@WifiCommissioningActivity,
+                            _binding.logFragmentContainer,
+                            this@WifiCommissioningActivity,
+                        )
+                    } else {
+                        exitDemo()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun exitDemo() {
@@ -260,9 +269,7 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
 
     override fun getLiveLogDeviceAddress(): String? = connectionAddress
 
-    override fun isLogHostDeviceConnected(): Boolean {
-        return service?.isGattConnected(connectionAddress) == true
-    }
+    override fun isLogHostDeviceConnected(): Boolean = service?.isGattConnected(connectionAddress) == true
 
     override fun onDisconnectedExitToDemos() {
         exitToDemosAfterDisconnect()
@@ -313,17 +320,18 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         val sessionId = currentSessionId ?: return
         val address = connectionAddress ?: return
         activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.WIFI_COMMISSIONING,
-            demoName = getString(R.string.wifi_commissioning_label),
-            deviceName = gatt?.device?.name ?: getString(R.string.unknown),
-            deviceAddress = address,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.WIFI_COMMISSIONING,
+                demoName = getString(R.string.wifi_commissioning_label),
+                deviceName = gatt?.device?.name ?: getString(R.string.unknown),
+                deviceAddress = address,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
@@ -380,10 +388,12 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
             dialogBinding.btnCancel.setText(R.string.return_to_demos)
             dialogBinding.btnOk.setText(R.string.view_activity_log)
 
-            val dialog = androidx.appcompat.app.AlertDialog.Builder(this)
-                .setView(dialogBinding.root)
-                .setCancelable(false)
-                .create()
+            val dialog =
+                androidx.appcompat.app.AlertDialog
+                    .Builder(this)
+                    .setView(dialogBinding.root)
+                    .setCancelable(false)
+                    .create()
 
             dialogBinding.btnOk.setOnClickListener {
                 dialog.dismiss()
@@ -413,15 +423,17 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         }
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     override fun onResume() {
         super.onResume()
@@ -433,7 +445,7 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         if (serviceHasBeenSet && (
                 service == null ||
                     service?.isGattConnected(connectionAddress) != true
-                )
+            )
         ) {
             onDemoDisconnected(0)
         }
@@ -468,11 +480,17 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
 
     private fun setupRecyclerView() {
         accessPointsAdapter =
-            AccessPointsAdapter(accessPoints, object : AccessPointsAdapter.OnItemClickListener {
-                override fun onItemClick(itemView: View?, position: Int) {
-                    onAccessPointClicked(position)
-                }
-            })
+            AccessPointsAdapter(
+                accessPoints,
+                object : AccessPointsAdapter.OnItemClickListener {
+                    override fun onItemClick(
+                        itemView: View?,
+                        position: Int,
+                    ) {
+                        onAccessPointClicked(position)
+                    }
+                },
+            )
         _binding.wifiAccessPtsList.apply {
             adapter = accessPointsAdapter
             layoutManager = LinearLayoutManager(context)
@@ -485,7 +503,7 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
             ContextCompat.getColor(this, android.R.color.holo_red_dark),
             ContextCompat.getColor(this, android.R.color.holo_orange_dark),
             ContextCompat.getColor(this, android.R.color.holo_orange_light),
-            ContextCompat.getColor(this, android.R.color.holo_red_light)
+            ContextCompat.getColor(this, android.R.color.holo_red_light),
         )
     }
 
@@ -533,7 +551,7 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
             disconnectProgressDialog =
                 ProgressDialog.show(this, getString(R.string.empty_description), message)
             applyProgressDialogMessageStyle(disconnectProgressDialog)
-            handler.postDelayed(disconnectionTimeoutHandler,timeout)
+            handler.postDelayed(disconnectionTimeoutHandler, timeout)
         }
     }
 
@@ -543,44 +561,41 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
             progressDialog =
                 ProgressDialog.show(this, getString(R.string.empty_description), message)
             applyProgressDialogMessageStyle(progressDialog)
-            handler.postDelayed(connectionTimeoutHandler,timeout)
-
+            handler.postDelayed(connectionTimeoutHandler, timeout)
         }
     }
 
+    private val connectionTimeoutHandler =
+        Runnable {
 
-    private val connectionTimeoutHandler = Runnable {
+            lifecycleScope.launch {
 
-        lifecycleScope.launch {
-
-            if (progressDialog?.isShowing == true) {
-                progressDialog?.dismiss()
-                progressDialog = null
-                DynamicToast.make(this@WifiCommissioningActivity, "Timeout Expired", 3000)
-                    .show()
-                finish()
-
+                if (progressDialog?.isShowing == true) {
+                    progressDialog?.dismiss()
+                    progressDialog = null
+                    DynamicToast
+                        .make(this@WifiCommissioningActivity, "Timeout Expired", 3000)
+                        .show()
+                    finish()
+                }
             }
-
         }
-    }
 
-    private val disconnectionTimeoutHandler = Runnable {
+    private val disconnectionTimeoutHandler =
+        Runnable {
 
-        lifecycleScope.launch {
+            lifecycleScope.launch {
 
-            if (disconnectProgressDialog?.isShowing == true) {
-                disconnectProgressDialog?.dismiss()
-                disconnectProgressDialog = null
-                DynamicToast.make(this@WifiCommissioningActivity, "Timeout Expired", 3000)
-                    .show()
-                finish()
-
+                if (disconnectProgressDialog?.isShowing == true) {
+                    disconnectProgressDialog?.dismiss()
+                    disconnectProgressDialog = null
+                    DynamicToast
+                        .make(this@WifiCommissioningActivity, "Timeout Expired", 3000)
+                        .show()
+                    finish()
+                }
             }
-
         }
-    }
-
 
     private fun dismissProgressDialog() {
         runOnUiThread { progressDialog?.dismiss() }
@@ -595,22 +610,22 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         val d = dialog ?: return
         val applyStyle: () -> Unit = {
             d.findViewById<TextView>(android.R.id.message)?.apply {
-                ResourcesCompat.getFont(this@WifiCommissioningActivity, R.font.stolzl_regular)
+                ResourcesCompat
+                    .getFont(this@WifiCommissioningActivity, R.font.stolzl_regular)
                     ?.let { tf ->
                         typeface = tf
                     }
                 setTextColor(
                     ContextCompat.getColor(
                         this@WifiCommissioningActivity,
-                        R.color.wifi_commissioning_progress_message
-                    )
+                        R.color.wifi_commissioning_progress_message,
+                    ),
                 )
             }
             Unit
         }
         d.window?.decorView?.post(applyStyle) ?: applyStyle()
     }
-
 
     private fun onAccessPointClicked(position: Int) {
         isItemClicked = true
@@ -633,7 +648,9 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
     private fun showToastOnUi(message: String) {
         runOnUiThread {
             CustomToastManager.show(
-                this@WifiCommissioningActivity, message, 5000
+                this@WifiCommissioningActivity,
+                message,
+                5000,
             )
         }
     }
@@ -684,7 +701,7 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         dismissProgressDialog()
         if (isSuccessful) {
             hideAccessPointConnectionErrorBanner()
-            println("DMP Connect Type : ${connectType}")
+            println("DMP Connect Type : $connectType")
             when (connectType) {
                 BluetoothService.GattConnectType.WIFI_COMMISSIONING -> {
                     showToastOnUi(getString(R.string.ap_connect))
@@ -703,7 +720,6 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
                 }
 
                 BluetoothService.GattConnectType.AWS_DEMO -> {
-
                     showToastOnUi(getString(R.string.ap_connect))
                     connectedAccessPoint = clickedAccessPoint
                     connectedAccessPoint?.status = true
@@ -731,7 +747,9 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
                     launchConnectedLightingDemo(clickedAccessPoint!!.ipAddress!!)
                 }
 
-                else -> null
+                else -> {
+                    null
+                }
             }
         } else {
             handleAccessPointConnectionFailure()
@@ -744,7 +762,7 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
             showToastOnUi(getString(R.string.ap_disconnect_success))
             when (connectType) {
                 BluetoothService.GattConnectType.WIFI_COMMISSIONING -> {
-                    handler.removeCallbacks( timeoutRunnable)
+                    handler.removeCallbacks(timeoutRunnable)
                     connectedAccessPoint = null
                     scanForAccessPoints()
                     toggleMainView(isAccessPointConnected = false)
@@ -778,7 +796,9 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
                     showToastOnUi(getString(R.string.ap_disconnect_success))
                 }
 
-                else -> null
+                else -> {
+                    null
+                }
             }
             handler.removeCallbacks(timeoutRunnable) // Remove timeout callback if success
         } else {
@@ -791,9 +811,9 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         if (isConnected) {
             when (connectType) {
                 BluetoothService.GattConnectType.WIFI_COMMISSIONING -> {
-                    if (isItemClicked) { /* Board already connected when clicking on item */
+                    if (isItemClicked) { // Board already connected when clicking on item
                         showDisconnectionDialog()
-                    } else { /* Board connected when entering the app */
+                    } else { // Board connected when entering the app
                         toggleMainView(isAccessPointConnected = true)
                     }
                 }
@@ -822,10 +842,13 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
                     }
                 }
 
-                else -> null
+                else -> {
+                    null
+                }
             }
         } else {
-            clickedAccessPoint?.let { /* No board connected when clicking on item */
+            clickedAccessPoint?.let {
+                // No board connected when clicking on item
                 if (it.securityMode != SecurityMode.OPEN) {
                     connectionAddress?.let { address ->
                         activityLogRepository.addWifiPasswordRequestedEntry(address, it.name)
@@ -836,7 +859,7 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
                     writeCommand(BoardCommand.Send.SSID, it.name)
                     showProgressDialog(getString(R.string.config_AP))
                 }
-            } ?: scanForAccessPoints() /* No board connected when entering the app */
+            } ?: scanForAccessPoints() // No board connected when entering the app
         }
     }
 
@@ -859,17 +882,20 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
 
     private fun showDisconnectionDialog() {
         val dialogMessage =
-            if (connectedAccessPoint?.name == clickedAccessPoint?.name) getString(R.string.disconnect_title)
-            else getString(R.string.another_ap_connected)
+            if (connectedAccessPoint?.name == clickedAccessPoint?.name) {
+                getString(R.string.disconnect_title)
+            } else {
+                getString(R.string.another_ap_connected)
+            }
 
         AlertDialog.Builder(this).apply {
             setCancelable(false)
             setMessage(dialogMessage)
             setPositiveButton(getString(R.string.yes)) { dialog: DialogInterface, _: Int ->
-                //showProgressDialog(getString(R.string.disconnect_ap))
+                // showProgressDialog(getString(R.string.disconnect_ap))
                 showDisconnectProgressDialog(getString(R.string.disconnect_ap))
-                if (connectType == BluetoothService.GattConnectType.AWS_DEMO
-                    || connectType == BluetoothService.GattConnectType.SMART_LOCK || connectType == BluetoothService.GattConnectType.LIGHT
+                if (connectType == BluetoothService.GattConnectType.AWS_DEMO ||
+                    connectType == BluetoothService.GattConnectType.SMART_LOCK || connectType == BluetoothService.GattConnectType.LIGHT
                 ) {
                     handler.postDelayed(timeoutRunnable, timeout) // Schedule timeout
                     // handler.postDelayed({
@@ -878,7 +904,7 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
                     /*if (!isFinishing) {
                         showTimeOutMessageAndFinish()
                     }*/
-                    //}, twentySeconds)
+                    // }, twentySeconds)
                 } else {
                     writeCommand(BoardCommand.Send.DISCONNECTION)
                     dialog.cancel()
@@ -895,11 +921,10 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         }
     }
 
-
     private fun showPasswordDialog() {
         val dialogView = layoutInflater.inflate(R.layout.secured_ap_connect_dialog, null)
         val password = dialogView.findViewById<EditText>(R.id.password_et)
-        //functionality for Hide and Un-hide the password
+        // functionality for Hide and Un-hide the password
         password.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_UP) {
                 // Check if the touch is on the drawable end (right side)
@@ -914,7 +939,7 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
                             0,
                             0,
                             R.drawable.visibility_off,
-                            0
+                            0,
                         )
                     } else {
                         password.inputType = InputType.TYPE_CLASS_TEXT
@@ -922,7 +947,7 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
                             0,
                             0,
                             R.drawable.baseline_remove_red_eye_24,
-                            0
+                            0,
                         )
                     }
                     // Move cursor to end after changing input type
@@ -974,192 +999,215 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         clickedAccessPoint = null
         accessPoints.clear()
         runOnUiThread { accessPointsAdapter?.notifyDataSetChanged() }
-        //showProgressDialog(getString(R.string.scanning_for_access_points))
+        // showProgressDialog(getString(R.string.scanning_for_access_points))
         showProgressDialogWithTimeout(getString(R.string.scanning_for_access_points))
-        //handlePopup(this,getString(R.string.scanning_for_access_points))
+        // handlePopup(this,getString(R.string.scanning_for_access_points))
         writeCommand(BoardCommand.Send.SCAN)
     }
 
-
-    private val mBluetoothGattCallback: TimeoutGattCallback = object : TimeoutGattCallback() {
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            Timber.d("onConnectionStateChange; status = $status, newState = $newState")
-            if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                Timber.e("onConnectionStateChange; status = $status, newState = $newState")
-                onDemoDisconnected(status)
-            }
-        }
-
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            Timber.d("onServicesDiscovered; status = $status")
-            gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
-            gatt.getService(GattService.WifiCommissioningService.number)?.let {
-                characteristicWrite =
-                    it.getCharacteristic(GattCharacteristic.WifiCommissioningWrite.uuid)
-                characteristicRead =
-                    it.getCharacteristic(GattCharacteristic.WifiCommissioningRead.uuid)
-                characteristicNotification =
-                    it.getCharacteristic(GattCharacteristic.WifiCommissioningNotify.uuid)
+    private val mBluetoothGattCallback: TimeoutGattCallback =
+        object : TimeoutGattCallback() {
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt,
+                status: Int,
+                newState: Int,
+            ) {
+                Timber.d("onConnectionStateChange; status = $status, newState = $newState")
+                if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    Timber.e("onConnectionStateChange; status = $status, newState = $newState")
+                    onDemoDisconnected(status)
+                }
             }
 
-            if (gatt.setCharacteristicNotification(characteristicNotification, true)) {
-                Timber.d("Notifications enabled for ${characteristicNotification?.uuid}")
-                characteristicNotification?.let { logEnableNotificationsRequest(it) }
-                characteristicNotification?.getDescriptor(UUID.fromString(clientCharacteristicConfig))
-                    ?.let {
-                        it.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                        gatt.writeDescriptor(it)
-                    }
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt,
+                status: Int,
+            ) {
+                Timber.d("onServicesDiscovered; status = $status")
+                gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                gatt.getService(GattService.WifiCommissioningService.number)?.let {
+                    characteristicWrite =
+                        it.getCharacteristic(GattCharacteristic.WifiCommissioningWrite.uuid)
+                    characteristicRead =
+                        it.getCharacteristic(GattCharacteristic.WifiCommissioningRead.uuid)
+                    characteristicNotification =
+                        it.getCharacteristic(GattCharacteristic.WifiCommissioningNotify.uuid)
+                }
+
+                if (gatt.setCharacteristicNotification(characteristicNotification, true)) {
+                    Timber.d("Notifications enabled for ${characteristicNotification?.uuid}")
+                    characteristicNotification?.let { logEnableNotificationsRequest(it) }
+                    characteristicNotification
+                        ?.getDescriptor(UUID.fromString(clientCharacteristicConfig))
+                        ?.let {
+                            it.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                            gatt.writeDescriptor(it)
+                        }
+                }
+
+                writeCommand(BoardCommand.Send.GET_FIRMWARE_VERSION)
             }
 
-            writeCommand(BoardCommand.Send.GET_FIRMWARE_VERSION)
-        }
+            override fun onCharacteristicWrite(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                Timber.d("onCharacteristicWrite; characteristic = ${characteristic.uuid}, sendCommand = $sendCommand, status = $status")
+                Timber.d("Raw data = ${Arrays.toString(characteristic.value)}")
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    when (sendCommand) {
+                        BoardCommand.Send.SSID -> {
+                            writeCommand(
+                                BoardCommand.Send.SECURITY_TYPE,
+                                clickedAccessPoint?.securityMode?.value?.toString()!!,
+                            )
+                        }
 
-        override fun onCharacteristicWrite(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int
-        ) {
-            Timber.d("onCharacteristicWrite; characteristic = ${characteristic.uuid}, sendCommand = $sendCommand, status = $status")
-            Timber.d("Raw data = ${Arrays.toString(characteristic.value)}")
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                when (sendCommand) {
-                    BoardCommand.Send.SSID -> writeCommand(
-                        BoardCommand.Send.SECURITY_TYPE,
-                        clickedAccessPoint?.securityMode?.value?.toString()!!
-                    )
+                        BoardCommand.Send.DISCONNECTION -> {
+                            readOperation(WifiCommissioningLogValueDecoder.ReadContext.SINGLE_AFTER_WRITE)
+                        }
 
-                    BoardCommand.Send.DISCONNECTION -> readOperation(WifiCommissioningLogValueDecoder.ReadContext.SINGLE_AFTER_WRITE)
-                    BoardCommand.Send.SECURITY_TYPE -> {
-                        if (clickedAccessPoint?.password!!.isNotEmpty()) {
-                            writeCommand(BoardCommand.Send.PASSWORD, clickedAccessPoint?.password!!)
-                        } else {
+                        BoardCommand.Send.SECURITY_TYPE -> {
+                            if (clickedAccessPoint?.password!!.isNotEmpty()) {
+                                writeCommand(BoardCommand.Send.PASSWORD, clickedAccessPoint?.password!!)
+                            } else {
+                                sendCommand = BoardCommand.Send.SSID
+                                startJoinPolling()
+                                readOperation(WifiCommissioningLogValueDecoder.ReadContext.POLLING_JOIN)
+                            }
+                        }
+
+                        BoardCommand.Send.PASSWORD -> {
                             sendCommand = BoardCommand.Send.SSID
                             startJoinPolling()
                             readOperation(WifiCommissioningLogValueDecoder.ReadContext.POLLING_JOIN)
                         }
-                    }
 
-                    BoardCommand.Send.PASSWORD -> {
-                        sendCommand = BoardCommand.Send.SSID
-                        startJoinPolling()
-                        readOperation(WifiCommissioningLogValueDecoder.ReadContext.POLLING_JOIN)
-                    }
-
-                    BoardCommand.Send.CHECK_CONNECTION -> {
-                        sendCommand = BoardCommand.Send.CHECK_CONNECTION
-                        readOperation(WifiCommissioningLogValueDecoder.ReadContext.SINGLE_AFTER_WRITE)
-                    }
-
-                    BoardCommand.Send.GET_FIRMWARE_VERSION -> {
-                        sendCommand = BoardCommand.Send.GET_FIRMWARE_VERSION
-                        readOperation(WifiCommissioningLogValueDecoder.ReadContext.SINGLE_AFTER_WRITE)
-                    }
-
-                    else -> {}
-                }
-            }
-        }
-
-        override fun onCharacteristicRead(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int
-        ) {
-            Timber.d("onCharacteristicRead; characteristic = ${characteristic.uuid}, readCommand = $readCommand, status = $status")
-            Timber.d("Raw data = ${Arrays.toString(characteristic.value)}")
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                readCommand = BoardCommand.Response.fromInt(
-                    characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0)
-                )
-                val statusBit =
-                    characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 1)
-
-                if (readCommand.value != sendCommand.value) {
-                    readOperation(WifiCommissioningLogValueDecoder.ReadContext.SINGLE_AFTER_WRITE)
-                } else {
-                    when (readCommand) {
-                        BoardCommand.Response.CONNECTION -> {
-                            if (statusBit == 1) {
-                                clickedAccessPoint?.macAddress = convertMacAddressToString(
-                                    characteristic.value.copyOfRange(
-                                        3,
-                                        9
-                                    )
-                                )
-                                clickedAccessPoint?.ipAddress = convertIpAddressToString(
-                                    characteristic.value.copyOfRange(
-                                        10,
-                                        14
-                                    )
-                                )
-                                completeJoinPolling()
-                                onAccessPointConnection(true)
-                            } else if (isJoinPolling) {
-                                readOperation(WifiCommissioningLogValueDecoder.ReadContext.POLLING_JOIN)
-                            } else {
-                                onAccessPointConnection(false)
-                            }
+                        BoardCommand.Send.CHECK_CONNECTION -> {
+                            sendCommand = BoardCommand.Send.CHECK_CONNECTION
+                            readOperation(WifiCommissioningLogValueDecoder.ReadContext.SINGLE_AFTER_WRITE)
                         }
 
-                        BoardCommand.Response.DISCONNECTION -> onAccessPointDisconnection(statusBit == 1)
-                        BoardCommand.Response.CHECK_CONNECTION -> isAccessPointConnected(statusBit == 1)
-                        BoardCommand.Response.FIRMWARE_VERSION -> {
+                        BoardCommand.Send.GET_FIRMWARE_VERSION -> {
+                            sendCommand = BoardCommand.Send.GET_FIRMWARE_VERSION
+                            readOperation(WifiCommissioningLogValueDecoder.ReadContext.SINGLE_AFTER_WRITE)
+                        }
 
-                            val bytes: ByteArray = characteristic.value
-                            if (statusBit > 0) {
-                                val firmareVersionString = buildString {
-                                    for ((index, byte) in bytes.sliceArray(FIRMWARE_BYTE_START_INDEX until FIRMWARE_BYTE_END_INDEX)
-                                        .withIndex()) {
-                                        if (index < 2) {
-                                            append(
-                                                byte.toUByte().toString(RADIX_HEX)
-                                                    .padStart(PADDING_LENGTH, '0')
-                                            ) // Convert byte to hexadecimal string
-                                        } else if (index != 7) {
-                                            append(".${byte.toUByte()}") // Append byte value with a dot separator
-                                        }
-                                    }
+                        else -> {}
+                    }
+                }
+            }
+
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                Timber.d("onCharacteristicRead; characteristic = ${characteristic.uuid}, readCommand = $readCommand, status = $status")
+                Timber.d("Raw data = ${Arrays.toString(characteristic.value)}")
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    readCommand =
+                        BoardCommand.Response.fromInt(
+                            characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0),
+                        )
+                    val statusBit =
+                        characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 1)
+
+                    if (readCommand.value != sendCommand.value) {
+                        readOperation(WifiCommissioningLogValueDecoder.ReadContext.SINGLE_AFTER_WRITE)
+                    } else {
+                        when (readCommand) {
+                            BoardCommand.Response.CONNECTION -> {
+                                if (statusBit == 1) {
+                                    clickedAccessPoint?.macAddress =
+                                        convertMacAddressToString(
+                                            characteristic.value.copyOfRange(
+                                                3,
+                                                9,
+                                            ),
+                                        )
+                                    clickedAccessPoint?.ipAddress =
+                                        convertIpAddressToString(
+                                            characteristic.value.copyOfRange(
+                                                10,
+                                                14,
+                                            ),
+                                        )
+                                    completeJoinPolling()
+                                    onAccessPointConnection(true)
+                                } else if (isJoinPolling) {
+                                    readOperation(WifiCommissioningLogValueDecoder.ReadContext.POLLING_JOIN)
+                                } else {
+                                    onAccessPointConnection(false)
                                 }
-                                onFirmwareVersionReceived(firmareVersionString)
                             }
 
+                            BoardCommand.Response.DISCONNECTION -> {
+                                onAccessPointDisconnection(statusBit == 1)
+                            }
 
-                        }
+                            BoardCommand.Response.CHECK_CONNECTION -> {
+                                isAccessPointConnected(statusBit == 1)
+                            }
 
-                        BoardCommand.Response.UNKNOWN -> {
-                            if (sendCommand != BoardCommand.Send.SSID) {
-                                readOperation(WifiCommissioningLogValueDecoder.ReadContext.SINGLE_AFTER_WRITE)
+                            BoardCommand.Response.FIRMWARE_VERSION -> {
+                                val bytes: ByteArray = characteristic.value
+                                if (statusBit > 0) {
+                                    val firmareVersionString =
+                                        buildString {
+                                            for ((index, byte) in bytes
+                                                .sliceArray(FIRMWARE_BYTE_START_INDEX until FIRMWARE_BYTE_END_INDEX)
+                                                .withIndex()) {
+                                                if (index < 2) {
+                                                    append(
+                                                        byte
+                                                            .toUByte()
+                                                            .toString(RADIX_HEX)
+                                                            .padStart(PADDING_LENGTH, '0'),
+                                                    ) // Convert byte to hexadecimal string
+                                                } else if (index != 7) {
+                                                    append(".${byte.toUByte()}") // Append byte value with a dot separator
+                                                }
+                                            }
+                                        }
+                                    onFirmwareVersionReceived(firmareVersionString)
+                                }
+                            }
+
+                            BoardCommand.Response.UNKNOWN -> {
+                                if (sendCommand != BoardCommand.Send.SSID) {
+                                    readOperation(WifiCommissioningLogValueDecoder.ReadContext.SINGLE_AFTER_WRITE)
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic
-        ) {
-            Timber.d("onCharacteristicChanged; characteristic = ${characteristic.uuid}")
-            Timber.d("Raw data = ${Arrays.toString(characteristic.value)}")
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                Timber.d("onCharacteristicChanged; characteristic = ${characteristic.uuid}")
+                Timber.d("Raw data = ${Arrays.toString(characteristic.value)}")
 
-            if (characteristic.uuid == GattCharacteristic.WifiCommissioningNotify.uuid) {
-                /* Scanned access point info. */
-                val rawName = characteristic.getStringValue(2)
-                val rawSecurityMode =
-                    characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0)
-                Timber.d("Raw access point name = $rawName")
+                if (characteristic.uuid == GattCharacteristic.WifiCommissioningNotify.uuid) {
+                    // Scanned access point info.
+                    val rawName = characteristic.getStringValue(2)
+                    val rawSecurityMode =
+                        characteristic.getIntValue(BluetoothGattCharacteristic.FORMAT_UINT8, 0)
+                    Timber.d("Raw access point name = $rawName")
 
-                onAccessPointScanned(
-                    AccessPoint(
-                        name = rawName.replace(unprintableCharsRegex, ""),
-                        securityMode = SecurityMode.fromInt(rawSecurityMode)
+                    onAccessPointScanned(
+                        AccessPoint(
+                            name = rawName.replace(unprintableCharsRegex, ""),
+                            securityMode = SecurityMode.fromInt(rawSecurityMode),
+                        ),
                     )
-                )
+                }
             }
         }
-    }
 
     private fun writeCommand(command: BoardCommand.Send) {
         sendCommand = command
@@ -1169,15 +1217,20 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         writeUntilSuccess(sendCommand.value.toString())
     }
 
-    private fun writeCommand(command: BoardCommand.Send, additionalData: String) {
+    private fun writeCommand(
+        command: BoardCommand.Send,
+        additionalData: String,
+    ) {
         sendCommand = command
 
-        val stringToWrite = StringBuilder().apply {
-            append(sendCommand.value)
-            if (additionalData.length < 10) append('0')
-            append(additionalData.length)
-            append(additionalData)
-        }.toString()
+        val stringToWrite =
+            StringBuilder()
+                .apply {
+                    append(sendCommand.value)
+                    if (additionalData.length < 10) append('0')
+                    append(additionalData.length)
+                    append(additionalData)
+                }.toString()
 
         writeUntilSuccess(stringToWrite)
     }
@@ -1196,7 +1249,7 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
     private fun writeToCharacteristic(
         gatt: BluetoothGatt?,
         characteristic: BluetoothGattCharacteristic?,
-        data: String
+        data: String,
     ): Boolean {
         return if (gatt != null && characteristic != null) {
             Timber.d("Data to write = $data")
@@ -1259,26 +1312,26 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         activityLogGattRequestLogger.logEnableNotificationsRequest(connectionAddress, gatt, characteristic)
     }
 
-    private fun convertMacAddressToString(rawData: ByteArray): String {
-        return StringBuilder().apply {
-            rawData.forEachIndexed { index, byte ->
-                val hexValue = Integer.toHexString(Converters.getIntFromTwosComplement(byte))
+    private fun convertMacAddressToString(rawData: ByteArray): String =
+        StringBuilder()
+            .apply {
+                rawData.forEachIndexed { index, byte ->
+                    val hexValue = Integer.toHexString(Converters.getIntFromTwosComplement(byte))
 
-                append(hexValue)
-                if (hexValue.length == 1) insert(length - 1, '0')
-                if (index != rawData.size - 1) append(':')
-            }
-        }.toString()
-    }
+                    append(hexValue)
+                    if (hexValue.length == 1) insert(length - 1, '0')
+                    if (index != rawData.size - 1) append(':')
+                }
+            }.toString()
 
-    private fun convertIpAddressToString(rawData: ByteArray): String {
-        return StringBuilder().apply {
-            rawData.forEachIndexed { index, byte ->
-                append(Converters.getIntFromTwosComplement(byte))
-                if (index != rawData.size - 1) append('.')
-            }
-        }.toString()
-    }
+    private fun convertIpAddressToString(rawData: ByteArray): String =
+        StringBuilder()
+            .apply {
+                rawData.forEachIndexed { index, byte ->
+                    append(Converters.getIntFromTwosComplement(byte))
+                    if (index != rawData.size - 1) append('.')
+                }
+            }.toString()
 
     private fun isNetworkAvailable(context: Context?): Boolean {
         if (context == null) return false
@@ -1326,9 +1379,7 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         ipInfo.apply()
     }
 
-    private fun getInfo(): String? {
-        return sharedPref.getString("ipaddress", "")
-    }
+    private fun getInfo(): String? = sharedPref.getString("ipaddress", "")
 
     private fun launchAwsIotDemo(ipAddress: String) {
         handingOffToChildDemo = true
@@ -1377,8 +1428,8 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         }
     }
 
-    private fun buildSmartLockIntent(ipAddress: String): Intent {
-        return Intent(this, SmartLockActivity::class.java).apply {
+    private fun buildSmartLockIntent(ipAddress: String): Intent =
+        Intent(this, SmartLockActivity::class.java).apply {
             putExtra(IP_ADDRESS, ipAddress)
             putExtra(SmartLockActivity.EXTRA_FROM_WIFI_COMMISSIONING, true)
             currentSessionId?.let { putExtra(SmartLockActivity.EXTRA_ACTIVITY_LOG_SESSION_ID, it) }
@@ -1389,10 +1440,9 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
                 gatt?.device?.name ?: getString(R.string.unknown),
             )
         }
-    }
 
-    private fun buildConnectedLightingIntent(ipAddress: String): Intent {
-        return Intent(this, ConnectedLightingActivity::class.java).apply {
+    private fun buildConnectedLightingIntent(ipAddress: String): Intent =
+        Intent(this, ConnectedLightingActivity::class.java).apply {
             putExtra(IP_ADDRESS, ipAddress)
             putExtra(ConnectedLightingActivity.EXTRA_FROM_WIFI_COMMISSIONING, true)
             currentSessionId?.let { putExtra(ConnectedLightingActivity.EXTRA_ACTIVITY_LOG_SESSION_ID, it) }
@@ -1403,33 +1453,31 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
                 gatt?.device?.name ?: getString(R.string.unknown),
             )
         }
-    }
 
-    private fun buildDevKitSensorIntent(ipAddress: String): Intent {
-        return Intent(this, DevKitSensor917Activity::class.java).apply {
+    private fun buildDevKitSensorIntent(ipAddress: String): Intent =
+        Intent(this, DevKitSensor917Activity::class.java).apply {
             putExtra(IP_ADDRESS, ipAddress)
             putExtra(DevKitSensor917Activity.EXTRA_FROM_WIFI_COMMISSIONING, true)
             currentSessionId?.let { putExtra(DevKitSensor917Activity.EXTRA_ACTIVITY_LOG_SESSION_ID, it) }
             connectionAddress?.let { putExtra(DevKitSensor917Activity.EXTRA_ACTIVITY_LOG_KEY, it) }
             putExtra(DevKitSensor917Activity.EXTRA_ACTIVITY_LOG_SESSION_START_TIME, sessionStartTime)
         }
-    }
 
-
-    private val activityLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-        { result ->
-            if (result.resultCode == RESULT_OK) {
-                val data = result.data
-                if (data != null) {
-                    val close = result.data?.getBooleanExtra(CLOSE, false) ?: false
-                    if (close) {
-                        this.finish()
+    private val activityLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult(),
+            { result ->
+                if (result.resultCode == RESULT_OK) {
+                    val data = result.data
+                    if (data != null) {
+                        val close = result.data?.getBooleanExtra(CLOSE, false) ?: false
+                        if (close) {
+                            this.finish()
+                        }
                     }
                 }
-            }
-        }
-    )
+            },
+        )
 
     companion object {
         private const val PULL_REFRESH_SCAN_TIMEOUT_MS = 8_000L
@@ -1445,5 +1493,4 @@ class WifiCommissioningActivity : BaseDemoActivity(), ActivityLogHost {
         private const val ACCESS_POINT_ERROR_BANNER_DURATION_MS = 3_000L
         const val CLOSE = "close_activity"
     }
-
 }

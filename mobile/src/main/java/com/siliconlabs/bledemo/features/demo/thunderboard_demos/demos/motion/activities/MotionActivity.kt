@@ -45,18 +45,25 @@ import com.siliconlabs.bledemo.home_screen.activities.MainActivity
 import com.siliconlabs.bledemo.home_screen.dialogs.SelectDeviceDialog
 import com.siliconlabs.bledemo.utils.AppUtil
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 import java.util.UUID
+import javax.inject.Inject
 
 @AndroidEntryPoint
-class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callbacks, ActivityLogHost {
-    override fun exit() { finish() }
+class MotionActivity :
+    ThunderboardActivity(),
+    AndroidFragmentApplication.Callbacks,
+    ActivityLogHost {
+    override fun exit() {
+        finish()
+    }
 
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+
     @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
 
     private var calibratingDialog: AlertDialog? = null
@@ -97,8 +104,9 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityMotionBinding
-            .inflate(LayoutInflater.from(this), null, false)
+        binding =
+            ActivityMotionBinding
+                .inflate(LayoutInflater.from(this), null, false)
         mainSection?.addView(binding.root)
         viewModel = ViewModelProvider(this).get(MotionViewModel::class.java)
         prepareToolBar()
@@ -114,19 +122,22 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@MotionActivity,
-                        binding.logFragmentContainer,
-                        this@MotionActivity,
-                    )
-                } else {
-                    exitDemo()
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@MotionActivity,
+                            binding.logFragmentContainer,
+                            this@MotionActivity,
+                        )
+                    } else {
+                        exitDemo()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun exitDemo() {
@@ -151,15 +162,17 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
         findViewById<View>(R.id.showLogs).visibility = if (isLogVisible) View.GONE else View.VISIBLE
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun showActivityLog() {
         activityLogCoordinator.showLogFragment(
@@ -191,9 +204,7 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
 
     override fun getLiveLogDeviceAddress(): String? = connectionAddress
 
-    override fun isLogHostDeviceConnected(): Boolean {
-        return service?.isGattConnected(connectionAddress) == true
-    }
+    override fun isLogHostDeviceConnected(): Boolean = service?.isGattConnected(connectionAddress) == true
 
     override fun onDisconnectedExitToDemos() {
         exitToDemosAfterDisconnect()
@@ -254,17 +265,18 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
         val sessionId = currentSessionId ?: return
         val address = connectionAddress ?: return
         activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.MOTION,
-            demoName = getString(R.string.motion_demo_title),
-            deviceName = gatt?.device?.name ?: getString(R.string.unknown),
-            deviceAddress = address,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.MOTION,
+                demoName = getString(R.string.motion_demo_title),
+                deviceName = gatt?.device?.name ?: getString(R.string.unknown),
+                deviceAddress = address,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
@@ -321,10 +333,12 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
             dialogBinding.btnCancel.setText(R.string.return_to_demos)
             dialogBinding.btnOk.setText(R.string.view_activity_log)
 
-            val dialog = AlertDialog.Builder(this)
-                .setView(dialogBinding.root)
-                .setCancelable(false)
-                .create()
+            val dialog =
+                AlertDialog
+                    .Builder(this)
+                    .setView(dialogBinding.root)
+                    .setCancelable(false)
+                    .create()
 
             dialogBinding.btnOk.setOnClickListener {
                 dialog.dismiss()
@@ -414,14 +428,22 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
         }
     }
 
-    private fun setAcceleration(x: Float, y: Float, z: Float) {
+    private fun setAcceleration(
+        x: Float,
+        y: Float,
+        z: Float,
+    ) {
         val accelerationString = getString(R.string.motion_acceleration_g)
         binding.motionDemoAccelerationParent.accelerationX.text = String.format(accelerationString, x)
         binding.motionDemoAccelerationParent.accelerationY.text = String.format(accelerationString, y)
         binding.motionDemoAccelerationParent.accelerationZ.text = String.format(accelerationString, z)
     }
 
-    private fun setOrientation(x: Float, y: Float, z: Float) {
+    private fun setOrientation(
+        x: Float,
+        y: Float,
+        z: Float,
+    ) {
         val degreeString = getString(R.string.motion_orientation_degree)
         binding.motionDemoOrientationParent.orientationX.text = String.format(degreeString, x)
         binding.motionDemoOrientationParent.orientationY.text = String.format(degreeString, y)
@@ -442,12 +464,18 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
     }
 
     private fun setupDataListeners() {
-        viewModel.acceleration.observe(this, Observer {
-            setAcceleration(it[0], it[1], it[2])
-        })
-        viewModel.orientation.observe(this, Observer {
-            setOrientation(it[0], it[1], it[2])
-        })
+        viewModel.acceleration.observe(
+            this,
+            Observer {
+                setAcceleration(it[0], it[1], it[2])
+            },
+        )
+        viewModel.orientation.observe(
+            this,
+            Observer {
+                setOrientation(it[0], it[1], it[2])
+            },
+        )
     }
 
     private fun setupDataInitialValues() {
@@ -475,12 +503,15 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
 
     private fun popupCalibratingDialog() {
         isCalibrating = true
-        calibratingDialog = AlertDialog.Builder(this).apply {
-            setTitle(R.string.motion_calibrating)
-            setCancelable(true)
-            setMessage(R.string.motion_calibrating_message)
-            setOnDismissListener { isCalibrating = false }
-        }.create()
+        calibratingDialog =
+            AlertDialog
+                .Builder(this)
+                .apply {
+                    setTitle(R.string.motion_calibrating)
+                    setCancelable(true)
+                    setMessage(R.string.motion_calibrating_message)
+                    setOnDismissListener { isCalibrating = false }
+                }.create()
         calibratingDialog?.show()
         calibratingDialog?.let { applyMotionAlertTypography(it) }
     }
@@ -492,8 +523,11 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
 
     private fun setCalibrateVisible(enabled: Boolean) {
         binding.calibrate.visibility =
-            if (enabled) View.VISIBLE
-            else View.INVISIBLE
+            if (enabled) {
+                View.VISIBLE
+            } else {
+                View.INVISIBLE
+            }
     }
 
     private fun initializeAnimation(modelType: String?) {
@@ -503,34 +537,42 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
         val existing = supportFragmentManager.findFragmentByTag(fragmentTag) as? MotionGdxFragment
         if (existing == null) {
             val created = MotionGdxFragment.newInstance(color, modelType)
-            supportFragmentManager.beginTransaction()
+            supportFragmentManager
+                .beginTransaction()
                 .replace(binding.carAnimation.id, created, fragmentTag)
                 .commit()
             gdxFragment = created
         } else {
             gdxFragment = existing
         }
-        gdxFragment?.setOnSceneLoadedListener(object : MotionGdxFragment.OnSceneLoadedListener {
-            override fun onSceneLoaded() { runOnUiThread { setCalibrateVisible(true) } }
-        })
+        gdxFragment?.setOnSceneLoadedListener(
+            object : MotionGdxFragment.OnSceneLoadedListener {
+                override fun onSceneLoaded() {
+                    runOnUiThread { setCalibrateVisible(true) }
+                }
+            },
+        )
     }
 
     @SuppressLint("MissingPermission")
     private fun showBrokenSensorsMessage(brokenSensors: Set<ThunderboardSensor>) {
         runOnUiThread {
-            val dialog = AlertDialog.Builder(this).apply {
-                setTitle(getString(R.string.sensor_malfunction_dialog_title))
-                setMessage(
-                    getString(
-                        R.string.critical_sensor_malfunction_dialog_message,
-                        TextUtils.join(", ", brokenSensors),
-                    ),
-                )
-                setPositiveButton(getString(R.string.button_ok)) { _, _ ->
-                    gatt?.disconnect() ?: onDemoDisconnected(0)
-                }
-                setCancelable(false)
-            }.show()
+            val dialog =
+                AlertDialog
+                    .Builder(this)
+                    .apply {
+                        setTitle(getString(R.string.sensor_malfunction_dialog_title))
+                        setMessage(
+                            getString(
+                                R.string.critical_sensor_malfunction_dialog_message,
+                                TextUtils.join(", ", brokenSensors),
+                            ),
+                        )
+                        setPositiveButton(getString(R.string.button_ok)) { _, _ ->
+                            gatt?.disconnect() ?: onDemoDisconnected(0)
+                        }
+                        setCancelable(false)
+                    }.show()
             applyMotionAlertTypography(dialog)
         }
     }
@@ -550,7 +592,9 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
 
     override fun queueReadingDeviceCharacteristics() {
         gattQueue.let {
-            if (statusFragment.viewModel.thunderboardDevice.value?.name == null) {
+            if (statusFragment.viewModel.thunderboardDevice.value
+                    ?.name == null
+            ) {
                 getDeviceCharacteristicForLog(GattService.GenericAccess, GattCharacteristic.DeviceName)
                     ?.let { characteristic ->
                         logRead(characteristic)
@@ -588,9 +632,7 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
     private fun getDeviceCharacteristicForLog(
         gattService: GattService,
         characteristic: GattCharacteristic,
-    ): BluetoothGattCharacteristic? {
-        return gatt?.getService(gattService.number)?.getCharacteristic(characteristic.uuid)
-    }
+    ): BluetoothGattCharacteristic? = gatt?.getService(gattService.number)?.getCharacteristic(characteristic.uuid)
 
     private fun queueMotionNotificationsSetup() {
         gattQueue.let {
@@ -617,156 +659,190 @@ class MotionActivity : ThunderboardActivity(), AndroidFragmentApplication.Callba
         activityLogGattRequestLogger.logEnableNotificationsRequest(connectionAddress, gatt, characteristic)
     }
 
-    private fun getMotionCharacteristic(characteristic: GattCharacteristic): BluetoothGattCharacteristic? {
-        return gatt?.getService(GattService.Motion.number)?.getCharacteristic(characteristic.uuid)
-    }
+    private fun getMotionCharacteristic(characteristic: GattCharacteristic): BluetoothGattCharacteristic? =
+        gatt?.getService(GattService.Motion.number)?.getCharacteristic(characteristic.uuid)
 
-    override val gattCallback: TimeoutGattCallback = object : TimeoutGattCallback() {
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            super.onConnectionStateChange(gatt, status, newState)
-            if (newState == BluetoothGatt.STATE_DISCONNECTED) {
-                onDemoDisconnected(status)
+    override val gattCallback: TimeoutGattCallback =
+        object : TimeoutGattCallback() {
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt,
+                status: Int,
+                newState: Int,
+            ) {
+                super.onConnectionStateChange(gatt, status, newState)
+                if (newState == BluetoothGatt.STATE_DISCONNECTED) {
+                    onDemoDisconnected(status)
+                }
             }
-        }
 
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            super.onServicesDiscovered(gatt, status)
-            if (status != BluetoothGatt.GATT_SUCCESS) return
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt,
+                status: Int,
+            ) {
+                super.onServicesDiscovered(gatt, status)
+                if (status != BluetoothGatt.GATT_SUCCESS) return
 
-            queueReadingDeviceCharacteristics()
-            queueMotionNotificationsSetup()
-        }
-
-        override fun onCharacteristicRead(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int,
-        ) {
-            super.onCharacteristicRead(gatt, characteristic, status)
-            gattQueue.handleCommandProcessed()
-            if (status != BluetoothGatt.GATT_SUCCESS) return
-
-            val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
-
-            when (gattCharacteristic) {
-                GattCharacteristic.DeviceName,
-                GattCharacteristic.ModelNumberString,
-                GattCharacteristic.BatteryLevel,
-                GattCharacteristic.PowerSource,
-                GattCharacteristic.FirmwareRevision -> statusFragment.handleBaseCharacteristic(
-                    characteristic,
-                )
-
-                else -> {}
+                queueReadingDeviceCharacteristics()
+                queueMotionNotificationsSetup()
             }
-        }
 
-        override fun onCharacteristicWrite(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int,
-        ) {
-            super.onCharacteristicWrite(gatt, characteristic, status)
-            if (status != BluetoothGatt.GATT_SUCCESS) return
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicRead(gatt, characteristic, status)
+                gattQueue.handleCommandProcessed()
+                if (status != BluetoothGatt.GATT_SUCCESS) return
 
-            if (characteristic.uuid == GattCharacteristic.Calibration.uuid) {
-                when (characteristic.value[0]) {
-                    0x01.toByte() -> viewModel.resetOrientation(gatt, characteristic)
-                    0x02.toByte() -> closeCalibratingDialog()
+                val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
+
+                when (gattCharacteristic) {
+                    GattCharacteristic.DeviceName,
+                    GattCharacteristic.ModelNumberString,
+                    GattCharacteristic.BatteryLevel,
+                    GattCharacteristic.PowerSource,
+                    GattCharacteristic.FirmwareRevision,
+                    -> {
+                        statusFragment.handleBaseCharacteristic(
+                            characteristic,
+                        )
+                    }
+
                     else -> {}
                 }
             }
-        }
 
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-        ) {
-            super.onCharacteristicChanged(gatt, characteristic)
+            override fun onCharacteristicWrite(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicWrite(gatt, characteristic, status)
+                if (status != BluetoothGatt.GATT_SUCCESS) return
 
-            val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
-
-            when (gattCharacteristic) {
-                GattCharacteristic.BatteryLevel,
-                GattCharacteristic.PowerSource -> statusFragment.handleBaseCharacteristic(
-                    characteristic,
-                )
-
-                GattCharacteristic.Acceleration -> {
-                    val accelerationX = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    val accelerationY = characteristic.getIntValue(gattCharacteristic.format, 2)
-                    val accelerationZ = characteristic.getIntValue(gattCharacteristic.format, 4)
-                    Timber.d("Acceleration; X = $accelerationX, Y = $accelerationY, Z = $accelerationZ")
-
-                    if (setup) {
-                        sensorChecker.checkIfMotionSensorBroken(
-                            ThunderboardSensor.Acceleration,
-                            accelerationX, accelerationY, accelerationZ,
-                        )
-                    }
-
-                    val values = floatArrayOf(
-                        accelerationX / 1000f, accelerationY / 1000f, accelerationZ / 1000f,
-                    )
-                    viewModel.acceleration.postValue(values)
-                    latestAcceleration = values
-                    maybeLogMotionData()
-                }
-
-                GattCharacteristic.Orientation -> {
-                    val orientationX = characteristic.getIntValue(gattCharacteristic.format, 0)
-                    val orientationY = characteristic.getIntValue(gattCharacteristic.format, 2)
-                    val orientationZ = characteristic.getIntValue(gattCharacteristic.format, 4)
-                    Timber.d("Orientation; X = $orientationX, Y = $orientationY, Z = $orientationZ")
-
-                    if (setup) {
-                        sensorChecker.checkIfMotionSensorBroken(
-                            ThunderboardSensor.Orientation,
-                            orientationX, orientationY, orientationZ,
-                        )
-                        val brokenSensors = sensorChecker.motionSensors.filter {
-                            it.value == SensorChecker.SensorState.BROKEN
-                        }.keys
-                        setup = false
-                        dismissModalDialog()
-
-                        if (brokenSensors.isNotEmpty()) {
-                            clearMotionNotifications()
-                            showBrokenSensorsMessage(brokenSensors)
+                if (characteristic.uuid == GattCharacteristic.Calibration.uuid) {
+                    when (characteristic.value[0]) {
+                        0x01.toByte() -> {
+                            viewModel.resetOrientation(gatt, characteristic)
                         }
-                    }
 
-                    val values = floatArrayOf(
-                        orientationX / 100f, orientationY / 100f, orientationZ / 100f,
-                    )
-                    viewModel.orientation.postValue(values)
-                    latestOrientation = values
-                    maybeLogMotionData()
-                }
+                        0x02.toByte() -> {
+                            closeCalibratingDialog()
+                        }
 
-                GattCharacteristic.Calibration -> {
-                    when (characteristic.value[1]) {
-                        0x01.toByte() -> viewModel.resetOrientation(
-                            gatt,
-                            characteristic,
-                        )
                         else -> {}
                     }
                 }
+            }
 
-                else -> {}
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                super.onCharacteristicChanged(gatt, characteristic)
+
+                val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
+
+                when (gattCharacteristic) {
+                    GattCharacteristic.BatteryLevel,
+                    GattCharacteristic.PowerSource,
+                    -> {
+                        statusFragment.handleBaseCharacteristic(
+                            characteristic,
+                        )
+                    }
+
+                    GattCharacteristic.Acceleration -> {
+                        val accelerationX = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        val accelerationY = characteristic.getIntValue(gattCharacteristic.format, 2)
+                        val accelerationZ = characteristic.getIntValue(gattCharacteristic.format, 4)
+                        Timber.d("Acceleration; X = $accelerationX, Y = $accelerationY, Z = $accelerationZ")
+
+                        if (setup) {
+                            sensorChecker.checkIfMotionSensorBroken(
+                                ThunderboardSensor.Acceleration,
+                                accelerationX,
+                                accelerationY,
+                                accelerationZ,
+                            )
+                        }
+
+                        val values =
+                            floatArrayOf(
+                                accelerationX / 1000f,
+                                accelerationY / 1000f,
+                                accelerationZ / 1000f,
+                            )
+                        viewModel.acceleration.postValue(values)
+                        latestAcceleration = values
+                        maybeLogMotionData()
+                    }
+
+                    GattCharacteristic.Orientation -> {
+                        val orientationX = characteristic.getIntValue(gattCharacteristic.format, 0)
+                        val orientationY = characteristic.getIntValue(gattCharacteristic.format, 2)
+                        val orientationZ = characteristic.getIntValue(gattCharacteristic.format, 4)
+                        Timber.d("Orientation; X = $orientationX, Y = $orientationY, Z = $orientationZ")
+
+                        if (setup) {
+                            sensorChecker.checkIfMotionSensorBroken(
+                                ThunderboardSensor.Orientation,
+                                orientationX,
+                                orientationY,
+                                orientationZ,
+                            )
+                            val brokenSensors =
+                                sensorChecker.motionSensors
+                                    .filter {
+                                        it.value == SensorChecker.SensorState.BROKEN
+                                    }.keys
+                            setup = false
+                            dismissModalDialog()
+
+                            if (brokenSensors.isNotEmpty()) {
+                                clearMotionNotifications()
+                                showBrokenSensorsMessage(brokenSensors)
+                            }
+                        }
+
+                        val values =
+                            floatArrayOf(
+                                orientationX / 100f,
+                                orientationY / 100f,
+                                orientationZ / 100f,
+                            )
+                        viewModel.orientation.postValue(values)
+                        latestOrientation = values
+                        maybeLogMotionData()
+                    }
+
+                    GattCharacteristic.Calibration -> {
+                        when (characteristic.value[1]) {
+                            0x01.toByte() -> {
+                                viewModel.resetOrientation(
+                                    gatt,
+                                    characteristic,
+                                )
+                            }
+
+                            else -> {}
+                        }
+                    }
+
+                    else -> {}
+                }
+            }
+
+            override fun onDescriptorWrite(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                super.onDescriptorWrite(gatt, descriptor, status)
+                gattQueue.handleCommandProcessed()
             }
         }
-
-        override fun onDescriptorWrite(
-            gatt: BluetoothGatt,
-            descriptor: BluetoothGattDescriptor,
-            status: Int,
-        ) {
-            super.onDescriptorWrite(gatt, descriptor, status)
-            gattQueue.handleCommandProcessed()
-        }
-    }
 
     companion object {
         private const val END_REASON_DESTROY = "activity_destroyed"

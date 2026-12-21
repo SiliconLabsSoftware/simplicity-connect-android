@@ -23,8 +23,9 @@ import com.siliconlabs.bledemo.utils.BLEUtils
  * Existing IOP Test landing (Select Device → IOPTestActivity). Behavior unchanged from the
  * former TestFragment content; hosted as the first tab under [TestFragment].
  */
-class IopTestLandingFragment : BaseServiceDependentMainMenuFragment(), DialogInterface.OnDismissListener {
-
+class IopTestLandingFragment :
+    BaseServiceDependentMainMenuFragment(),
+    DialogInterface.OnDismissListener {
     private lateinit var viewBinding: FragmentIopTestLandingBinding
     private var selectDeviceDialog: SelectDeviceDialog? = null
 
@@ -38,7 +39,10 @@ class IopTestLandingFragment : BaseServiceDependentMainMenuFragment(), DialogInt
         return viewBinding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         initMainViewValues()
         setupUiListeners()
@@ -65,65 +69,70 @@ class IopTestLandingFragment : BaseServiceDependentMainMenuFragment(), DialogInt
         }
     }
 
-    override fun onCreateOptionsMenu(menu: Menu, inflater: MenuInflater) {
+    override fun onCreateOptionsMenu(
+        menu: Menu,
+        inflater: MenuInflater,
+    ) {
         inflater.inflate(R.menu.menu_test_fragment, menu)
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             R.id.info_dialog -> {
                 AboutIopDialog().show(childFragmentManager, "about_dialog")
                 true
             }
-            else -> super.onOptionsItemSelected(item)
-        }
-    }
 
-    override val bluetoothDependent = object : BluetoothDependent {
-
-        override fun onBluetoothStateChanged(isBluetoothOn: Boolean) {
-            toggleBluetoothBar(isBluetoothOn, viewBinding.bluetoothBar)
-            viewBinding.fragmentMainView.extendedFabMainView.isEnabled =
-                isBluetoothOperationPossible()
-            if (!isBluetoothOn) selectDeviceDialog?.dismiss()
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
 
-        override fun onBluetoothPermissionsStateChanged(arePermissionsGranted: Boolean) {
-            toggleBluetoothPermissionsBar(arePermissionsGranted, viewBinding.bluetoothPermissionsBar)
-            viewBinding.fragmentMainView.extendedFabMainView.isEnabled =
-                isBluetoothOperationPossible()
-            if (!arePermissionsGranted) selectDeviceDialog?.dismiss()
+    override val bluetoothDependent =
+        object : BluetoothDependent {
+            override fun onBluetoothStateChanged(isBluetoothOn: Boolean) {
+                toggleBluetoothBar(isBluetoothOn, viewBinding.bluetoothBar)
+                viewBinding.fragmentMainView.extendedFabMainView.isEnabled =
+                    isBluetoothOperationPossible()
+                if (!isBluetoothOn) selectDeviceDialog?.dismiss()
+            }
+
+            override fun onBluetoothPermissionsStateChanged(arePermissionsGranted: Boolean) {
+                toggleBluetoothPermissionsBar(arePermissionsGranted, viewBinding.bluetoothPermissionsBar)
+                viewBinding.fragmentMainView.extendedFabMainView.isEnabled =
+                    isBluetoothOperationPossible()
+                if (!arePermissionsGranted) selectDeviceDialog?.dismiss()
+            }
+
+            override fun refreshBluetoothDependentUi(isBluetoothOperationPossible: Boolean) {
+                viewBinding.fragmentMainView.extendedFabMainView.isEnabled = isBluetoothOperationPossible
+            }
+
+            override fun setupBluetoothPermissionsBarButtons() {
+                viewBinding.bluetoothPermissionsBar.setFragmentManager(childFragmentManager)
+            }
         }
 
-        override fun refreshBluetoothDependentUi(isBluetoothOperationPossible: Boolean) {
-            viewBinding.fragmentMainView.extendedFabMainView.isEnabled = isBluetoothOperationPossible
-        }
+    override val locationDependent =
+        object : LocationDependent {
+            override fun onLocationStateChanged(isLocationOn: Boolean) {
+                toggleLocationBar(isLocationOn, viewBinding.locationBar)
+            }
 
-        override fun setupBluetoothPermissionsBarButtons() {
-            viewBinding.bluetoothPermissionsBar.setFragmentManager(childFragmentManager)
-        }
-    }
+            override fun onLocationPermissionStateChanged(isPermissionGranted: Boolean) {
+                toggleLocationPermissionBar(isPermissionGranted, viewBinding.locationPermissionBar)
+                viewBinding.fragmentMainView.extendedFabMainView.isEnabled = isPermissionGranted
+                if (!isPermissionGranted) selectDeviceDialog?.dismiss()
+            }
 
-    override val locationDependent = object : LocationDependent {
+            override fun setupLocationBarButtons() {
+                viewBinding.locationBar.setFragmentManager(childFragmentManager)
+            }
 
-        override fun onLocationStateChanged(isLocationOn: Boolean) {
-            toggleLocationBar(isLocationOn, viewBinding.locationBar)
+            override fun setupLocationPermissionBarButtons() {
+                viewBinding.locationPermissionBar.setFragmentManager(childFragmentManager)
+            }
         }
-
-        override fun onLocationPermissionStateChanged(isPermissionGranted: Boolean) {
-            toggleLocationPermissionBar(isPermissionGranted, viewBinding.locationPermissionBar)
-            viewBinding.fragmentMainView.extendedFabMainView.isEnabled = isPermissionGranted
-            if (!isPermissionGranted) selectDeviceDialog?.dismiss()
-        }
-
-        override fun setupLocationBarButtons() {
-            viewBinding.locationBar.setFragmentManager(childFragmentManager)
-        }
-
-        override fun setupLocationPermissionBarButtons() {
-            viewBinding.locationPermissionBar.setFragmentManager(childFragmentManager)
-        }
-    }
 
     override fun onDismiss(dialogInterface: DialogInterface) {
         selectDeviceDialog = null

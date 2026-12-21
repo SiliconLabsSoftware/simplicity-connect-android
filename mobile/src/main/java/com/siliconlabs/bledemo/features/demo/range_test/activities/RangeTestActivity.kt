@@ -2,10 +2,10 @@ package com.siliconlabs.bledemo.features.demo.range_test.activities
 
 import android.annotation.SuppressLint
 import android.bluetooth.*
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
-import android.content.Intent
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.Handler
@@ -49,6 +49,11 @@ import com.siliconlabs.bledemo.utils.BLEUtils.setNotificationForCharacteristic
 import com.siliconlabs.bledemo.utils.CustomToastManager
 import com.siliconlabs.bledemo.utils.Notifications
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.*
@@ -56,21 +61,20 @@ import java.util.concurrent.locks.Lock
 import java.util.concurrent.locks.ReentrantLock
 import javax.inject.Inject
 import kotlin.math.abs
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 /**
  * @author Comarch S.A.
  */
 @SuppressLint("MissingPermission")
 @AndroidEntryPoint
-class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
-
+class RangeTestActivity :
+    BaseDemoActivity(),
+    Controller,
+    ActivityLogHost {
     @Inject lateinit var activityLogRepository: ActivityLogRepository
+
     @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+
     @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
 
     private var currentSessionId: String? = null
@@ -142,10 +146,11 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         )
     }
 
-    inner class TxUpdateTimer(private val deviceAddress: String) :
-        CountDownTimer(Long.MAX_VALUE, TRANSMISSION_INTERVAL) {
+    inner class TxUpdateTimer(
+        private val deviceAddress: String,
+    ) : CountDownTimer(Long.MAX_VALUE, TRANSMISSION_INTERVAL) {
         override fun onTick(millisUntilFinished: Long) {
-            /* Update sent packets when no onCharacteristicChanged callback invoked. */
+            // Update sent packets when no onCharacteristicChanged callback invoked.
             presenter.getDeviceByAddress(deviceAddress)?.let {
                 it.packetsSent = it.packetsSent?.plus(1)
                 presenter.onPacketSentUpdated(deviceAddress, it.packetsSent ?: 0)
@@ -165,49 +170,52 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                 service?.connectGatt(
                     presenter.getDeviceInfo()?.device!!,
                     false,
-                    timeoutGattCallback
+                    timeoutGattCallback,
                 )
             }, 1000)
         }
     }
 
-    private val timeoutGattCallback = object : TimeoutGattCallback() {
+    private val timeoutGattCallback =
+        object : TimeoutGattCallback() {
+            override fun onTimeout() {
+                super.onTimeout()
 
-        override fun onTimeout() {
-            super.onTimeout()
-
-            runOnUiThread {
-                showMessage(R.string.toast_connection_timed_out)
-                dismissModalDialog()
-                handleConnectionError()
-            }
-        }
-
-        override fun onConnectionStateChange(gatt: BluetoothGatt?, status: Int, newState: Int) {
-            super.onConnectionStateChange(gatt, status, newState)
-
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                if (newState == BluetoothAdapter.STATE_CONNECTED) {
-                    retryAttempts = 0
-                    initTest(service)
-                }
-
-            } else if (status == 133 && retryAttempts < RECONNECTION_RETRIES) {
-                retryConnectionAttempt()
-            } else {
                 runOnUiThread {
-                    showMessage(
-                        ErrorCodes.getFailedConnectingToDeviceMessage(
-                            presenter.getDeviceInfo()?.name,
-                            status
-                        )
-                    )
+                    showMessage(R.string.toast_connection_timed_out)
                     dismissModalDialog()
                     handleConnectionError()
                 }
             }
+
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt?,
+                status: Int,
+                newState: Int,
+            ) {
+                super.onConnectionStateChange(gatt, status, newState)
+
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    if (newState == BluetoothAdapter.STATE_CONNECTED) {
+                        retryAttempts = 0
+                        initTest(service)
+                    }
+                } else if (status == 133 && retryAttempts < RECONNECTION_RETRIES) {
+                    retryConnectionAttempt()
+                } else {
+                    runOnUiThread {
+                        showMessage(
+                            ErrorCodes.getFailedConnectingToDeviceMessage(
+                                presenter.getDeviceInfo()?.name,
+                                status,
+                            ),
+                        )
+                        dismissModalDialog()
+                        handleConnectionError()
+                    }
+                }
+            }
         }
-    }
 
     public override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -223,19 +231,22 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
     }
 
     private fun setupBackNavigation() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (isLogVisible) {
-                    activityLogCoordinator.hideLogFragment(
-                        this@RangeTestActivity,
-                        binding.logFragmentContainer,
-                        this@RangeTestActivity,
-                    )
-                } else {
-                    exitDemo()
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@RangeTestActivity,
+                            binding.logFragmentContainer,
+                            this@RangeTestActivity,
+                        )
+                    } else {
+                        exitDemo()
+                    }
                 }
-            }
-        })
+            },
+        )
     }
 
     private fun setupLogBucketTabListeners() {
@@ -247,7 +258,10 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         }
     }
 
-    private fun selectLogBucketTab(bucket: RangeTestLogBucket, selectedTab: TextView) {
+    private fun selectLogBucketTab(
+        bucket: RangeTestLogBucket,
+        selectedTab: TextView,
+    ) {
         selectedLogBucket = bucket
         setTabUnselected(binding.tvLogTxTab)
         setTabUnselected(binding.tvLogRxTab)
@@ -275,7 +289,6 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
     }
 
     private fun setupUiListeners() {
-
         binding.tvDevice1Tab.setOnClickListener {
             changeDevice(binding.tvDevice1Tab, 1)
         }
@@ -304,16 +317,21 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         }
     }
 
-
     private fun switchCurrentDevice() {
         activeDeviceId =
-            if (activeDeviceId == 1) 2
-            else 1
+            if (activeDeviceId == 1) {
+                2
+            } else {
+                1
+            }
         presenter.switchCurrentDevice()
     }
 
-
-    private fun changeDevice(tvTab: TextView, which: Int, showDevicePickerIfEmpty: Boolean = true) {
+    private fun changeDevice(
+        tvTab: TextView,
+        which: Int,
+        showDevicePickerIfEmpty: Boolean = true,
+    ) {
         removeRangeTestFragment()
         activeDeviceId = which
         presenter.setCurrentDevice(which)
@@ -341,37 +359,39 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
 
         val tvTab = if (which == 1) binding.tvDevice1Tab else binding.tvDevice2Tab
         val dialog = SelectDeviceDialog.newDialog(BluetoothService.GattConnectType.RANGE_TEST, service)
-        dialog.setCallback(object : SelectDeviceDialog.RangeTestCallback {
-            override fun getBluetoothDeviceInfo(info: BluetoothDeviceInfo?) {
-                runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-                    showModalDialog(ConnectionStatus.CONNECTING) {
-                        if (isFinishing) return@showModalDialog
-                        presenter.getDeviceInfo()?.address?.let {
-                            service?.clearConnectedGatt()
-                            presenter.resetDeviceAt(which)
+        dialog.setCallback(
+            object : SelectDeviceDialog.RangeTestCallback {
+                override fun getBluetoothDeviceInfo(info: BluetoothDeviceInfo?) {
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        showModalDialog(ConnectionStatus.CONNECTING) {
+                            if (isFinishing) return@showModalDialog
+                            presenter.getDeviceInfo()?.address?.let {
+                                service?.clearConnectedGatt()
+                                presenter.resetDeviceAt(which)
+                            }
+                            tvTab.text = getString(R.string.range_test_no_device)
                         }
-                        tvTab.text = getString(R.string.range_test_no_device)
+                        tvTab.text = info?.device?.name
                     }
-                    tvTab.text = info?.device?.name
+
+                    presenter.setDeviceInfo(info)
+                    service?.let {
+                        it.isNotificationEnabled = false
+                        it.connectGatt(
+                            presenter.getDeviceInfo()?.device!!,
+                            false,
+                            timeoutGattCallback,
+                        )
+                    }
                 }
 
-                presenter.setDeviceInfo(info)
-                service?.let {
-                    it.isNotificationEnabled = false
-                    it.connectGatt(
-                        presenter.getDeviceInfo()?.device!!,
-                        false,
-                        timeoutGattCallback
-                    )
+                override fun onCancel() {
+                    switchCurrentDevice()
+                    updateRangeTestEmptyState()
                 }
-            }
-
-            override fun onCancel() {
-                switchCurrentDevice()
-                updateRangeTestEmptyState()
-            }
-        })
+            },
+        )
         dialog.show(supportFragmentManager, SELECT_DEVICE_DIALOG_TAG)
     }
 
@@ -451,8 +471,8 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         withGatt(
             SetValueGattAction(
                 GattCharacteristic.RangeTestIsRunning,
-                !presenter.getTestRunning()
-            )
+                !presenter.getTestRunning(),
+            ),
         )
     }
 
@@ -460,7 +480,10 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         withGatt(SetValueGattAction(GattCharacteristic.RangePhyConfig, id))
     }
 
-    private fun initTestView(mode: RangeTestMode?, writeCharacteristic: Boolean) {
+    private fun initTestView(
+        mode: RangeTestMode?,
+        writeCharacteristic: Boolean,
+    ) {
         presenter.setMode(mode)
 
         if (writeCharacteristic) {
@@ -497,7 +520,7 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
 
     private fun withGatt(action: GattAction) {
         if (presenter.getMode() == RangeTestMode.Rx && presenter.getTestRunning()) {
-            return /* Rx board is already disconnected and just transmits data through advertisement. */
+            return // Rx board is already disconnected and just transmits data through advertisement.
         }
         service?.let {
             val gatt = it.getConnectedGatt(presenter.getDeviceInfo()?.address)
@@ -517,18 +540,23 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
     }
 
     private fun initAdvertisementHandler(address: String) {
-        advertisementHandler = object : RangeTestAdvertisementHandler(this, address) {
-            override fun handleAdvertisementRecord(
-                manufacturerData: Int, companyId: Int, structureType: Int,
-                rssi: Int, packetCount: Int, packetReceived: Int
-            ) {
-                if (structureType == 0) {
-                    markRxAdvertisementReceived(address)
-                    presenter.onTestDataReceived(address, rssi, packetCount, packetReceived)
-                    maybeLogLiveMetrics(address, rssi)
+        advertisementHandler =
+            object : RangeTestAdvertisementHandler(this, address) {
+                override fun handleAdvertisementRecord(
+                    manufacturerData: Int,
+                    companyId: Int,
+                    structureType: Int,
+                    rssi: Int,
+                    packetCount: Int,
+                    packetReceived: Int,
+                ) {
+                    if (structureType == 0) {
+                        markRxAdvertisementReceived(address)
+                        presenter.onTestDataReceived(address, rssi, packetCount, packetReceived)
+                        maybeLogLiveMetrics(address, rssi)
+                    }
                 }
             }
-        }
     }
 
     private fun handleConnectionError() {
@@ -571,7 +599,8 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         fragment.arguments = arguments
 
         commitFragmentTransaction(
-            supportFragmentManager.beginTransaction()
+            supportFragmentManager
+                .beginTransaction()
                 .replace(R.id.fragment, fragment, RANGE_TEST_FRAGMENT_TAG),
         )
         updateRangeTestEmptyState()
@@ -610,7 +639,10 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         return gattService?.getCharacteristic(characteristic.uuid)
     }
 
-    private fun handleTxTimer(deviceAddress: String?, running: Boolean) {
+    private fun handleTxTimer(
+        deviceAddress: String?,
+        running: Boolean,
+    ) {
         if (txUpdateTimer == null && deviceAddress != null) {
             runOnUiThread {
                 txUpdateTimer = TxUpdateTimer(deviceAddress)
@@ -628,9 +660,11 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
     }
 
     private class GattCommand {
-
         enum class Type {
-            Read, Write, Subscribe, ReadDescriptor
+            Read,
+            Write,
+            Subscribe,
+            ReadDescriptor,
         }
 
         val type: Type
@@ -641,7 +675,7 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         constructor(
             type: Type,
             gatt: BluetoothGatt?,
-            characteristic: BluetoothGattCharacteristic?
+            characteristic: BluetoothGattCharacteristic?,
         ) {
             this.type = type
             this.gatt = gatt
@@ -652,7 +686,7 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
             type: Type,
             gatt: BluetoothGatt,
             characteristic: BluetoothGattCharacteristic,
-            descriptor: BluetoothGattDescriptor
+            descriptor: BluetoothGattDescriptor,
         ) {
             this.type = type
             this.gatt = gatt
@@ -666,25 +700,31 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         private val lock: Lock = ReentrantLock()
         private var processing = false
 
-        private fun queueRead(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic?) {
+        private fun queueRead(
+            gatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic?,
+        ) {
             queue(GattCommand(GattCommand.Type.Read, gatt, characteristic))
         }
 
         private fun queueReadDescriptor(
             gatt: BluetoothGatt,
             characteristic: BluetoothGattCharacteristic,
-            descriptor: BluetoothGattDescriptor
+            descriptor: BluetoothGattDescriptor,
         ) {
             queue(GattCommand(GattCommand.Type.ReadDescriptor, gatt, characteristic, descriptor))
         }
 
-        fun queueWrite(gatt: BluetoothGatt?, characteristic: BluetoothGattCharacteristic) {
+        fun queueWrite(
+            gatt: BluetoothGatt?,
+            characteristic: BluetoothGattCharacteristic,
+        ) {
             queue(GattCommand(GattCommand.Type.Write, gatt, characteristic))
         }
 
         private fun queueSubscribe(
             gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic?
+            characteristic: BluetoothGattCharacteristic?,
         ) {
             queue(GattCommand(GattCommand.Type.Subscribe, gatt, characteristic))
         }
@@ -715,22 +755,31 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
 
                 logGattCommand(gatt, characteristic, command.type)
 
-                success = when (command.type) {
-                    GattCommand.Type.Read -> gatt.readCharacteristic(characteristic)
-                    GattCommand.Type.Write -> gatt.writeCharacteristic(characteristic)
-                    GattCommand.Type.Subscribe -> {
-                        val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
-                        val gattService = GattService.fromUuid(characteristic.service.uuid)
-                        setNotificationForCharacteristic(
-                            gatt,
-                            gattService,
-                            gattCharacteristic,
-                            Notifications.INDICATE
-                        )
-                    }
+                success =
+                    when (command.type) {
+                        GattCommand.Type.Read -> {
+                            gatt.readCharacteristic(characteristic)
+                        }
 
-                    GattCommand.Type.ReadDescriptor -> gatt.readDescriptor(command.descriptor)
-                }
+                        GattCommand.Type.Write -> {
+                            gatt.writeCharacteristic(characteristic)
+                        }
+
+                        GattCommand.Type.Subscribe -> {
+                            val gattCharacteristic = GattCharacteristic.fromUuid(characteristic.uuid)
+                            val gattService = GattService.fromUuid(characteristic.service.uuid)
+                            setNotificationForCharacteristic(
+                                gatt,
+                                gattService,
+                                gattCharacteristic,
+                                Notifications.INDICATE,
+                            )
+                        }
+
+                        GattCommand.Type.ReadDescriptor -> {
+                            gatt.readDescriptor(command.descriptor)
+                        }
+                    }
             }
 
             processing = success
@@ -758,7 +807,11 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
             }
         }
 
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+        override fun onConnectionStateChange(
+            gatt: BluetoothGatt,
+            status: Int,
+            newState: Int,
+        ) {
             super.onConnectionStateChange(gatt, status, newState)
             if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 if (gattExitHelper.onConnectionDisconnected()) return
@@ -773,7 +826,7 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                         (status == 19 || status == 257)
 
                 if (expectedRxStartDisconnect) {
-                    /* "Start RX" results in disconnecting the board. Data comes through advertisement data. */
+                    // "Start RX" results in disconnecting the board. Data comes through advertisement data.
                     if (isFinishing) return
 
                     synchronized(this@RangeTestActivity) {
@@ -801,15 +854,20 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                         unregisterDeviceAddress(gatt.device.address)
                         clearAdvertisementSessionForAddress(gatt.device.address)
                         val resetDeviceId =
-                            if (it === presenter.deviceState1) 1
-                            else 2
+                            if (it === presenter.deviceState1) {
+                                1
+                            } else {
+                                2
+                            }
                         logDisconnectedForAddress(gatt.device.address)
                         showMessage(
                             ErrorCodes.getDeviceDisconnectedMessage(
-                                presenter.getDeviceInfoAt(
-                                    resetDeviceId
-                                )?.name, status
-                            )
+                                presenter
+                                    .getDeviceInfoAt(
+                                        resetDeviceId,
+                                    )?.name,
+                                status,
+                            ),
                         )
                         presenter.resetDeviceAt(resetDeviceId)
                         handleUnexpectedDisconnect(status, gatt.device.address)
@@ -826,7 +884,10 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
             }
         }
 
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+        override fun onServicesDiscovered(
+            gatt: BluetoothGatt,
+            status: Int,
+        ) {
             super.onServicesDiscovered(gatt, status)
 
             if (status != BluetoothGatt.GATT_SUCCESS) {
@@ -838,186 +899,186 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestIsRunning)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestIsRunning),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestRadioMode)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestRadioMode),
+                ),
             )
 
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getGenericAccessCharacteristic(GattCharacteristic.DeviceName)
-                )
+                    getGenericAccessCharacteristic(GattCharacteristic.DeviceName),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getDeviceInformationCharacteristic(GattCharacteristic.ModelNumberString)
-                )
+                    getDeviceInformationCharacteristic(GattCharacteristic.ModelNumberString),
+                ),
             )
 
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangePhyList)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangePhyList),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangePhyConfig)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangePhyConfig),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestTxPower)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestTxPower),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestPacketsSend)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestPacketsSend),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestDestinationId)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestDestinationId),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestSourceId)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestSourceId),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestPacketsRequired)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestPacketsRequired),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestChannel)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestChannel),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestPayload)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestPayload),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestMaSize)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestMaSize),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Read,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestLog)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestLog),
+                ),
             )
 
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Subscribe,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestIsRunning)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestIsRunning),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Subscribe,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangePhyConfig)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangePhyConfig),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Subscribe,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestTxPower)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestTxPower),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Subscribe,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestPacketsSend)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestPacketsSend),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Subscribe,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestDestinationId)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestDestinationId),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Subscribe,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestSourceId)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestSourceId),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Subscribe,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestPacketsRequired)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestPacketsRequired),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Subscribe,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestChannel)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestChannel),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Subscribe,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestRadioMode)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestRadioMode),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Subscribe,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestPayload)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestPayload),
+                ),
             )
             addToQueue(
                 GattCommand(
                     GattCommand.Type.Subscribe,
                     gatt,
-                    getRangeTestCharacteristic(GattCharacteristic.RangeTestMaSize)
-                )
+                    getRangeTestCharacteristic(GattCharacteristic.RangeTestMaSize),
+                ),
             )
 
             // Add to queue and start executing
@@ -1029,7 +1090,7 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         override fun onCharacteristicRead(
             gatt: BluetoothGatt,
             characteristic: BluetoothGattCharacteristic,
-            status: Int
+            status: Int,
         ) {
             super.onCharacteristicRead(gatt, characteristic, status)
 
@@ -1049,7 +1110,9 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
             if (gattCharacteristic != null) {
                 updatePresenter(gatt, characteristic, gattCharacteristic)
 
-                if (gattCharacteristic === GattCharacteristic.RangeTestTxPower || gattCharacteristic === GattCharacteristic.RangeTestPayload || gattCharacteristic === GattCharacteristic.RangeTestMaSize) {
+                if (gattCharacteristic === GattCharacteristic.RangeTestTxPower || gattCharacteristic === GattCharacteristic.RangeTestPayload ||
+                    gattCharacteristic === GattCharacteristic.RangeTestMaSize
+                ) {
                     val descriptors = characteristic.descriptors
                     if (descriptors.size > 1) {
                         queueReadDescriptor(gatt, characteristic, descriptors[descriptors.size - 1])
@@ -1060,7 +1123,6 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                         if (descriptors.size > 1) {
                             descriptor2906?.let { queueReadDescriptor(gatt, characteristic, it) }
                         }
-
                     }
                 }
             }
@@ -1069,7 +1131,7 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         override fun onDescriptorRead(
             gatt: BluetoothGatt,
             descriptor: BluetoothGattDescriptor,
-            status: Int
+            status: Int,
         ) {
             super.onDescriptorRead(gatt, descriptor, status)
             if (descriptor?.uuid == UUID.fromString("00002906-0000-1000-8000-00805f9b34fb")) {
@@ -1085,7 +1147,6 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                     gattCharacteristic1?.let {
                         updatePresenter(gatt, descriptor, it)
                     }
-
                 } catch (e: Exception) {
                     e.stackTrace
                 }
@@ -1107,7 +1168,7 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         override fun onCharacteristicWrite(
             gatt: BluetoothGatt,
             characteristic: BluetoothGattCharacteristic,
-            status: Int
+            status: Int,
         ) {
             super.onCharacteristicWrite(gatt, characteristic, status)
 
@@ -1127,14 +1188,14 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                             gatt.device.address,
                             characteristic.getIntValue(
                                 BluetoothGattCharacteristic.FORMAT_UINT8,
-                                0
-                            ) != 0
+                                0,
+                            ) != 0,
                         )
                         setKeepScreenOn(presenter.getTestRunning())
                         handleTxTimer(gatt.device.address, presenter.getTestRunning())
                         presenter.onRunningStateUpdated(
                             gatt.device.address,
-                            presenter.getTestRunning()
+                            presenter.getTestRunning(),
                         )
                         logRunningStateIfNeeded(gatt.device.address, presenter.getTestRunning())
                     }
@@ -1165,11 +1226,14 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                 GattCharacteristic.RangeTestMaSize,
                 GattCharacteristic.RangeTestLog,
                 GattCharacteristic.RangePhyConfig,
-                GattCharacteristic.RangePhyList -> updatePresenter(
-                    gatt,
-                    characteristic,
-                    gattCharacteristic
-                )
+                GattCharacteristic.RangePhyList,
+                -> {
+                    updatePresenter(
+                        gatt,
+                        characteristic,
+                        gattCharacteristic,
+                    )
+                }
 
                 else -> {}
             }
@@ -1178,7 +1242,7 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         override fun onDescriptorWrite(
             gatt: BluetoothGatt,
             descriptor: BluetoothGattDescriptor,
-            status: Int
+            status: Int,
         ) {
             super.onDescriptorWrite(gatt, descriptor, status)
 
@@ -1192,7 +1256,7 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
 
         override fun onCharacteristicChanged(
             gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic
+            characteristic: BluetoothGattCharacteristic,
         ) {
             super.onCharacteristicChanged(gatt, characteristic)
 
@@ -1206,9 +1270,8 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         private fun updatePresenter(
             gatt: BluetoothGatt,
             characteristic: BluetoothGattCharacteristic,
-            gattCharacteristic: GattCharacteristic
+            gattCharacteristic: GattCharacteristic,
         ) {
-
             when (gattCharacteristic) {
                 GattCharacteristic.DeviceName -> {
                     val deviceName = characteristic.getStringValue(0)
@@ -1274,7 +1337,7 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                             initTestView(rangeTestMode, false)
                             presenter.onRunningStateUpdated(
                                 gatt.device.address,
-                                presenter.getTestRunning()
+                                presenter.getTestRunning(),
                             )
                         } else if (presenter.getMode() != null) {
                             initTestView(rangeTestMode, false)
@@ -1314,14 +1377,17 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                 GattCharacteristic.RangeTestIsRunning -> {
                     presenter.getDeviceByAddress(gatt.device.address)?.let {
                         when (it.mode) {
-                            null -> showModeSelectionDialog()
+                            null -> {
+                                showModeSelectionDialog()
+                            }
+
                             RangeTestMode.Tx -> {
                                 presenter.setTestRunning(
                                     gatt.device.address,
                                     characteristic.getIntValue(
                                         BluetoothGattCharacteristic.FORMAT_UINT8,
-                                        0
-                                    ) != 0
+                                        0,
+                                    ) != 0,
                                 )
                                 handleTxTimer(gatt.device.address, it.testRunning)
                                 presenter.onRunningStateUpdated(gatt.device.address, it.testRunning)
@@ -1342,7 +1408,7 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                     if (connectedGatt != null) {
                         queueRead(
                             connectedGatt,
-                            getRangeTestCharacteristic(GattCharacteristic.RangeTestPayload)
+                            getRangeTestCharacteristic(GattCharacteristic.RangeTestPayload),
                         )
                     }
                 }
@@ -1372,9 +1438,8 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         private fun updatePresenter(
             gatt: BluetoothGatt,
             descriptor: BluetoothGattDescriptor,
-            gattCharacteristic: GattCharacteristic
+            gattCharacteristic: GattCharacteristic,
         ) {
-
             val descriptorValues = descriptor.value
 
             if (descriptorValues.size % 2 != 0) {
@@ -1382,11 +1447,12 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
             }
 
             val firstValueArray = Arrays.copyOfRange(descriptorValues, 0, descriptorValues.size / 2)
-            val secondValueArray = Arrays.copyOfRange(
-                descriptorValues,
-                descriptorValues.size / 2,
-                descriptorValues.size
-            )
+            val secondValueArray =
+                Arrays.copyOfRange(
+                    descriptorValues,
+                    descriptorValues.size / 2,
+                    descriptorValues.size,
+                )
             val wrappedFirstValue = ByteBuffer.wrap(firstValueArray).order(ByteOrder.LITTLE_ENDIAN)
             val wrappedSecondValue =
                 ByteBuffer.wrap(secondValueArray).order(ByteOrder.LITTLE_ENDIAN)
@@ -1433,7 +1499,6 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
     }
 
     private inner class SetValueGattAction : GattAction {
-
         private val characteristic: GattCharacteristic
         private val value: Int
 
@@ -1463,12 +1528,14 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
 
             return if (value == null || value.isEmpty()) {
                 null
-            } else characteristic.getIntValue(this.characteristic.format, 0)
+            } else {
+                characteristic.getIntValue(this.characteristic.format, 0)
+            }
         }
 
         private fun writeValueFor(
             gatt: BluetoothGatt?,
-            characteristic: BluetoothGattCharacteristic
+            characteristic: BluetoothGattCharacteristic,
         ) {
             characteristic.setValue(value, this.characteristic.format, 0)
             processor.queueWrite(gatt, characteristic)
@@ -1495,16 +1562,17 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
             ?: Typeface.DEFAULT
     }
 
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
                 onBackPressedDispatcher.onBackPressed()
                 true
             }
-            else -> super.onOptionsItemSelected(item)
+
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     private fun showActivityLog() {
         val sessionId = ensureSessionId()
@@ -1593,17 +1661,17 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         return RangeTestLogBucket.entries.any { isRangeTestBucketConnected(it) }
     }
 
-    private fun isRangeTestLogBucketConfigured(bucket: RangeTestLogBucket): Boolean {
-        return addressesForBucket(bucket).isNotEmpty() || seededLogBuckets.contains(bucket)
-    }
+    private fun isRangeTestLogBucketConfigured(bucket: RangeTestLogBucket): Boolean =
+        addressesForBucket(bucket).isNotEmpty() || seededLogBuckets.contains(bucket)
 
     private fun isRangeTestBucketConnected(bucket: RangeTestLogBucket): Boolean {
         val addresses = addressesForBucket(bucket)
         if (addresses.isEmpty()) {
             val activeDevice = presenter.getDeviceInfo() ?: return false
             val activeAddress = activeDevice.address
-            val activeBucket = bucketForAddress(activeAddress)
-                ?: presenter.getDeviceByAddress(activeAddress)?.mode?.let { bucketForMode(it) }
+            val activeBucket =
+                bucketForAddress(activeAddress)
+                    ?: presenter.getDeviceByAddress(activeAddress)?.mode?.let { bucketForMode(it) }
             if (activeBucket != bucket) return false
             return isRangeTestAddressConnected(activeAddress)
         }
@@ -1632,12 +1700,13 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
     private fun updateRxAdvertisementWatch() {
         stopRxAdvertisementWatch()
         if (!isLogVisible || selectedLogBucket != RangeTestLogBucket.RX) return
-        rxAdWatchJob = lifecycleScope.launch {
-            while (isActive && isLogVisible && selectedLogBucket == RangeTestLogBucket.RX) {
-                checkRxAdvertisementStaleDisconnect()
-                delay(RX_AD_WATCH_INTERVAL_MS)
+        rxAdWatchJob =
+            lifecycleScope.launch {
+                while (isActive && isLogVisible && selectedLogBucket == RangeTestLogBucket.RX) {
+                    checkRxAdvertisementStaleDisconnect()
+                    delay(RX_AD_WATCH_INTERVAL_MS)
+                }
             }
-        }
     }
 
     private fun stopRxAdvertisementWatch() {
@@ -1735,11 +1804,12 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
     private suspend fun archiveSessionIfNeeded(endReason: String) {
         if (sessionArchived) return
         val sessionId = currentSessionId ?: return
-        val stopBucket = when {
-            seededLogBuckets.contains(RangeTestLogBucket.TX) -> RangeTestLogBucket.TX
-            seededLogBuckets.contains(RangeTestLogBucket.RX) -> RangeTestLogBucket.RX
-            else -> RangeTestLogBucket.TX
-        }
+        val stopBucket =
+            when {
+                seededLogBuckets.contains(RangeTestLogBucket.TX) -> RangeTestLogBucket.TX
+                seededLogBuckets.contains(RangeTestLogBucket.RX) -> RangeTestLogBucket.RX
+                else -> RangeTestLogBucket.TX
+            }
         if (!activityLogRepository.hasRangeTestDemoStoppedEntry(sessionId, stopBucket)) {
             activityLogRepository.addRangeTestDemoStoppedEntry(
                 sessionId,
@@ -1747,24 +1817,26 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                 demoStoppedDescription(),
             )
         }
-        val primaryAddress = txDeviceAddresses.firstOrNull()
-            ?: rxDeviceAddresses.firstOrNull()
-            ?: presenter.deviceState1.deviceInfo?.address
-            ?: presenter.deviceState2.deviceInfo?.address
-            ?: "range_test"
+        val primaryAddress =
+            txDeviceAddresses.firstOrNull()
+                ?: rxDeviceAddresses.firstOrNull()
+                ?: presenter.deviceState1.deviceInfo?.address
+                ?: presenter.deviceState2.deviceInfo?.address
+                ?: "range_test"
         val entries = activityLogRepository.buildRangeTestArchiveEntries(sessionId)
-        val session = activityLogRepository.buildArchiveSession(
-            id = sessionId,
-            demoType = ActivityLogDemoTypes.RANGE_TEST,
-            demoName = buildRangeTestArchiveDemoName(),
-            deviceName = buildRangeTestArchiveDeviceName(),
-            deviceAddress = primaryAddress,
-            startedAt = sessionStartTime,
-            endedAt = System.currentTimeMillis(),
-            endReason = endReason,
-            lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
-            entries = entries,
-        )
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.RANGE_TEST,
+                demoName = buildRangeTestArchiveDemoName(),
+                deviceName = buildRangeTestArchiveDeviceName(),
+                deviceAddress = primaryAddress,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+                entries = entries,
+            )
         activityLogCoordinator.finalizeDemoSession(session)
         sessionArchived = true
     }
@@ -1782,8 +1854,16 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
 
     private fun buildRangeTestArchiveDeviceName(): String {
         val names = linkedSetOf<String>()
-        presenter.deviceState1.deviceInfo?.device?.name?.takeIf { it.isNotBlank() }?.let(names::add)
-        presenter.deviceState2.deviceInfo?.device?.name?.takeIf { it.isNotBlank() }?.let(names::add)
+        presenter.deviceState1.deviceInfo
+            ?.device
+            ?.name
+            ?.takeIf { it.isNotBlank() }
+            ?.let(names::add)
+        presenter.deviceState2.deviceInfo
+            ?.device
+            ?.name
+            ?.takeIf { it.isNotBlank() }
+            ?.let(names::add)
         return when (names.size) {
             0 -> getString(R.string.title_Range_Test)
             1 -> names.first()
@@ -1791,11 +1871,13 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         }
     }
 
-    private fun demoStoppedDescription(): String {
-        return getString(R.string.activity_log_demo_stopped_description, getString(R.string.title_Range_Test))
-    }
+    private fun demoStoppedDescription(): String =
+        getString(R.string.activity_log_demo_stopped_description, getString(R.string.title_Range_Test))
 
-    private fun onTxRunningDisconnect(address: String, status: Int) {
+    private fun onTxRunningDisconnect(
+        address: String,
+        status: Int,
+    ) {
         if (sessionArchived || isFinishing || exitingToDemos) return
         txUpdateTimer?.cancel()
         presenter.setTestRunning(address, false)
@@ -1804,11 +1886,15 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         handleUnexpectedDisconnect(status, address)
     }
 
-    private fun handleUnexpectedDisconnect(status: Int, disconnectedAddress: String? = null) {
+    private fun handleUnexpectedDisconnect(
+        status: Int,
+        disconnectedAddress: String? = null,
+    ) {
         if (sessionArchived || isFinishing || exitingToDemos) return
         if (isLogVisible) {
-            val affectsVisibleBucket = disconnectedAddress == null ||
-                bucketForAddress(disconnectedAddress) == selectedLogBucket
+            val affectsVisibleBucket =
+                disconnectedAddress == null ||
+                    bucketForAddress(disconnectedAddress) == selectedLogBucket
             if (affectsVisibleBucket) {
                 (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
                     ?.refreshConnectionState()
@@ -1840,10 +1926,12 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
             dialogBinding.btnCancel.setText(R.string.return_to_demos)
             dialogBinding.btnOk.setText(R.string.view_activity_log)
 
-            val dialog = AlertDialog.Builder(this)
-                .setView(dialogBinding.root)
-                .setCancelable(false)
-                .create()
+            val dialog =
+                AlertDialog
+                    .Builder(this)
+                    .setView(dialogBinding.root)
+                    .setCancelable(false)
+                    .create()
 
             dialogBinding.btnOk.setOnClickListener {
                 dialog.dismiss()
@@ -1884,43 +1972,43 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         return currentSessionId!!
     }
 
-    private fun bucketForMode(mode: RangeTestMode?): RangeTestLogBucket? {
-        return when (mode) {
+    private fun bucketForMode(mode: RangeTestMode?): RangeTestLogBucket? =
+        when (mode) {
             RangeTestMode.Tx -> RangeTestLogBucket.TX
             RangeTestMode.Rx -> RangeTestLogBucket.RX
             null -> null
         }
-    }
 
-    private fun bucketForAddress(address: String): RangeTestLogBucket? {
-        return when {
+    private fun bucketForAddress(address: String): RangeTestLogBucket? =
+        when {
             txDeviceAddresses.contains(address) -> RangeTestLogBucket.TX
             rxDeviceAddresses.contains(address) -> RangeTestLogBucket.RX
             else -> presenter.getDeviceByAddress(address)?.mode?.let { bucketForMode(it) }
         }
-    }
 
-    private fun addressesForBucket(bucket: RangeTestLogBucket): List<String> {
-        return when (bucket) {
+    private fun addressesForBucket(bucket: RangeTestLogBucket): List<String> =
+        when (bucket) {
             RangeTestLogBucket.TX -> txDeviceAddresses.toList()
             RangeTestLogBucket.RX -> rxDeviceAddresses.toList()
         }
-    }
 
-    private fun bucketTabView(bucket: RangeTestLogBucket): TextView {
-        return when (bucket) {
+    private fun bucketTabView(bucket: RangeTestLogBucket): TextView =
+        when (bucket) {
             RangeTestLogBucket.TX -> binding.tvLogTxTab
             RangeTestLogBucket.RX -> binding.tvLogRxTab
         }
-    }
 
-    private fun registerDeviceForMode(address: String, mode: RangeTestMode) {
+    private fun registerDeviceForMode(
+        address: String,
+        mode: RangeTestMode,
+    ) {
         val bucket = bucketForMode(mode) ?: return
         when (mode) {
             RangeTestMode.Tx -> {
                 txDeviceAddresses.add(address)
                 rxDeviceAddresses.remove(address)
             }
+
             RangeTestMode.Rx -> {
                 rxDeviceAddresses.add(address)
                 txDeviceAddresses.remove(address)
@@ -1952,12 +2040,19 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         }
     }
 
-    private fun ensureBucketLifecycle(sessionId: String, bucket: RangeTestLogBucket) {
+    private fun ensureBucketLifecycle(
+        sessionId: String,
+        bucket: RangeTestLogBucket,
+    ) {
         if (!seededLogBuckets.add(bucket)) return
         activityLogRepository.addRangeTestDemoStartedEntry(sessionId, bucket, sessionStartTime)
     }
 
-    private fun logDeviceConfiguredForAddress(address: String, mode: RangeTestMode?, deviceName: String) {
+    private fun logDeviceConfiguredForAddress(
+        address: String,
+        mode: RangeTestMode?,
+        deviceName: String,
+    ) {
         val sessionId = ensureSessionId()
         val bucket = bucketForMode(mode) ?: return
         registerDeviceForMode(address, mode!!)
@@ -1984,7 +2079,10 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         activityLogRepository.addRangeTestRxTestStartedEntry(sessionId, bucket)
     }
 
-    private fun logRunningStateIfNeeded(address: String, running: Boolean) {
+    private fun logRunningStateIfNeeded(
+        address: String,
+        running: Boolean,
+    ) {
         val sessionId = currentSessionId ?: return
         val device = presenter.getDeviceByAddress(address) ?: return
         val bucket = bucketForAddress(address) ?: bucketForMode(device.mode) ?: return
@@ -2017,6 +2115,7 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
                 ma = device.ma
                 resolvedRssi = null
             }
+
             RangeTestLogBucket.RX -> {
                 primaryCount = device.lastPacketCount.takeIf { it >= 0 } ?: 0
                 totalCount = device.packetsReceived ?: 0
@@ -2048,7 +2147,10 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         }
     }
 
-    private fun maybeLogLiveMetrics(address: String, rssi: Int? = null) {
+    private fun maybeLogLiveMetrics(
+        address: String,
+        rssi: Int? = null,
+    ) {
         val device = presenter.getDeviceByAddress(address) ?: return
         if (!device.testRunning) return
         val sessionId = currentSessionId ?: return
@@ -2067,29 +2169,41 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         type: GattCommand.Type,
     ) {
         val sessionId = currentSessionId ?: return
-        val bucket = bucketForAddress(gatt.device.address)
-            ?: presenter.getDeviceByAddress(gatt.device.address)?.mode?.let { bucketForMode(it) }
-            ?: return
+        val bucket =
+            bucketForAddress(gatt.device.address)
+                ?: presenter.getDeviceByAddress(gatt.device.address)?.mode?.let { bucketForMode(it) }
+                ?: return
         when (type) {
-            GattCommand.Type.Read -> activityLogGattRequestLogger.logRangeTestReadRequest(
-                sessionId,
-                bucket,
-                gatt,
-                characteristic,
-            )
-            GattCommand.Type.Write -> activityLogGattRequestLogger.logRangeTestWriteRequest(
-                sessionId,
-                bucket,
-                gatt,
-                characteristic,
-            )
-            GattCommand.Type.Subscribe -> activityLogGattRequestLogger.logRangeTestEnableNotificationsRequest(
-                sessionId,
-                bucket,
-                gatt,
-                characteristic,
-            )
-            GattCommand.Type.ReadDescriptor -> Unit
+            GattCommand.Type.Read -> {
+                activityLogGattRequestLogger.logRangeTestReadRequest(
+                    sessionId,
+                    bucket,
+                    gatt,
+                    characteristic,
+                )
+            }
+
+            GattCommand.Type.Write -> {
+                activityLogGattRequestLogger.logRangeTestWriteRequest(
+                    sessionId,
+                    bucket,
+                    gatt,
+                    characteristic,
+                )
+            }
+
+            GattCommand.Type.Subscribe -> {
+                activityLogGattRequestLogger.logRangeTestEnableNotificationsRequest(
+                    sessionId,
+                    bucket,
+                    gatt,
+                    characteristic,
+                )
+            }
+
+            GattCommand.Type.ReadDescriptor -> {
+                Unit
+            }
         }
     }
 
@@ -2106,5 +2220,4 @@ class RangeTestActivity : BaseDemoActivity(), Controller, ActivityLogHost {
         private const val RX_ADVERTISEMENT_STALE_MS = 5_000L
         private const val RX_AD_WATCH_INTERVAL_MS = 1_000L
     }
-
 }

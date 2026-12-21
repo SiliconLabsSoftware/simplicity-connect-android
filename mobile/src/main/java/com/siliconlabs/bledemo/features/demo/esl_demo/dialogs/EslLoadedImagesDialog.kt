@@ -20,7 +20,6 @@ abstract class EslLoadedImagesDialog(
     val imageArray: Array<Uri?>,
     protected val callback: Callback,
 ) : BaseDialogFragment() {
-
     protected val binding by viewBinding(DialogEslLoadedImagesBinding::bind)
     protected lateinit var loadedImagesAdapter: LoadedImagesAdapter
     protected var slotIndex: Int? = null
@@ -28,10 +27,13 @@ abstract class EslLoadedImagesDialog(
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
-        savedInstanceState: Bundle?
+        savedInstanceState: Bundle?,
     ): View? = inflater.inflate(R.layout.dialog_esl_loaded_images, container, false)
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         initDialogTexts()
         setupUiListeners()
@@ -70,10 +72,14 @@ abstract class EslLoadedImagesDialog(
         }
     }
 
-    abstract fun getDialogTitle() : String
-    abstract fun getDialogMessage() : String
-    abstract fun getDialogNote() : String
-    abstract fun getPositiveButtonText() : String
+    abstract fun getDialogTitle(): String
+
+    abstract fun getDialogMessage(): String
+
+    abstract fun getDialogNote(): String
+
+    abstract fun getPositiveButtonText(): String
+
     open fun onSlotClicked(index: Int) {
         slotIndex = index
     }
@@ -106,13 +112,17 @@ abstract class EslLoadedImagesDialog(
         binding.btnCancel.layoutParams = cancelParams
     }
 
-    private val adapterCallback = object : LoadedImagesAdapter.Callback {
-        override fun onSlotClicked(index: Int) {
-            this@EslLoadedImagesDialog.onSlotClicked(index)
+    private val adapterCallback =
+        object : LoadedImagesAdapter.Callback {
+            override fun onSlotClicked(index: Int) {
+                this@EslLoadedImagesDialog.onSlotClicked(index)
+            }
         }
-    }
 
-    data class PendingImageUpload(val slotIndex: Int, val uri: Uri)
+    data class PendingImageUpload(
+        val slotIndex: Int,
+        val uri: Uri,
+    )
 
     interface Callback {
         /**
@@ -134,8 +144,9 @@ abstract class EslLoadedImagesDialog(
             time: String? = null,
             delayMs: Long? = null,
         )
+
         fun onCancelButtonClicked()
+
         fun onShowingUploadDialogAgain()
     }
-
 }

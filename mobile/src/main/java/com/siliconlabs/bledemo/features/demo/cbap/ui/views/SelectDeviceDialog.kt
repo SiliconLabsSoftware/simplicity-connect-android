@@ -29,7 +29,9 @@ import com.siliconlabs.bledemo.features.demo.cbap.ui.adapters.ScannedDevicesAdap
 import timber.log.Timber
 import kotlin.math.max
 
-class SelectDeviceDialog : BaseDialogFragment(), Discovery.BluetoothDiscoveryHost {
+class SelectDeviceDialog :
+    BaseDialogFragment(),
+    Discovery.BluetoothDiscoveryHost {
     private var _binding: FragmentCbapSelectDeviceDialogBinding? = null
     private val binding get() = _binding!!
 
@@ -45,15 +47,17 @@ class SelectDeviceDialog : BaseDialogFragment(), Discovery.BluetoothDiscoveryHos
     private var listener: OnDeviceConnectionListening? = null
     private var allowAutoRediscover = true
     private var isConnecting = false
+
     /** True when user cancelled (button / back / outside); false when a device was chosen. */
     private var cancelledByUser = false
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val rediscoverRunnable = Runnable {
-        if (isAdded && isResumed && allowAutoRediscover && !isConnecting) {
-            reDiscover(false)
+    private val rediscoverRunnable =
+        Runnable {
+            if (isAdded && isResumed && allowAutoRediscover && !isConnecting) {
+                reDiscover(false)
+            }
         }
-    }
 
     interface OnDeviceConnectionListening {
         fun onDeviceConnected(bleDevice: BluetoothDevice)
@@ -63,25 +67,29 @@ class SelectDeviceDialog : BaseDialogFragment(), Discovery.BluetoothDiscoveryHos
         super.onAttach(context)
         Timber.i("[onAttach] Dialog attached to context: $context")
 
-        listener = if (context is OnDeviceConnectionListening) {
-            context
-        } else {
-            throw RuntimeException("$context must implement OnDeviceConnectionListening")
-        }
-
-        adapter = ScannedDevicesAdapter(object :
-            DeviceInfoViewHolder.Generator(R.layout.adapter_cbap_bluetooth_device) {
-            override fun generate(itemView: View): DeviceInfoViewHolder {
-                return ViewHolder(itemView) { holder ->
-                    if (isConnecting) return@ViewHolder
-                    val adapterPos = holder.bindingAdapterPosition
-                    if (adapterPos == RecyclerView.NO_POSITION) return@ViewHolder
-                    val devices = adapter.getDevicesInfo()
-                    if (adapterPos !in devices.indices) return@ViewHolder
-                    connect(devices[adapterPos])
-                }
+        listener =
+            if (context is OnDeviceConnectionListening) {
+                context
+            } else {
+                throw RuntimeException("$context must implement OnDeviceConnectionListening")
             }
-        })
+
+        adapter =
+            ScannedDevicesAdapter(
+                object :
+                    DeviceInfoViewHolder.Generator(R.layout.adapter_cbap_bluetooth_device) {
+                    override fun generate(itemView: View): DeviceInfoViewHolder {
+                        return ViewHolder(itemView) { holder ->
+                            if (isConnecting) return@ViewHolder
+                            val adapterPos = holder.bindingAdapterPosition
+                            if (adapterPos == RecyclerView.NO_POSITION) return@ViewHolder
+                            val devices = adapter.getDevicesInfo()
+                            if (adapterPos !in devices.indices) return@ViewHolder
+                            connect(devices[adapterPos])
+                        }
+                    }
+                },
+            )
 
         discovery = Discovery(adapter, this)
         adapter.setTimer()
@@ -112,14 +120,17 @@ class SelectDeviceDialog : BaseDialogFragment(), Discovery.BluetoothDiscoveryHos
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
-        savedInstanceState: Bundle?
+        savedInstanceState: Bundle?,
     ): View {
         Timber.i("[onCreateView] Inflating dialog view")
         _binding = FragmentCbapSelectDeviceDialogBinding.inflate(inflater, container, false)
         return binding.root
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
         Timber.i("[onViewCreated] View created")
         binding.buttonCancel.setOnClickListener {
@@ -205,9 +216,12 @@ class SelectDeviceDialog : BaseDialogFragment(), Discovery.BluetoothDiscoveryHos
         binding.list.isNestedScrollingEnabled = true
     }
 
-    private fun startDiscovery(discovery: Discovery, clearCachedDiscoveries: Boolean) {
+    private fun startDiscovery(
+        discovery: Discovery,
+        clearCachedDiscoveries: Boolean,
+    ) {
         Timber.i(
-            "[startDiscovery] Starting BLE device discovery. clearCachedDiscoveries=$clearCachedDiscoveries"
+            "[startDiscovery] Starting BLE device discovery. clearCachedDiscoveries=$clearCachedDiscoveries",
         )
         discovery.clearFilters()
         discovery.addFilter(CBAPGattService.Cbap)
@@ -271,7 +285,7 @@ class SelectDeviceDialog : BaseDialogFragment(), Discovery.BluetoothDiscoveryHos
 
     class ViewHolder(
         itemView: View,
-        private val onDeviceClicked: (ViewHolder) -> Unit
+        private val onDeviceClicked: (ViewHolder) -> Unit,
     ) : DeviceInfoViewHolder(itemView) {
         private var protocolIcon: ImageView = itemView.findViewById(android.R.id.icon2)
         private var icon: ImageView = itemView.findViewById(android.R.id.icon)
@@ -284,14 +298,18 @@ class SelectDeviceDialog : BaseDialogFragment(), Discovery.BluetoothDiscoveryHos
         }
 
         @SuppressLint("SetTextI18n", "MissingPermission")
-        override fun setData(info: BluetoothDeviceInfo, position: Int, size: Int) {
+        override fun setData(
+            info: BluetoothDeviceInfo,
+            position: Int,
+            size: Int,
+        ) {
             val scanInfo = info.scanInfo
             val displayName = resolveDisplayName(info)
             val displayAddress = resolveDisplayAddress(info)
             // Match expected row format: "CBAP F4:B3:B1:E8:30:0F"
             title.text = "$displayName $displayAddress"
             title.setTextColor(
-                ContextCompat.getColor(itemView.context, R.color.silabs_redtheme_header_text_color)
+                ContextCompat.getColor(itemView.context, R.color.silabs_redtheme_header_text_color),
             )
             title.visibility = View.VISIBLE
             val rssi = max(0, (scanInfo?.rssi ?: -100) + 80)
@@ -303,7 +321,7 @@ class SelectDeviceDialog : BaseDialogFragment(), Discovery.BluetoothDiscoveryHos
                 displayAddress,
                 scanInfo?.rssi,
                 position,
-                size
+                size,
             )
         }
 
@@ -311,7 +329,11 @@ class SelectDeviceDialog : BaseDialogFragment(), Discovery.BluetoothDiscoveryHos
             info.scanInfo?.getDisplayName()?.takeIf { it.isNotBlank() && it != "NA" }?.let {
                 return it
             }
-            info.scanInfo?.scanRecord?.deviceName?.takeIf { it.isNotBlank() }?.let { return it }
+            info.scanInfo
+                ?.scanRecord
+                ?.deviceName
+                ?.takeIf { it.isNotBlank() }
+                ?.let { return it }
             return try {
                 info.device.name?.takeIf { it.isNotBlank() } ?: "NA"
             } catch (_: SecurityException) {
@@ -344,10 +366,10 @@ class SelectDeviceDialog : BaseDialogFragment(), Discovery.BluetoothDiscoveryHos
         fun newDialog(
             titleInfo: Int,
             descriptionInfo: Int,
-            profilesInfo: List<Pair<Int, Int>>
+            profilesInfo: List<Pair<Int, Int>>,
         ): SelectDeviceDialog {
             Timber.i(
-                "[newDialog] Creating dialog. titleInfo=$titleInfo, descriptionInfo=$descriptionInfo, profilesInfo=$profilesInfo"
+                "[newDialog] Creating dialog. titleInfo=$titleInfo, descriptionInfo=$descriptionInfo, profilesInfo=$profilesInfo",
             )
             val dialog = SelectDeviceDialog()
             val args = Bundle()

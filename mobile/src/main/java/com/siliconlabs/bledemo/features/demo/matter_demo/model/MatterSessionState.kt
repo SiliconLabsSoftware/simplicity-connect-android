@@ -8,10 +8,9 @@ import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterScanned
 object MatterSessionState {
     var isDeviceConnected: Boolean = false
 
-    fun isLightDeviceType(deviceType: Int): Boolean {
-        return deviceType == ON_OFF_LIGHT_TYPE ||
+    fun isLightDeviceType(deviceType: Int): Boolean =
+        deviceType == ON_OFF_LIGHT_TYPE ||
             deviceType == DIMMABLE_Light_TYPE ||
             deviceType == COLOR_TEMPERATURE_LIGHT_TYPE ||
             deviceType == ENHANCED_COLOR_LIGHT_TYPE
-    }
 }
