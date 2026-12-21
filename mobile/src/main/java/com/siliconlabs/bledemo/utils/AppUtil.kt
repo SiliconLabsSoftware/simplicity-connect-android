@@ -55,4 +55,3 @@ object AppUtil {
         window.navigationBarColor = ContextCompat.getColor(context,R.color.blue_primary)
     }
 }
-

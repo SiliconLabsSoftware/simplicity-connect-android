@@ -879,20 +879,17 @@
         <error line="56" column="1" source="standard:final-newline" />
     </file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/base/viewmodels/ScannerViewModel.kt">
-        <error line="13" column="1" source="standard:no-empty-first-line-in-class-body" />
-        <error line="14" column="1" source="standard:no-consecutive-blank-lines" />
-        <error line="15" column="19" source="standard:backing-property-naming" />
-        <error line="20" column="1" source="standard:no-consecutive-blank-lines" />
-        <error line="21" column="35" source="standard:parameter-list-wrapping" />
-        <error line="21" column="35" source="standard:wrapping" />
-        <error line="21" column="35" source="standard:function-signature" />
-        <error line="22" column="1" source="standard:indent" />
-        <error line="22" column="35" source="standard:function-signature" />
-        <error line="23" column="1" source="standard:indent" />
-        <error line="23" column="35" source="standard:function-signature" />
-        <error line="23" column="51" source="standard:wrapping" />
-        <error line="23" column="52" source="standard:parameter-list-wrapping" />
-        <error line="23" column="52" source="standard:function-signature" />
+        <error line="13" column="19" source="standard:backing-property-naming" />
+        <error line="18" column="35" source="standard:parameter-list-wrapping" />
+        <error line="18" column="35" source="standard:wrapping" />
+        <error line="18" column="35" source="standard:function-signature" />
+        <error line="19" column="1" source="standard:indent" />
+        <error line="19" column="35" source="standard:function-signature" />
+        <error line="20" column="1" source="standard:indent" />
+        <error line="20" column="35" source="standard:function-signature" />
+        <error line="20" column="51" source="standard:wrapping" />
+        <error line="20" column="52" source="standard:parameter-list-wrapping" />
+        <error line="20" column="52" source="standard:function-signature" />
         <error line="23" column="52" source="standard:trailing-comma-on-declaration-site" />
         <error line="25" column="1" source="standard:no-consecutive-blank-lines" />
         <error line="34" column="13" source="standard:no-single-line-block-comment" />
@@ -13136,7 +13133,7 @@
         <error line="575" column="61" source="standard:function-expression-body" />
         <error line="576" column="24" source="standard:chain-method-continuation" />
     </file>
-    <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/devkitsensor917/interface/APIInterface.kt">
+    <file name="mobile/src/main/java/com/siliconlabs/bledemo/features/demo/devkitsensor917/APIInterface.kt">
         <error line="3" column="1" source="standard:no-consecutive-blank-lines" />
         <error line="4" column="1" source="standard:import-ordering" />
         <error line="44" column="40" source="standard:function-return-type-spacing" />

@@ -853,60 +853,60 @@ object ScanRecordParser {
 
     private fun get16bitServiceUUIDsAsString(data: ByteArray): String {
         val builder = StringBuilder()
-        val addressess = data.size / 2
+        val addresses = data.size / 2
         if (data.size % 2 != 0) return ""
-        for (i in 1..addressess) {
+        for (i in 1..addresses) {
             builder.append("0x")
             for (j in i * 2 - 1 downTo (i - 1) * 2) {
                 builder.append(Converters.getHexValue(data[j]))
             }
-            if (i != addressess) builder.append(", ")
+            if (i != addresses) builder.append(", ")
         }
         return builder.toString()
     }
 
     private fun get16bitServicesUUIDsWithNamesAsString(data: ByteArray): String {
         val builder = StringBuilder()
-        val addressess = data.size / 2
+        val addresses = data.size / 2
         if (data.size % 2 != 0) return ""
-        for (i in 1..addressess) {
+        for (i in 1..addresses) {
             val valueBuilder = StringBuilder()
             for (j in i * 2 - 1 downTo (i - 1) * 2) {
                 valueBuilder.append(Converters.getHexValue(data[j]))
             }
             val value = valueBuilder.toString().toInt(16)
             builder.append("0x").append(valueBuilder.toString()).append(" - ").append(get16BitServiceName(value))
-            if (i != addressess) builder.append(", ").append("<br/>")
+            if (i != addresses) builder.append(", ").append("<br/>")
         }
         return builder.toString()
     }
 
     private fun get128bitServiceUUIDsAsString(data: ByteArray): String {
         val builder = StringBuilder()
-        val addressess = data.size / 16
+        val addresses = data.size / 16
         if (data.size % 16 != 0) return ""
-        for (i in 1..addressess) {
+        for (i in 1..addresses) {
             var lineCounter = 0
             for (j in i * 16 - 1 downTo (i - 1) * 16) {
                 lineCounter++
                 builder.append(Converters.getHexValue(data[j]).lowercase(Locale.getDefault()))
                 if (lineCounter == 4 || lineCounter == 6 || lineCounter == 8 || lineCounter == 10) builder.append("-")
             }
-            if (i != addressess) builder.append(", ")
+            if (i != addresses) builder.append(", ")
         }
         return builder.toString()
     }
 
     private fun get32bitServiceUUIDsAsString(data: ByteArray): String {
         val builder = StringBuilder()
-        val addressess = data.size / 4
+        val addresses = data.size / 4
         if (data.size % 4 != 0) return ""
-        for (i in 1..addressess) {
+        for (i in 1..addresses) {
             builder.append("0x")
             for (j in i * 4 - 1 downTo (i - 1) * 4) {
                 builder.append(Converters.getHexValue(data[j]))
             }
-            if (i != addressess) builder.append(", ")
+            if (i != addresses) builder.append(", ")
         }
         return builder.toString()
     }

@@ -62,5 +62,5 @@ jobs:
         uses: SiliconLabsSoftware/devs-coding-convention-tool@ab69d7202536d452f0de83b2a342e6c06522d07c
         with:
           exclude-regex: ${{ steps.changed.outputs.exclude }}
-          codespell-ignore-words: "ktlint,reviewdog,detekt,optin,atleast,useBLE,InstallIn,PASE"
+          codespell-ignore-words: "ktlint,reviewdog,detekt,optin,atleast,useBLE,InstallIn,PASE,isMas,pres,shttp"
           codespell-skip-paths: ""

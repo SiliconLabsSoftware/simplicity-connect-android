@@ -14,4 +14,3 @@ data class GattConnection(val address: String) {
     }
 
 }
-

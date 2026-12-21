@@ -148,7 +148,7 @@ class DescriptorParser(val descriptor: BluetoothGattDescriptor) {
         }
     }
 
-    
+
     @RequiresApi(Build.VERSION_CODES.GINGERBREAD)
     private fun getValidRange(bytes: ByteArray): String {
         val size = bytes.size
