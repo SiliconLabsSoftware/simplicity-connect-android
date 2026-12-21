@@ -3,13 +3,13 @@ package com.siliconlabs.bledemo.bluetooth.ble
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.content.Context
-import android.util.Log
 import androidx.core.util.isEmpty
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.BleFormat
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.BleFormat.Companion.getFormat
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.findmy.FindMyInfo
 import com.siliconlabs.bledemo.bluetooth.beacon_utils.findmy.FindMySubtype
+import timber.log.Timber
 import kotlin.math.min
 
 class BluetoothDeviceInfo(
@@ -44,7 +44,7 @@ class BluetoothDeviceInfo(
             retVal.cachedAdvertisedName = cachedAdvertisedName
             return retVal
         } catch (e: CloneNotSupportedException) {
-            Log.e("clone", "Could not clone$e")
+            Timber.e(e, "Could not clone")
         }
         return BluetoothDeviceInfo(device)
     }

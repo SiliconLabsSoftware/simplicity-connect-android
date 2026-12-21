@@ -553,7 +553,4 @@ class MatterDoorLockFragment : Fragment() {
 
         fun newInstance(): MatterDoorLockFragment = MatterDoorLockFragment()
     }
-
 }
-
-

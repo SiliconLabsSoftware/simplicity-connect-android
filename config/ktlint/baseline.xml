@@ -1650,7 +1650,7 @@
         <error line="19" column="40" source="standard:multiline-if-else" />
     </file>
     <file name="mobile/src/main/java/com/siliconlabs/bledemo/bluetooth/ble/ScanRecordCompat.kt">
-        <error line="7" column="1" source="standard:no-wildcard-imports" />
+        <error line="9" column="1" source="standard:no-wildcard-imports" />
         <error line="23" column="1" source="standard:indent" />
         <error line="24" column="1" source="standard:indent" />
         <error line="25" column="1" source="standard:indent" />
@@ -30449,4 +30449,4 @@
         <error line="135" column="54" source="standard:chain-method-continuation" />
         <error line="135" column="84" source="standard:chain-method-continuation" />
     </file>
-<file name="mobile/src/main/java/com/siliconlabs/bledemo/Application/SiliconLabsDemoApplication.kt"><error line="19" column="22" source="standard:property-naming" /></file><file name="mobile/src/main/java/com/siliconlabs/bledemo/Base/viewmodels/ScannerViewModel.kt"><error line="13" column="19" source="standard:backing-property-naming" /></file><file name="mobile/src/main/java/com/siliconlabs/bledemo/Bluetooth/BLE/GattService.kt"><error line="5" column="1" source="standard:no-wildcard-imports" /></file><file name="mobile/src/main/java/com/siliconlabs/bledemo/Bluetooth/BLE/ScanRecordCompat.kt"><error line="7" column="1" source="standard:no-wildcard-imports" /></file><file name="mobile/src/main/java/com/siliconlabs/bledemo/Bluetooth/Services/BluetoothService.kt"><error line="3" column="1" source="standard:import-ordering" /></file></baseline>
+<file name="mobile/src/main/java/com/siliconlabs/bledemo/Application/SiliconLabsDemoApplication.kt"><error line="19" column="22" source="standard:property-naming" /></file><file name="mobile/src/main/java/com/siliconlabs/bledemo/Base/viewmodels/ScannerViewModel.kt"><error line="13" column="19" source="standard:backing-property-naming" /></file><file name="mobile/src/main/java/com/siliconlabs/bledemo/Bluetooth/BLE/GattService.kt"><error line="5" column="1" source="standard:no-wildcard-imports" /></file><file name="mobile/src/main/java/com/siliconlabs/bledemo/Bluetooth/BLE/ScanRecordCompat.kt"><error line="9" column="1" source="standard:no-wildcard-imports" /></file><file name="mobile/src/main/java/com/siliconlabs/bledemo/Bluetooth/Services/BluetoothService.kt"><error line="3" column="1" source="standard:import-ordering" /></file></baseline>

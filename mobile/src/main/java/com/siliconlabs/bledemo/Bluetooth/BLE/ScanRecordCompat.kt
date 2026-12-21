@@ -2,8 +2,10 @@ package com.siliconlabs.bledemo.bluetooth.ble
 
 import android.bluetooth.le.ScanRecord
 import android.os.ParcelUuid
-import android.util.Log
 import android.util.SparseArray
+import androidx.core.util.isEmpty
+import androidx.core.util.size
+import timber.log.Timber
 import java.util.*
 
 /**
@@ -162,7 +164,7 @@ class ScanRecordCompat {
                 }
                 ScanRecordCompat(serviceUuids, manufacturerData, serviceData, advertiseFlag, txPowerLevel, localName, scanRecord)
             } catch (e: Exception) {
-                Log.e("parseFromBytes", "unable to parse scan record: " + Arrays.toString(scanRecord) + e)
+                Timber.e(e, "unable to parse scan record: %s", Arrays.toString(scanRecord))
                 // As the record is invalid, ignore all the parsed results for this packet
                 // and return an empty record with raw scanRecord bytes in results
                 ScanRecordCompat(null, null, null, -1, Int.MIN_VALUE, null, scanRecord)
@@ -204,12 +206,12 @@ class ScanRecordCompat {
             if (array == null) {
                 return "null"
             }
-            if (array.size() == 0) {
+            if (array.isEmpty()) {
                 return "{}"
             }
             val buffer = StringBuilder()
             buffer.append('{')
-            for (i in 0 until array.size()) {
+            for (i in 0 until array.size) {
                 buffer.append(array.keyAt(i)).append("=").append(Arrays.toString(array.valueAt(i)))
             }
             buffer.append('}')
