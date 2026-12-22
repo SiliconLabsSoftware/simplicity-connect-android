@@ -45,13 +45,13 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import timber.log.Timber
 
-
 open class DevKitSensorControl(
     context: Context,
     description: String?,
-    icon: Drawable?
-) :
-    LinearLayout(context, null, 0), DevKitSensor917Activity.ResponseListener {
+    icon: Drawable?,
+) : LinearLayout(context, null, 0),
+    DevKitSensor917Activity.ResponseListener {
+    private var activityLogger: DevKitSensorActivityLogger? = null
     private var btnRedStatus = false
     private var btnGreenStatus = false
     private var btnBlueStatus = false
@@ -78,10 +78,9 @@ open class DevKitSensorControl(
         val densityDpi = Resources.getSystem().displayMetrics.densityDpi
         val cardView: CardView = sensorDemoGridItemBinding.cardviewEnvTile
 
-
-        if(densityDpi < 240){
-            Log.e("DevKitSensorDisplay","1")
-            //small
+        if (densityDpi < 240) {
+            Log.e("DevKitSensorDisplay", "1")
+            // small
             // Desired width in dp
             val desiredWidthDp = 150
 
@@ -96,9 +95,8 @@ open class DevKitSensorControl(
 
             // Apply the updated layout parameters
             cardView.layoutParams = layoutParams
-        }
-        else if(densityDpi in 240..319){
-            Log.e("DevKitSensorDisplay","2")
+        } else if (densityDpi in 240..319) {
+            Log.e("DevKitSensorDisplay", "2")
 
             // Desired width in dp
             val desiredWidthDp = 125
@@ -114,11 +112,9 @@ open class DevKitSensorControl(
 
             // Apply the updated layout parameters
             cardView.layoutParams = layoutParams
-
-        }
-        else if(densityDpi in 320 .. 479){
+        } else if (densityDpi in 320..479) {
             // Desired width in dp
-            Log.e("DevKitSensorDisplay","3")
+            Log.e("DevKitSensorDisplay", "3")
 
             val desiredWidthDp = 115
 
@@ -133,10 +129,9 @@ open class DevKitSensorControl(
 
             // Apply the updated layout parameters
             cardView.layoutParams = layoutParams
-        }
-        else{
+        } else {
             // Desired width in dp
-            Log.e("DevKitSensorDisplay","4")
+            Log.e("DevKitSensorDisplay", "4")
 
             val desiredWidthDp = 100
 
@@ -152,10 +147,12 @@ open class DevKitSensorControl(
             // Apply the updated layout parameters
             cardView.layoutParams = layoutParams
         }
-
     }
 
-    fun setListener(tag: Any, ipAddress: String) {
+    fun setListener(
+        tag: Any,
+        ipAddress: String,
+    ) {
         val code = tag.toString()
         sensorDemoGridItemBinding.cardviewEnvTile.setOnClickListener {
             when (code) {
@@ -169,9 +166,58 @@ open class DevKitSensorControl(
         }
     }
 
+    fun setActivityLogger(logger: DevKitSensorActivityLogger?) {
+        activityLogger = logger
+    }
+
+    private fun logGetRequest(
+        endpoint: String,
+        userInitiated: Boolean,
+    ) {
+        if (userInitiated) {
+            activityLogger?.logHttpGetRequest(endpoint)
+        }
+    }
+
+    private fun logGetResponse(
+        endpoint: String,
+        statusCode: Int,
+        summary: String,
+        userInitiated: Boolean,
+    ) {
+        if (userInitiated) {
+            activityLogger?.logHttpGetResponse(endpoint, statusCode, summary)
+        }
+    }
+
+    private fun logPostRequest(
+        endpoint: String,
+        bodySummary: String,
+    ) {
+        activityLogger?.logHttpPostRequest(endpoint, bodySummary)
+    }
+
+    private fun logPostResponse(
+        endpoint: String,
+        statusCode: Int,
+        summary: String,
+    ) {
+        activityLogger?.logHttpPostResponse(endpoint, statusCode, summary)
+    }
+
+    private fun ledBodySummary(
+        red: String,
+        green: String,
+        blue: String,
+    ): String = "red=$red, green=$green, blue=$blue"
+
+    private fun ledResponseSummary(data: LEDResponse): String = ledBodySummary(data.red, data.green, data.blue)
 
     @SuppressLint("SetTextI18n")
-    private fun showMotionDialog(title: String, ipAddress: String) {
+    private fun showMotionDialog(
+        title: String,
+        ipAddress: String,
+    ) {
         var apiJob: Job? = null
         val devkitSensorDialog = Dialog(context, R.style.Style_Dialog_Rounded_Corner)
         devkitSensorDialog.setContentView(R.layout.dev_kit_sesnor_917_motion_control_dialog_layout)
@@ -179,7 +225,7 @@ open class DevKitSensorControl(
         val dialogWidth = (context.resources.displayMetrics.widthPixels * 0.92f).toInt()
         devkitSensorDialog.window?.setLayout(
             dialogWidth,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         val header: TextView = devkitSensorDialog.findViewById(R.id.header)
         val yesBtn: MaterialButton = devkitSensorDialog.findViewById(R.id.yes_opt)
@@ -233,9 +279,10 @@ open class DevKitSensorControl(
                     orientationY,
                     orientationZ,
                     yesBtn,
-                    ipAddress
+                    ipAddress,
+                    userInitiated = true,
                 )
-                doInMotionAccelerometerBackground(acceloX, acceloY, acceloZ, ipAddress)
+                doInMotionAccelerometerBackground(acceloX, acceloY, acceloZ, ipAddress, userInitiated = true)
             }
         }
         noBtn.setOnClickListener {
@@ -246,37 +293,49 @@ open class DevKitSensorControl(
         }
         header.text = title + SPACE + context.getString(R.string.title_sensor)
         devkitSensorDialog.show()
-        apiJob = CoroutineScope(Dispatchers.IO).launch {
-            while (true) {
-                doInMotionOrientationBackground(
-                    orientationX,
-                    orientationY,
-                    orientationZ,
-                    yesBtn,
-                    ipAddress
-                )
-                doInMotionAccelerometerBackground(acceloX, acceloY, acceloZ, ipAddress)
-                delay(TIME_OUT)
+        apiJob =
+            CoroutineScope(Dispatchers.IO).launch {
+                while (true) {
+                    doInMotionOrientationBackground(
+                        orientationX,
+                        orientationY,
+                        orientationZ,
+                        yesBtn,
+                        ipAddress,
+                    )
+                    doInMotionAccelerometerBackground(acceloX, acceloY, acceloZ, ipAddress)
+                    delay(TIME_OUT)
+                }
             }
-        }
     }
-
 
     private suspend fun doInMotionAccelerometerBackground(
         viewX: TextView,
         viewY: TextView,
-        viewZ: TextView, ipAddress: String
+        viewZ: TextView,
+        ipAddress: String,
+        userInitiated: Boolean = false,
     ) {
         withContext(Dispatchers.Default) {
+            logGetRequest(ENDPOINT_ACCELEROMETER, userInitiated)
             try {
                 val url = "http://$ipAddress"
-                val retro = Retrofit.Builder().baseUrl(url)
-                    .addConverterFactory(GsonConverterFactory.create()).build()
+                val retro =
+                    Retrofit
+                        .Builder()
+                        .baseUrl(url)
+                        .addConverterFactory(GsonConverterFactory.create())
+                        .build()
                 val response = retro.create(APIInterface::class.java).getAccelerometerStatus()
-                println("Response: $response")
                 if (response.isSuccessful) {
                     val data = response.body()
-                    println("data: $data")
+                    val summary =
+                        if (data != null) {
+                            "X=${data.x}, Y=${data.y}, Z=${data.z}"
+                        } else {
+                            context.getString(R.string.unknown)
+                        }
+                    logGetResponse(ENDPOINT_ACCELEROMETER, response.code(), summary, userInitiated)
                     withContext(Dispatchers.Main) {
                         if (data != null) {
                             val accelerationString =
@@ -287,32 +346,44 @@ open class DevKitSensorControl(
                         }
                     }
                 } else {
-                    //df
+                    logGetResponse(ENDPOINT_ACCELEROMETER, response.code(), response.message(), userInitiated)
                     Timber.tag(TAG).e("Response failed: ")
                 }
             } catch (e: Exception) {
-                // Handle the exception
+                logGetResponse(ENDPOINT_ACCELEROMETER, 0, e.message ?: "", userInitiated)
                 Timber.tag(TAG).e("Exception occurred ${e.message}")
             }
         }
     }
 
-
     private suspend fun doInMotionOrientationBackground(
         viewX: TextView,
         viewY: TextView,
-        viewZ: TextView, btn: View, ipAddress: String
+        viewZ: TextView,
+        btn: View,
+        ipAddress: String,
+        userInitiated: Boolean = false,
     ) {
         withContext(Dispatchers.IO) {
+            logGetRequest(ENDPOINT_GYROSCOPE, userInitiated)
             try {
                 val url = "http://$ipAddress"
-                val retro = Retrofit.Builder().baseUrl(url)
-                    .addConverterFactory(GsonConverterFactory.create()).build()
+                val retro =
+                    Retrofit
+                        .Builder()
+                        .baseUrl(url)
+                        .addConverterFactory(GsonConverterFactory.create())
+                        .build()
                 val response = retro.create(APIInterface::class.java).getGyroscopeStatus()
-                println("Response: $response")
                 if (response.isSuccessful) {
                     val data = response.body()
-                    println("data: $data")
+                    val summary =
+                        if (data != null) {
+                            "X=${data.x}, Y=${data.y}, Z=${data.z}"
+                        } else {
+                            context.getString(R.string.unknown)
+                        }
+                    logGetResponse(ENDPOINT_GYROSCOPE, response.code(), summary, userInitiated)
                     withContext(Dispatchers.Main) {
                         if (data != null) {
                             val degreeString = context.getString(R.string.motion_orientation_degree)
@@ -324,35 +395,36 @@ open class DevKitSensorControl(
                         btn.isEnabled = true
                     }
                 } else {
-                    //df
-                    withContext(Dispatchers.Main){
-                        Timber.tag(TAG)
+                    logGetResponse(ENDPOINT_GYROSCOPE, response.code(), response.message(), userInitiated)
+                    withContext(Dispatchers.Main) {
+                        Timber
+                            .tag(TAG)
                             .e("MotionOrientation API Response failed: ${response.message()}")
                         btn.isClickable = true
                         btn.isEnabled = true
                     }
-
                 }
             } catch (e: Exception) {
-                // Handle the exception
-                withContext(Dispatchers.Main){
+                logGetResponse(ENDPOINT_GYROSCOPE, 0, e.message ?: "", userInitiated)
+                withContext(Dispatchers.Main) {
                     Timber.tag(TAG).e("MotionOrientation API Exception occurred ${e.message}")
                     btn.isClickable = true
                     btn.isEnabled = true
                 }
-
             } finally {
-                withContext(Dispatchers.Main){
+                withContext(Dispatchers.Main) {
                     btn.isClickable = true
                     btn.isEnabled = true
                 }
-
             }
         }
     }
 
     @SuppressLint("SetTextI18n")
-    private fun showTemperatureDialog(title: String, ipAddress: String) {
+    private fun showTemperatureDialog(
+        title: String,
+        ipAddress: String,
+    ) {
         var apiJob: Job? = null
         val devKitSensorDialog = Dialog(context, R.style.Style_Dialog_Rounded_Corner)
         devKitSensorDialog.setContentView(R.layout.dev_kit_sensor_917_dialog_layout)
@@ -360,7 +432,7 @@ open class DevKitSensorControl(
         val dialogWidth = (context.resources.displayMetrics.widthPixels * 0.92f).toInt()
         devKitSensorDialog.window?.setLayout(
             dialogWidth,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
 
         val header: TextView = devKitSensorDialog.findViewById(R.id.header)
@@ -381,7 +453,7 @@ open class DevKitSensorControl(
             yesBtn.isEnabled = false
             yesBtn.isClickable = false
             CoroutineScope(Dispatchers.IO).launch {
-                doInTempBackground(dataHolder, yesBtn, ipAddress)
+                doInTempBackground(dataHolder, yesBtn, ipAddress, userInitiated = true)
             }
         }
         noBtn.setOnClickListener {
@@ -392,32 +464,42 @@ open class DevKitSensorControl(
         }
         devKitSensorDialog.show()
 
-        apiJob = CoroutineScope(Dispatchers.IO).launch {
-            while (true) {
-                doInTempBackground(dataHolder, yesBtn, ipAddress)
-                delay(TIME_OUT)
+        apiJob =
+            CoroutineScope(Dispatchers.IO).launch {
+                while (true) {
+                    doInTempBackground(dataHolder, yesBtn, ipAddress)
+                    delay(TIME_OUT)
+                }
             }
-        }
-
     }
 
-    @SuppressLint("SetTextI18n")
-    private suspend fun doInAmbientBackground(view: TextView, btn: View, ipAddress: String) {
-        // Disable the button immediately on the main thread
+    private suspend fun doInAmbientBackground(
+        view: TextView,
+        btn: View,
+        ipAddress: String,
+        userInitiated: Boolean = false,
+    ) {
         withContext(Dispatchers.Main) {
             btn.isClickable = false
             btn.isEnabled = false
         }
         withContext(Dispatchers.IO) {
+            logGetRequest(ENDPOINT_LIGHT, userInitiated)
             try {
                 val url = "http://$ipAddress"
-                val retro = Retrofit.Builder().baseUrl(url)
-                    .addConverterFactory(GsonConverterFactory.create()).build()
+                val retro =
+                    Retrofit
+                        .Builder()
+                        .baseUrl(url)
+                        .addConverterFactory(GsonConverterFactory.create())
+                        .build()
                 val response = retro.create(APIInterface::class.java).getAmbitStatus()
-                println("Response: $response")
                 if (response.isSuccessful) {
                     val data = response.body()
-                    println("data: $data")
+                    val summary =
+                        data?.ambient_light_lux?.let { "$it lx" }
+                            ?: context.getString(R.string.unknown)
+                    logGetResponse(ENDPOINT_LIGHT, response.code(), summary, userInitiated)
                     withContext(Dispatchers.Main) {
                         if (data != null) {
                             view.text = data.ambient_light_lux + " lx"
@@ -426,7 +508,7 @@ open class DevKitSensorControl(
                         btn.isEnabled = true
                     }
                 } else {
-                    //df
+                    logGetResponse(ENDPOINT_LIGHT, response.code(), response.message(), userInitiated)
                     Timber.tag(TAG).e("API Ambient Response failed: ${response.message()}")
                     withContext(Dispatchers.Main) {
                         btn.isClickable = true
@@ -434,7 +516,7 @@ open class DevKitSensorControl(
                     }
                 }
             } catch (e: Exception) {
-                // Handle the exception
+                logGetResponse(ENDPOINT_LIGHT, 0, e.message ?: "", userInitiated)
                 Timber.tag(TAG).e("API Ambient Exception occurred :${e.message}")
                 withContext(Dispatchers.Main) {
                     btn.isClickable = true
@@ -445,12 +527,19 @@ open class DevKitSensorControl(
     }
 
     @SuppressLint("SetTextI18n")
-    private suspend fun doInMicroPhoneBackground(view: TextView, ipAddress: String) {
+    private suspend fun doInMicroPhoneBackground(
+        view: TextView,
+        ipAddress: String,
+    ) {
         withContext(Dispatchers.IO) {
             try {
                 val url = "http://$ipAddress"
-                val retro = Retrofit.Builder().baseUrl(url)
-                    .addConverterFactory(GsonConverterFactory.create()).build()
+                val retro =
+                    Retrofit
+                        .Builder()
+                        .baseUrl(url)
+                        .addConverterFactory(GsonConverterFactory.create())
+                        .build()
                 val response = retro.create(APIInterface::class.java).getMicrophoneStatus()
                 println("Response: $response")
                 if (response.isSuccessful) {
@@ -471,19 +560,29 @@ open class DevKitSensorControl(
         }
     }
 
-
-    @SuppressLint("SetTextI18n")
-    private suspend fun doInHumidityBackground(view: TextView, btn: View, ipAddress: String) {
+    private suspend fun doInHumidityBackground(
+        view: TextView,
+        btn: View,
+        ipAddress: String,
+        userInitiated: Boolean = false,
+    ) {
         withContext(Dispatchers.IO) {
+            logGetRequest(ENDPOINT_HUMIDITY, userInitiated)
             try {
                 val url = "http://$ipAddress"
-                val retro = Retrofit.Builder().baseUrl(url)
-                    .addConverterFactory(GsonConverterFactory.create()).build()
+                val retro =
+                    Retrofit
+                        .Builder()
+                        .baseUrl(url)
+                        .addConverterFactory(GsonConverterFactory.create())
+                        .build()
                 val response = retro.create(APIInterface::class.java).getHumidityStatus()
-                println("Response: $response")
                 if (response.isSuccessful) {
                     val data = response.body()
-                    println("data: $data")
+                    val summary =
+                        data?.humidity_percentage?.let { "$it %" }
+                            ?: context.getString(R.string.unknown)
+                    logGetResponse(ENDPOINT_HUMIDITY, response.code(), summary, userInitiated)
                     withContext(Dispatchers.Main) {
                         if (data != null) {
                             view.text = data.humidity_percentage + " %"
@@ -492,57 +591,66 @@ open class DevKitSensorControl(
                         btn.isClickable = true
                     }
                 } else {
-                    withContext(Dispatchers.Main){
+                    logGetResponse(ENDPOINT_HUMIDITY, response.code(), response.message(), userInitiated)
+                    withContext(Dispatchers.Main) {
                         btn.isEnabled = true
                         btn.isClickable = true
                     }
-
-                    //df
                     Timber.tag(TAG).e("API Humidity Response failed:${response.message()}")
                 }
             } catch (e: Exception) {
-                withContext(Dispatchers.Main){
+                logGetResponse(ENDPOINT_HUMIDITY, 0, e.message ?: "", userInitiated)
+                withContext(Dispatchers.Main) {
                     btn.isEnabled = true
                     btn.isClickable = true
                 }
-
-                // Handle the exception
                 Timber.tag(TAG).e("API Humidity Exception occurred ${e.message} ")
             } finally {
-                withContext(Dispatchers.Main){
+                withContext(Dispatchers.Main) {
                     btn.isEnabled = true
                     btn.isClickable = true
                 }
-
             }
         }
     }
 
     @SuppressLint("SetTextI18n")
-    private suspend fun doInTempBackground(view: TextView, btn: View, ipAddress: String) {
-        // Disable the button immediately on the main thread
+    private suspend fun doInTempBackground(
+        view: TextView,
+        btn: View,
+        ipAddress: String,
+        userInitiated: Boolean = false,
+    ) {
         withContext(Dispatchers.Main) {
             btn.isClickable = false
             btn.isEnabled = false
         }
         withContext(Dispatchers.IO) {
+            logGetRequest(ENDPOINT_TEMPERATURE, userInitiated)
             try {
                 val url = "http://$ipAddress"
-                val retro = Retrofit.Builder().baseUrl(url)
-                    .addConverterFactory(GsonConverterFactory.create()).build()
-                val response = retro.create(APIInterface::class.java).getTempStatus() // Assuming you have a getTempStatus() method
-                println("Response: $response")
+                val retro =
+                    Retrofit
+                        .Builder()
+                        .baseUrl(url)
+                        .addConverterFactory(GsonConverterFactory.create())
+                        .build()
+                val response = retro.create(APIInterface::class.java).getTempStatus()
                 if (response.isSuccessful) {
                     val data = response.body()
-                    println("data: $data")
+                    val summary =
+                        data?.temperature_celcius?.let { "$it °C" }
+                            ?: context.getString(R.string.unknown)
+                    logGetResponse(ENDPOINT_TEMPERATURE, response.code(), summary, userInitiated)
                     withContext(Dispatchers.Main) {
                         if (data != null) {
-                            view.text = data.temperature_celcius + " °C" // Assuming you have a temperature field
+                            view.text = data.temperature_celcius + " °C"
                         }
                         btn.isClickable = true
                         btn.isEnabled = true
                     }
                 } else {
+                    logGetResponse(ENDPOINT_TEMPERATURE, response.code(), response.message(), userInitiated)
                     Timber.tag(TAG).e("API Temp Response failed: ${response.message()}")
                     withContext(Dispatchers.Main) {
                         btn.isClickable = true
@@ -550,6 +658,7 @@ open class DevKitSensorControl(
                     }
                 }
             } catch (e: Exception) {
+                logGetResponse(ENDPOINT_TEMPERATURE, 0, e.message ?: "", userInitiated)
                 Timber.tag(TAG).e("API Temp Exception occurred :${e.message}")
                 withContext(Dispatchers.Main) {
                     btn.isClickable = true
@@ -566,17 +675,21 @@ open class DevKitSensorControl(
             sensorDemoGridItemBinding.envIcon.setImageDrawable(icon)
         }
 
-        layoutParams = GridLayout.LayoutParams(
-            GridLayout.spec(GridLayout.UNDEFINED, 1f),
-            GridLayout.spec(GridLayout.UNDEFINED, 1f)
-        ).apply {
-            width = 0
-        }
-
+        layoutParams =
+            GridLayout
+                .LayoutParams(
+                    GridLayout.spec(GridLayout.UNDEFINED, 1f),
+                    GridLayout.spec(GridLayout.UNDEFINED, 1f),
+                ).apply {
+                    width = 0
+                }
     }
 
     @SuppressLint("SetTextI18n")
-    private fun showMicrophoneDialog(title: String, ipAddress: String) {
+    private fun showMicrophoneDialog(
+        title: String,
+        ipAddress: String,
+    ) {
         var apiJob: Job? = null
         val devKitSensorDialog = Dialog(context, R.style.Style_Dialog_Rounded_Corner)
         devKitSensorDialog.setContentView(R.layout.dev_kit_sensor_917_dialog_layout)
@@ -584,7 +697,7 @@ open class DevKitSensorControl(
         val dialogWidth = (context.resources.displayMetrics.widthPixels * 0.92f).toInt()
         devKitSensorDialog.window?.setLayout(
             dialogWidth,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         val header: TextView = devKitSensorDialog.findViewById(R.id.header)
         val subTitle: TextView = devKitSensorDialog.findViewById(R.id.subTitle)
@@ -609,17 +722,20 @@ open class DevKitSensorControl(
         }
         devKitSensorDialog.show()
 
-        apiJob = CoroutineScope(Dispatchers.IO).launch {
-            while (true) {
-                doInMicroPhoneBackground(microphoneHolder, ipAddress)
-                delay(TIME_OUT)
+        apiJob =
+            CoroutineScope(Dispatchers.IO).launch {
+                while (true) {
+                    doInMicroPhoneBackground(microphoneHolder, ipAddress)
+                    delay(TIME_OUT)
+                }
             }
-        }
-
     }
 
     @SuppressLint("SetTextI18n")
-    private fun showAmbientLightDialog(title: String, ipAddress: String) {
+    private fun showAmbientLightDialog(
+        title: String,
+        ipAddress: String,
+    ) {
         var apiJob: Job? = null
         val devKitSensorDialog = Dialog(context, R.style.Style_Dialog_Rounded_Corner)
         devKitSensorDialog.setContentView(R.layout.dev_kit_sensor_917_dialog_layout)
@@ -627,7 +743,7 @@ open class DevKitSensorControl(
         val dialogWidth = (context.resources.displayMetrics.widthPixels * 0.92f).toInt()
         devKitSensorDialog.window?.setLayout(
             dialogWidth,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         val header: TextView = devKitSensorDialog.findViewById(R.id.header)
         val subTitle: TextView = devKitSensorDialog.findViewById(R.id.subTitle)
@@ -648,7 +764,7 @@ open class DevKitSensorControl(
             yesBtn.isEnabled = false
             yesBtn.isClickable = false
             CoroutineScope(Dispatchers.IO).launch {
-                doInAmbientBackground(abiHolder, yesBtn, ipAddress)
+                doInAmbientBackground(abiHolder, yesBtn, ipAddress, userInitiated = true)
             }
         }
         noBtn.setOnClickListener {
@@ -659,19 +775,22 @@ open class DevKitSensorControl(
         }
         devKitSensorDialog.show()
 
-        apiJob = CoroutineScope(Dispatchers.IO).launch {
-            while (true) {
-                doInAmbientBackground(abiHolder, yesBtn, ipAddress)
-                delay(TIME_OUT)
+        apiJob =
+            CoroutineScope(Dispatchers.IO).launch {
+                while (true) {
+                    doInAmbientBackground(abiHolder, yesBtn, ipAddress)
+                    delay(TIME_OUT)
+                }
             }
-        }
-
     }
 
-
-    /* LED functionality Implementation */
-    private fun imageForLightOn(view: ImageView, red: Boolean, blue: Boolean, green: Boolean) {
-
+    // LED functionality Implementation
+    private fun imageForLightOn(
+        view: ImageView,
+        red: Boolean,
+        blue: Boolean,
+        green: Boolean,
+    ) {
         view.setImageResource(R.drawable.light_on)
         var idColor = 0
         if (red && blue && green) {
@@ -693,24 +812,27 @@ open class DevKitSensorControl(
         }
         view.setColorFilter(
             ContextCompat.getColor(context, idColor),
-            android.graphics.PorterDuff.Mode.SRC_IN
+            android.graphics.PorterDuff.Mode.SRC_IN,
         )
     }
 
-    private fun showLEDControlDialog(title: String, ipAddress: String) {
+    private fun showLEDControlDialog(
+        title: String,
+        ipAddress: String,
+    ) {
         val apiJob: Job? = null
         val devKitSensorDialog = Dialog(context, R.style.Style_Dialog_Rounded_Corner)
         devKitSensorDialog.setContentView(
-            R.layout.dev_kit_sesnor_917_led_control_dialog_layout
+            R.layout.dev_kit_sesnor_917_led_control_dialog_layout,
         )
         devKitSensorDialog.window?.setLayout(
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         val dialogWidth = (context.resources.displayMetrics.widthPixels * 0.92f).toInt()
         devKitSensorDialog.window?.setLayout(
             dialogWidth,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         val header: TextView = devKitSensorDialog.findViewById(R.id.header)
         val subTitle: TextView = devKitSensorDialog.findViewById(R.id.subTitle)
@@ -729,7 +851,7 @@ open class DevKitSensorControl(
         subTitle.text = title
         subTitle.visibility = View.GONE
 
-        //LED Switch Off condition
+        // LED Switch Off condition
         imageForLightOn(view = ledImageStatus, red = false, blue = false, green = false)
         setInitialOnOffBtnBackground()
 
@@ -738,7 +860,7 @@ open class DevKitSensorControl(
         }
 
         yesBtn.setOnClickListener {
-            refreshLEDStatus(ipAddress)
+            refreshLEDStatus(ipAddress, userInitiated = true)
         }
         noBtn.setOnClickListener {
             devKitSensorDialog.dismiss()
@@ -754,7 +876,7 @@ open class DevKitSensorControl(
 
         offLEDBtn.setOnClickListener {
             CoroutineScope(Dispatchers.IO).launch {
-                setAllLEDOff(ledImageStatus, ipAddress,context)
+                setAllLEDOff(ledImageStatus, ipAddress, context)
             }
         }
 
@@ -819,9 +941,12 @@ open class DevKitSensorControl(
         }
     }
 
-    private fun refreshLEDStatus(ipAddress: String) {
+    private fun refreshLEDStatus(
+        ipAddress: String,
+        userInitiated: Boolean = false,
+    ) {
         CoroutineScope(Dispatchers.IO).launch {
-            getAllLEDStatus(ledImageStatus, ipAddress)
+            getAllLEDStatus(ledImageStatus, ipAddress, userInitiated)
         }
     }
 
@@ -850,20 +975,27 @@ open class DevKitSensorControl(
                 ledImageStatus,
                 btnRedStatus,
                 btnGreenStatus,
-                btnBlueStatus, ipAddress
+                btnBlueStatus,
+                ipAddress,
             )
         }
     }
 
     private suspend fun setLEDCtrl(
-        view: ImageView, red: Boolean, green: Boolean, blue: Boolean,
-        ipAddress: String
+        view: ImageView,
+        red: Boolean,
+        green: Boolean,
+        blue: Boolean,
+        ipAddress: String,
     ) {
         withContext(Dispatchers.Default) {
-
             val url = "http://$ipAddress"
-            val retro = Retrofit.Builder().baseUrl(url)
-                .addConverterFactory(GsonConverterFactory.create()).build()
+            val retro =
+                Retrofit
+                    .Builder()
+                    .baseUrl(url)
+                    .addConverterFactory(GsonConverterFactory.create())
+                    .build()
             val ledStatus = retro.create(APIInterface::class.java)
             val params: MutableMap<String, String> = HashMap()
             var statusRed: String = OFF
@@ -882,46 +1014,59 @@ open class DevKitSensorControl(
             }
             params.put(BLUE, statusBlue)
 
-            ledStatus.setRedLEDOn(params).enqueue(object : Callback<LEDResponse> {
-                override fun onResponse(call: Call<LEDResponse>, response: Response<LEDResponse>) {
-                    println("Response: $response")
-                    if (response.isSuccessful) {
-                        val data = response.body()
-                        println("data: $data")
+            val bodySummary = ledBodySummary(statusRed, statusGreen, statusBlue)
+            logPostRequest(ENDPOINT_LED, bodySummary)
+            ledStatus.setRedLEDOn(params).enqueue(
+                object : Callback<LEDResponse> {
+                    override fun onResponse(
+                        call: Call<LEDResponse>,
+                        response: Response<LEDResponse>,
+                    ) {
+                        if (response.isSuccessful) {
+                            val data = response.body()
+                            val summary =
+                                data?.let { ledResponseSummary(it) }
+                                    ?: context.getString(R.string.unknown)
+                            logPostResponse(ENDPOINT_LED, response.code(), summary)
 
-                        if (data != null) {
-                            if (data.red.equals(OFF) && data.green.equals(OFF)
-                                && data.blue.equals(OFF)
-                            ) {
-                                imageForLightOn(view, false, false, false)
-                            } else {
-                                imageForLightOn(view, red, blue, green)
+                            if (data != null) {
+                                if (data.red.equals(OFF) && data.green.equals(OFF) &&
+                                    data.blue.equals(OFF)
+                                ) {
+                                    imageForLightOn(view, false, false, false)
+                                } else {
+                                    imageForLightOn(view, red, blue, green)
+                                }
+                                setBtnColorBackground()
                             }
-                            setBtnColorBackground()
+                        } else {
+                            logPostResponse(ENDPOINT_LED, response.code(), response.message())
                         }
-                    } else {
-                            //ignore
                     }
-                }
 
-                override fun onFailure(call: Call<LEDResponse>, t: Throwable) {
-                    btnRedStatus = false
-                    btnBlueStatus = false
-                    btnGreenStatus = false
-                    setOffBtnBackground()
-                    imageForLightOn(view, false, false, false)
+                    override fun onFailure(
+                        call: Call<LEDResponse>,
+                        t: Throwable,
+                    ) {
+                        logPostResponse(ENDPOINT_LED, 0, t.message ?: "")
+                        btnRedStatus = false
+                        btnBlueStatus = false
+                        btnGreenStatus = false
+                        setOffBtnBackground()
+                        imageForLightOn(view, false, false, false)
                     /*Toast.makeText(
                         context,
                         "Failed to connect. Check your Wi-Fi connection",
                         Toast.LENGTH_SHORT
                     ).show()*/
-                    CustomToastManager.show(
-                        context,"Failed to connect. Check your Wi-Fi connection",
-                        5000
-                    )
-                }
-
-            })
+                        CustomToastManager.show(
+                            context,
+                            "Failed to connect. Check your Wi-Fi connection",
+                            5000,
+                        )
+                    }
+                },
+            )
         }
     }
 
@@ -932,7 +1077,11 @@ open class DevKitSensorControl(
         return networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    private suspend fun setAllLEDOff(view: ImageView, ipAddress: String, context: Context) {
+    private suspend fun setAllLEDOff(
+        view: ImageView,
+        ipAddress: String,
+        context: Context,
+    ) {
         withContext(Dispatchers.IO) {
             // 1. Validate ipAddress
             if (ipAddress.isBlank()) {
@@ -940,7 +1089,7 @@ open class DevKitSensorControl(
                 CustomToastManager.show(
                     context,
                     "IP address is empty",
-                    5000
+                    5000,
                 )
                 return@withContext
             }
@@ -950,7 +1099,7 @@ open class DevKitSensorControl(
                 CustomToastManager.show(
                     context,
                     "No internet connection",
-                    5000
+                    5000,
                 )
                 return@withContext
             }
@@ -962,132 +1111,167 @@ open class DevKitSensorControl(
                 CustomToastManager.show(
                     context,
                     "Invalid IP address format",
-                    5000
+                    5000,
                 )
                 return@withContext
             }
 
-            val retro = Retrofit.Builder().baseUrl(url)
-                .addConverterFactory(GsonConverterFactory.create()).build()
+            val retro =
+                Retrofit
+                    .Builder()
+                    .baseUrl(url)
+                    .addConverterFactory(GsonConverterFactory.create())
+                    .build()
             val ledStatus = retro.create(APIInterface::class.java)
-            val body = mapOf(
-                RED to OFF,
-                GREEN to OFF,
-                BLUE to OFF
-            )
-            ledStatus.setAllLEdsOnOff(body).enqueue(object : Callback<LEDResponse> {
-
-                override fun onResponse(call: Call<LEDResponse>, response: Response<LEDResponse>) {
-                    println("Response: $response")
-                    if (response.isSuccessful) {
-                        val data = response.body()
-                        println("data: $data")
-                        if (data != null) {
-                            if (data.red.equals(OFF) && data.green.equals(OFF)
-                                && data.blue.equals(OFF)
-                            ) {
-                                btnRedStatus = false
-                                btnBlueStatus = false
-                                btnGreenStatus = false
-
-                                setOffBtnBackground()
-                                imageForLightOn(view, btnRedStatus, btnBlueStatus, btnGreenStatus)
-                            } else {
-                                imageForLightOn(view, false, false, false)
-                                setOffBtnBackground()
-                            }
-                        }
-                    }
-                }
-
-                override fun onFailure(call: Call<LEDResponse>, t: Throwable) {
-                    btnRedStatus = false
-                    btnBlueStatus = false
-                    btnGreenStatus = false
-                    setOffBtnBackground()
-                    imageForLightOn(view, false, false, false)
-                    CustomToastManager.show(
-                        context,
-                        "Failed to connect. Check your Wi-Fi connection",
-                        5000
-                    )
-
-                }
-
-            })
-
-        }
-    }
-
-    private suspend fun setAllLEDOn(view: ImageView, ipAddress: String) {
-        withContext(Dispatchers.IO) {
-            val url = "http://$ipAddress"
-            if(null != url){
-                val retro = Retrofit.Builder().baseUrl(url)
-                    .addConverterFactory(GsonConverterFactory.create()).build()
-                val ledStatus = retro.create(APIInterface::class.java)
-                val body = mapOf(
-                    RED to ON,
-                    GREEN to ON,
-                    BLUE to ON
+            val body =
+                mapOf(
+                    RED to OFF,
+                    GREEN to OFF,
+                    BLUE to OFF,
                 )
-                ledStatus.setAllLEdsOnOff(body).enqueue(object : Callback<LEDResponse> {
-                    override fun onResponse(call: Call<LEDResponse>, response: Response<LEDResponse>) {
-                        println("Response: $response")
+            logPostRequest(ENDPOINT_LED, ledBodySummary(OFF, OFF, OFF))
+            ledStatus.setAllLEdsOnOff(body).enqueue(
+                object : Callback<LEDResponse> {
+                    override fun onResponse(
+                        call: Call<LEDResponse>,
+                        response: Response<LEDResponse>,
+                    ) {
                         if (response.isSuccessful) {
                             val data = response.body()
-                            println("data: $data")
+                            val summary =
+                                data?.let { ledResponseSummary(it) }
+                                    ?: context.getString(R.string.unknown)
+                            logPostResponse(ENDPOINT_LED, response.code(), summary)
                             if (data != null) {
-                                if (data.red.equals(OFF) && data.green.equals(OFF)
-                                    && data.blue.equals(OFF)
+                                if (data.red.equals(OFF) && data.green.equals(OFF) &&
+                                    data.blue.equals(OFF)
                                 ) {
                                     btnRedStatus = false
                                     btnBlueStatus = false
                                     btnGreenStatus = false
+
                                     setOffBtnBackground()
-                                    imageForLightOn(
-                                        view,
-                                        btnRedStatus,
-                                        btnBlueStatus,
-                                        btnGreenStatus
-                                    )
+                                    imageForLightOn(view, btnRedStatus, btnBlueStatus, btnGreenStatus)
                                 } else {
-                                    btnRedStatus = true
-                                    btnBlueStatus = true
-                                    btnGreenStatus = true
-                                    setOnBtnBackground()
-                                    imageForLightOn(
-                                        view,
-                                        btnRedStatus,
-                                        btnBlueStatus,
-                                        btnGreenStatus
-                                    )
+                                    imageForLightOn(view, false, false, false)
+                                    setOffBtnBackground()
                                 }
                             }
+                        } else {
+                            logPostResponse(ENDPOINT_LED, response.code(), response.message())
                         }
                     }
 
-                    override fun onFailure(call: Call<LEDResponse>, t: Throwable) {
+                    override fun onFailure(
+                        call: Call<LEDResponse>,
+                        t: Throwable,
+                    ) {
+                        logPostResponse(ENDPOINT_LED, 0, t.message ?: "")
                         btnRedStatus = false
                         btnBlueStatus = false
                         btnGreenStatus = false
                         setOffBtnBackground()
-                        imageForLightOn(view, btnRedStatus, btnBlueStatus, btnGreenStatus)
+                        imageForLightOn(view, false, false, false)
+                        CustomToastManager.show(
+                            context,
+                            "Failed to connect. Check your Wi-Fi connection",
+                            5000,
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    private suspend fun setAllLEDOn(
+        view: ImageView,
+        ipAddress: String,
+    ) {
+        withContext(Dispatchers.IO) {
+            val url = "http://$ipAddress"
+            if (null != url) {
+                val retro =
+                    Retrofit
+                        .Builder()
+                        .baseUrl(url)
+                        .addConverterFactory(GsonConverterFactory.create())
+                        .build()
+                val ledStatus = retro.create(APIInterface::class.java)
+                val body =
+                    mapOf(
+                        RED to ON,
+                        GREEN to ON,
+                        BLUE to ON,
+                    )
+                logPostRequest(ENDPOINT_LED, ledBodySummary(ON, ON, ON))
+                ledStatus.setAllLEdsOnOff(body).enqueue(
+                    object : Callback<LEDResponse> {
+                        override fun onResponse(
+                            call: Call<LEDResponse>,
+                            response: Response<LEDResponse>,
+                        ) {
+                            if (response.isSuccessful) {
+                                val data = response.body()
+                                val summary =
+                                    data?.let { ledResponseSummary(it) }
+                                        ?: context.getString(R.string.unknown)
+                                logPostResponse(ENDPOINT_LED, response.code(), summary)
+                                if (data != null) {
+                                    if (data.red.equals(OFF) && data.green.equals(OFF) &&
+                                        data.blue.equals(OFF)
+                                    ) {
+                                        btnRedStatus = false
+                                        btnBlueStatus = false
+                                        btnGreenStatus = false
+                                        setOffBtnBackground()
+                                        imageForLightOn(
+                                            view,
+                                            btnRedStatus,
+                                            btnBlueStatus,
+                                            btnGreenStatus,
+                                        )
+                                    } else {
+                                        btnRedStatus = true
+                                        btnBlueStatus = true
+                                        btnGreenStatus = true
+                                        setOnBtnBackground()
+                                        imageForLightOn(
+                                            view,
+                                            btnRedStatus,
+                                            btnBlueStatus,
+                                            btnGreenStatus,
+                                        )
+                                    }
+                                }
+                            } else {
+                                logPostResponse(ENDPOINT_LED, response.code(), response.message())
+                            }
+                        }
+
+                        override fun onFailure(
+                            call: Call<LEDResponse>,
+                            t: Throwable,
+                        ) {
+                            logPostResponse(ENDPOINT_LED, 0, t.message ?: "")
+                            btnRedStatus = false
+                            btnBlueStatus = false
+                            btnGreenStatus = false
+                            setOffBtnBackground()
+                            imageForLightOn(view, btnRedStatus, btnBlueStatus, btnGreenStatus)
                         /*Toast.makeText(
                             context,
                             "Failed to connect. Check your Wi-Fi connection",
                             Toast.LENGTH_SHORT
                         ).show()*/
-                        CustomToastManager.show(
-                            context,"Failed to connect. Check your Wi-Fi connection",
-                            5000
-                        )
-                    }
-
-                })
+                            CustomToastManager.show(
+                                context,
+                                "Failed to connect. Check your Wi-Fi connection",
+                                5000,
+                            )
+                        }
+                    },
+                )
             }
-
-
         }
     }
 
@@ -1095,18 +1279,23 @@ open class DevKitSensorControl(
         withContext(Dispatchers.IO) {
             try {
                 val url = "http://$ipAddress"
-                val retro = Retrofit.Builder().baseUrl(url)
-                    .addConverterFactory(GsonConverterFactory.create()).build()
+                val retro =
+                    Retrofit
+                        .Builder()
+                        .baseUrl(url)
+                        .addConverterFactory(GsonConverterFactory.create())
+                        .build()
                 val response = retro.create(APIInterface::class.java).getLedSwitchStatus()
                 println("Response: $response")
                 if (response.isSuccessful) {
                     val data = response.body()
                     println("data: $data")
                     if (data != null) {
-                        if (data.status_led == ON)
+                        if (data.status_led == ON) {
                             switchOffLEDStatusOff(ipAddress)
-                        else
+                        } else {
                             refreshLEDStatus(ipAddress)
+                        }
                     }
                 } else {
                     Timber.tag(TAG).e("getLedSwitch Response failed: ${response.message()}")
@@ -1118,64 +1307,91 @@ open class DevKitSensorControl(
         }
     }
 
-    private suspend fun setLEDStatusOff(view: ImageView, ipAddress: String) {
+    private suspend fun setLEDStatusOff(
+        view: ImageView,
+        ipAddress: String,
+    ) {
         withContext(Dispatchers.Default) {
             val url = "http://$ipAddress"
-            val retro = Retrofit.Builder().baseUrl(url)
-                .addConverterFactory(GsonConverterFactory.create()).build()
+            val retro =
+                Retrofit
+                    .Builder()
+                    .baseUrl(url)
+                    .addConverterFactory(GsonConverterFactory.create())
+                    .build()
             val ledStatus = retro.create(APIInterface::class.java)
-            val body = mapOf(
-                STATUS_LED to OFF
-            )
-            ledStatus.setLEDStatusOff(body).enqueue(object : Callback<LEDStatusResponse> {
-                override fun onResponse(
-                    call: Call<LEDStatusResponse>,
-                    response: Response<LEDStatusResponse>
-                ) {
-                    println("Response: $response")
-                    if (response.isSuccessful) {
-                        val data = response.body()
-                        println("data: $data")
-                        if (data != null) {
-                            //refresh the current LED status
-                            refreshLEDStatus(ipAddress)
+            val body =
+                mapOf(
+                    STATUS_LED to OFF,
+                )
+            logPostRequest(ENDPOINT_STATUS_LED, "$STATUS_LED=$OFF")
+            ledStatus.setLEDStatusOff(body).enqueue(
+                object : Callback<LEDStatusResponse> {
+                    override fun onResponse(
+                        call: Call<LEDStatusResponse>,
+                        response: Response<LEDStatusResponse>,
+                    ) {
+                        if (response.isSuccessful) {
+                            val data = response.body()
+                            val summary = data?.status_led ?: context.getString(R.string.unknown)
+                            logPostResponse(ENDPOINT_STATUS_LED, response.code(), summary)
+                            if (data != null) {
+                                refreshLEDStatus(ipAddress)
+                            }
+                        } else {
+                            logPostResponse(ENDPOINT_STATUS_LED, response.code(), response.message())
                         }
                     }
-                }
 
-                override fun onFailure(call: Call<LEDStatusResponse>, t: Throwable) {
-                    btnRedStatus = false
-                    btnBlueStatus = false
-                    btnGreenStatus = false
-                    setOffBtnBackground()
-                    imageForLightOn(view, false, false, false)
+                    override fun onFailure(
+                        call: Call<LEDStatusResponse>,
+                        t: Throwable,
+                    ) {
+                        logPostResponse(ENDPOINT_STATUS_LED, 0, t.message ?: "")
+                        btnRedStatus = false
+                        btnBlueStatus = false
+                        btnGreenStatus = false
+                        setOffBtnBackground()
+                        imageForLightOn(view, false, false, false)
                     /*Toast.makeText(
                         context,
                         "Failed to connect. Check your Wi-Fi connection",
                         Toast.LENGTH_SHORT
                     ).show()
-           */
-                    CustomToastManager.show(
-                        context,"Failed to connect. Check your Wi-Fi connection",
-                        5000
-                    )
-                }
-
-            })
+                     */
+                        CustomToastManager.show(
+                            context,
+                            "Failed to connect. Check your Wi-Fi connection",
+                            5000,
+                        )
+                    }
+                },
+            )
         }
     }
 
-    private suspend fun getAllLEDStatus(view: ImageView, ipAddress: String) {
+    private suspend fun getAllLEDStatus(
+        view: ImageView,
+        ipAddress: String,
+        userInitiated: Boolean = false,
+    ) {
         withContext(Dispatchers.Default) {
+            logGetRequest(ENDPOINT_LED, userInitiated)
             try {
                 val url = "http://$ipAddress"
-                val retro = Retrofit.Builder().baseUrl(url)
-                    .addConverterFactory(GsonConverterFactory.create()).build()
+                val retro =
+                    Retrofit
+                        .Builder()
+                        .baseUrl(url)
+                        .addConverterFactory(GsonConverterFactory.create())
+                        .build()
                 val response = retro.create(APIInterface::class.java).getLedStatus()
-                println("Response: $response")
                 if (response.isSuccessful) {
                     val data = response.body()
-                    println("data: $data")
+                    val summary =
+                        data?.let { ledResponseSummary(it) }
+                            ?: context.getString(R.string.unknown)
+                    logGetResponse(ENDPOINT_LED, response.code(), summary, userInitiated)
                     if (data != null) {
                         withContext(Dispatchers.Main) {
                             btnRedStatus = data.red == ON
@@ -1186,27 +1402,31 @@ open class DevKitSensorControl(
                         }
                     }
                 } else {
+                    logGetResponse(ENDPOINT_LED, response.code(), response.message(), userInitiated)
                     Timber.tag(TAG).e("getAllLEDStatus Response failed: ${response.message()}")
                 }
             } catch (e: Exception) {
-                // Handle the exception
+                logGetResponse(ENDPOINT_LED, 0, e.message ?: "", userInitiated)
                 Timber.tag(TAG).e("getAllLEDStatus Exception occurred: ${e.message}")
             }
         }
     }
 
     @SuppressLint("SetTextI18n")
-    private fun showHumidityDialog(title: String, ipAddress: String) {
+    private fun showHumidityDialog(
+        title: String,
+        ipAddress: String,
+    ) {
         var apiJob: Job? = null
         val devKitSensorDialog = Dialog(context, R.style.Style_Dialog_Rounded_Corner)
         devKitSensorDialog.setContentView(
-            R.layout.dev_kit_sensor_917_dialog_layout
+            R.layout.dev_kit_sensor_917_dialog_layout,
         )
         devKitSensorDialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         val dialogWidth = (context.resources.displayMetrics.widthPixels * 0.92f).toInt()
         devKitSensorDialog.window?.setLayout(
             dialogWidth,
-            ViewGroup.LayoutParams.WRAP_CONTENT
+            ViewGroup.LayoutParams.WRAP_CONTENT,
         )
         val header: TextView = devKitSensorDialog.findViewById(R.id.header)
         val subTitle: TextView = devKitSensorDialog.findViewById(R.id.subTitle)
@@ -1225,7 +1445,7 @@ open class DevKitSensorControl(
             yesBtn.isEnabled = false
             yesBtn.isClickable = false
             CoroutineScope(Dispatchers.IO).launch {
-                doInHumidityBackground(humidityHolder, yesBtn, ipAddress)
+                doInHumidityBackground(humidityHolder, yesBtn, ipAddress, userInitiated = true)
             }
         }
         noBtn.setOnClickListener {
@@ -1236,33 +1456,31 @@ open class DevKitSensorControl(
         }
         devKitSensorDialog.show()
 
-        apiJob = CoroutineScope(Dispatchers.IO).launch {
-            while (true) {
-                doInHumidityBackground(humidityHolder, yesBtn, ipAddress)
-                delay(TIME_OUT)
+        apiJob =
+            CoroutineScope(Dispatchers.IO).launch {
+                while (true) {
+                    doInHumidityBackground(humidityHolder, yesBtn, ipAddress)
+                    delay(TIME_OUT)
+                }
             }
-        }
-
     }
-
 
     override fun fetchData(response: SensorsResponse?) {
         if (response != null) {
-            //Temp
+            // Temp
             if (response.temperature.temperature_celcius.isNotEmpty()) {
                 tempResponse = response.temperature.temperature_celcius
             }
-            //Humi
+            // Humi
             if (response.humidity.humidity_percentage.isNotEmpty()) {
-                humiResponse = response.temperature.temperature_celcius
+                humiResponse = response.humidity.humidity_percentage
             }
-            //Ambi
+            // Ambi
             if (response.light.ambient_light_lux.isNotEmpty()) {
                 ambiResponse = response.light.ambient_light_lux
             }
         }
     }
-
 
     companion object {
         const val SPACE = " "
@@ -1279,8 +1497,13 @@ open class DevKitSensorControl(
         const val GREEN = "green"
         const val BLUE = "blue"
         const val STATUS_LED = "status_led"
+        private const val ENDPOINT_TEMPERATURE = "/temperature"
+        private const val ENDPOINT_HUMIDITY = "/humidity"
+        private const val ENDPOINT_LIGHT = "/light"
+        private const val ENDPOINT_ACCELEROMETER = "/accelerometer"
+        private const val ENDPOINT_GYROSCOPE = "/gyroscope"
+        private const val ENDPOINT_LED = "/led"
+        private const val ENDPOINT_STATUS_LED = "/status_led"
         private val TAG = Companion::class.java.simpleName.toString()
     }
-
-
 }

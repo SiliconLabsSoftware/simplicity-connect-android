@@ -10,6 +10,7 @@
         android:layout_height="match_parent"
         android:gravity="top|center_vertical"
         android:orientation="vertical"
+        android:layout_marginTop="@dimen/matter_18dp"
         tools:ignore="UselessParent">
 
         <TextView
@@ -21,7 +22,7 @@
             android:layout_margin="@dimen/matter_5dp"
             android:gravity="center"
             android:text="@string/matter_on_off_cluster_title"
-            android:textSize="14sp"
+            android:textSize="@dimen/text_size_SM"
              />
 
         <ImageView
@@ -73,6 +74,7 @@
                 style="@style/button_add_data_outlined"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:textSize="@dimen/text_size_SM"
                 android:layout_margin="@dimen/matter_20dp"
                 android:layout_weight="1" />
         </LinearLayout>

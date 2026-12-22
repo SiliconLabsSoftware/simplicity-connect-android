@@ -15,12 +15,8 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <!-- Fake Status Bar View -->
         <View
             android:id="@+id/fakeStatusBar"
-            android:layout_alignParentStart="true"
-            android:layout_alignParentEnd="true"
-            android:layout_alignParentTop="true"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:background="@color/silabs_redtheme_status_bar_color" />
@@ -48,7 +44,6 @@
                 app:title="@string/smart_lock_title_name"
                 app:titleTextColor="#ffff" />
 
-            <!-- Right most ImageView -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -62,84 +57,110 @@
 
                 <ImageView
                     android:id="@+id/smartLockConfigure"
-                    android:layout_width="0dp"
+                    android:layout_width="@dimen/matter_36dp"
                     android:layout_height="@dimen/matter_36dp"
                     android:layout_gravity="center"
                     android:layout_marginEnd="@dimen/matter_15dp"
-                    android:layout_weight="1"
-                    android:contentDescription="@string/matter_refresh_button"
-                    android:padding="3dp"
-                    app:srcCompat="@drawable/ic_settings" />
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_settings"
+                    android:padding="@dimen/matter_5dp"
+                    android:scaleType="fitCenter"
+                    app:srcCompat="@drawable/ic_settings"
+                    app:tint="@color/silabs_white" />
 
+                <ImageView
+                    android:id="@+id/showLogs"
+                    android:layout_width="@dimen/matter_36dp"
+                    android:layout_height="@dimen/matter_36dp"
+                    android:layout_gravity="center"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:clickable="true"
+                    android:contentDescription="@string/activity_log"
+                    android:focusable="true"
+                    android:padding="@dimen/matter_5dp"
+                    android:scaleType="fitCenter"
+                    app:srcCompat="@drawable/redesign_ic_menu_device_services_logs"
+                    app:tint="@color/silabs_white" />
 
             </LinearLayout>
         </androidx.constraintlayout.widget.ConstraintLayout>
     </com.google.android.material.appbar.AppBarLayout>
 
-    <LinearLayout
-        android:id="@+id/smartLockPlaceHolder"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:layout_marginTop="80dp"
+    <FrameLayout
+        android:id="@+id/log_fragment_container"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
         android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/appBarLayout">
+        app:layout_constraintTop_toBottomOf="@+id/appBarLayout" />
 
-        <androidx.fragment.app.FragmentContainerView
-            android:id="@+id/fragment_container"
-            android:name="com.siliconlabs.bledemo.features.demo.smartlock.fragments.SmartLockFragment"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/aws_place_holder"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:visibility="gone"
+    <FrameLayout
+        android:id="@+id/demo_content_container"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/appBarLayout">
 
         <LinearLayout
-            android:id="@+id/placeholder"
+            android:id="@+id/smartLockPlaceHolder"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <androidx.fragment.app.FragmentContainerView
+                android:id="@+id/fragment_container"
+                android:name="com.siliconlabs.bledemo.features.demo.smartlock.fragments.SmartLockFragment"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/aws_place_holder"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:gravity="center"
             android:orientation="vertical"
-            android:visibility="visible"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/appBarLayout">
+            android:visibility="gone">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:padding="@dimen/adapter_item_padding"
-                android:text="@string/matter_scanner_adapter_empty_list_title"
-                android:textColor="@color/adapter_item_title_color"
-                android:textSize="@dimen/text_size_L" />
-
-            <TextView
-                android:id="@+id/tv_empty_scan_action_hint"
+            <LinearLayout
+                android:id="@+id/placeholder"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:gravity="center"
-                android:text="@string/dev_kit_sensor_empty"
-                android:textColor="@color/adapter_item_title_color"
-                android:textSize="@dimen/text_size_SM" />
+                android:orientation="vertical"
+                android:visibility="visible">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:padding="@dimen/adapter_item_padding"
+                    android:text="@string/matter_scanner_adapter_empty_list_title"
+                    android:textColor="@color/adapter_item_title_color"
+                    android:textSize="@dimen/text_size_L" />
+
+                <TextView
+                    android:id="@+id/tv_empty_scan_action_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:text="@string/dev_kit_sensor_empty"
+                    android:textColor="@color/adapter_item_title_color"
+                    android:textSize="@dimen/text_size_SM" />
+
+            </LinearLayout>
 
         </LinearLayout>
 
-    </LinearLayout>
+    </FrameLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

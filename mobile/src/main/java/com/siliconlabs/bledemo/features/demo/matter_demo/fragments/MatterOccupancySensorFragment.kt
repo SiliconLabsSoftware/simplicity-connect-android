@@ -1,6 +1,5 @@
 package com.siliconlabs.bledemo.features.demo.matter_demo.fragments
 
-import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -8,7 +7,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
@@ -16,141 +14,254 @@ import androidx.fragment.app.FragmentTransaction
 import androidx.lifecycle.lifecycleScope
 import chip.devicecontroller.ChipClusters
 import chip.devicecontroller.ChipDeviceController
-import chip.devicecontroller.GetConnectedDeviceCallbackJni
 import com.siliconlabs.bledemo.R
-import com.siliconlabs.bledemo.bluetooth.beacon_utils.eddystone.Constants
 import com.siliconlabs.bledemo.databinding.FragmentMatterOccupancySensorBinding
 import com.siliconlabs.bledemo.features.demo.matter_demo.activities.MatterDemoActivity
 import com.siliconlabs.bledemo.features.demo.matter_demo.controller.GenericChipDeviceListener
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment.Companion.ARG_DEVICE_MODEL
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment.Companion.INIT
 import com.siliconlabs.bledemo.features.demo.matter_demo.fragments.MatterLightFragment.Companion.ON_OFF_CLUSTER_ENDPOINT
+import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterActivityLogListener
 import com.siliconlabs.bledemo.features.demo.matter_demo.model.MatterScannedResultModel
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.ChipClient
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.FragmentUtils
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterDeviceReachability
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterLogValueFormatter
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MatterOfflineWatcher
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.MessageDialogFragment
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.SharedPrefsUtils
-import com.siliconlabs.bledemo.utils.CustomToastManager
-import kotlinx.coroutines.CoroutineScope
+import com.siliconlabs.bledemo.features.demo.matter_demo.utils.consumeMatterActivityLogBack
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.annotations.NotNull
 import timber.log.Timber
-
 
 class MatterOccupancySensorFragment : Fragment() {
     private lateinit var dialog: MessageDialogFragment
-    val dialogTag = "MessageDialog"
+    private val dialogTag = "MessageDialog"
     private lateinit var mPrefs: SharedPreferences
     private val deviceController: ChipDeviceController
         get() = ChipClient.getDeviceController(requireContext())
     private var customProgressDialog: CustomProgressDialog? = null
-    private lateinit var scope: CoroutineScope
     private lateinit var binding: FragmentMatterOccupancySensorBinding
     private var deviceId: Long = INIT
     private var endpointId: Int = ON_OFF_CLUSTER_ENDPOINT
     private lateinit var model: MatterScannedResultModel
-    private val scopeFun = MainScope()
-    private var job: Job? = null
+    private var observationJob: Job? = null
+    private var operationsActive = false
+    private var lastOccupancyState: Boolean? = null
+    private var occupancyReadLogged = false
+    private var occupancySubscriptionStartedLogged = false
+    private var offlineWatcher: MatterOfflineWatcher? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        mPrefs = requireContext().getSharedPreferences(
-            MatterDemoActivity.MATTER_PREF,
-            AppCompatActivity.MODE_PRIVATE
-        )
-        if (requireArguments() != null) {
-            model = requireArguments().getParcelable(ARG_DEVICE_MODEL)!!
-            deviceId = model.deviceId
-            Timber.tag(TAG).e( "deviceID: " + model)
-        }
+        mPrefs =
+            requireContext().getSharedPreferences(
+                MatterDemoActivity.MATTER_PREF,
+                AppCompatActivity.MODE_PRIVATE,
+            )
+        model = requireArguments().getParcelable(ARG_DEVICE_MODEL)!!
+        deviceId = model.deviceId
+        Timber.tag(TAG).e("deviceID: $model")
+    }
 
-        if (deviceId != null) {
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
+        binding = FragmentMatterOccupancySensorBinding.inflate(inflater, container, false)
+        return binding.root
+    }
 
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
+        super.onViewCreated(view, savedInstanceState)
+        operationsActive = true
+        (activity as MatterDemoActivity).hideQRScanner()
+        deviceController.setCompletionListener(OccupancySensorChipControllerCallback())
+        binding.imageOccupancyNo.visibility = View.VISIBLE
+        binding.imageOccupancyDetected.visibility = View.GONE
+
+        if (deviceId != INIT) {
             showMatterProgressDialog(getString(R.string.matter_device_status))
-
-            // retrieveSavedDevices()
-            CoroutineScope(Dispatchers.IO).launch {
-                // This code will run asynchronously
-
-                val resultq = checkForDeviceStatus()
-                if (resultq) {
-                    println("Operation was successful")
-                    removeProgress()
-                    // prepareList()
-
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                val connected = checkForDeviceStatus()
+                if (isAdded) {
+                    withContext(Dispatchers.Main) {
+                        removeProgress()
+                        if (connected) {
+                            startBackgroundTask()
+                        }
+                    }
                 }
             }
         }
-        startUpdates()
-        //back handling
-        requireActivity().onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
+
+        requireActivity().onBackPressedDispatcher.addCallback(
+            viewLifecycleOwner,
+            onBackPressedCallback,
+        )
     }
 
     private suspend fun checkForDeviceStatus(): Boolean {
-        return withContext(Dispatchers.Default) {
-            // Simulate a time-consuming task
-
-            deviceController.getConnectedDevicePointer(deviceId, object :
-                GetConnectedDeviceCallbackJni.GetConnectedDeviceCallback {
-                override fun onDeviceConnected(devicePointer: Long) {
-                    model.isDeviceOnline = true
-                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-                    //   removeProgress()
-                }
-
-                override fun onConnectionFailure(nodeId: Long, error: Exception?) {
-                    model.isDeviceOnline = false
-                    removeProgress()
-                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                    showMessageDialog()
-                }
-            })
-
-            delay(Constants.SCAN_TIMER * 500)
-
-            true
+        val context = context ?: return false
+        val connected = MatterDeviceReachability.isReachable(context, deviceId)
+        if (!isAdded) {
+            return false
         }
+        model.isDeviceOnline = connected
+        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, connected)
+        if (connected) {
+            matterLogListener()?.onMatterDeviceConnected()
+        } else {
+            Timber.tag(TAG).w("Occupancy sensor unreachable for nodeId $deviceId")
+            removeProgress()
+            stopBackgroundTask()
+            showMessageDialog()
+        }
+        return connected
+    }
+
+    private fun startOfflineWatcher() {
+        offlineWatcher?.cancel()
+        offlineWatcher =
+            MatterOfflineWatcher(
+                scope = viewLifecycleOwner.lifecycleScope,
+                context = requireContext(),
+                nodeId = deviceId,
+                isActive = { isAdded && operationsActive },
+                onOffline = { handleDeviceOffline() },
+            ).also { it.start() }
+    }
+
+    private fun startBackgroundTask() {
+        startOfflineWatcher()
+        observationJob =
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                while (coroutineContext.isActive && operationsActive) {
+                    try {
+                        sendReadValue()
+                    } catch (error: Exception) {
+                        if (operationsActive && isAdded) {
+                            Timber.tag(TAG).w(error, "Occupancy read failed")
+                        }
+                        offlineWatcher?.recordFailure()
+                    }
+                    delay(STATE_POLL_INTERVAL_MS)
+                }
+            }
+    }
+
+    private fun stopBackgroundTask() {
+        observationJob?.cancel()
+        observationJob = null
+        offlineWatcher?.cancel()
+        offlineWatcher = null
+    }
+
+    private fun matterLogListener(): MatterActivityLogListener? = activity as? MatterActivityLogListener
+
+    private fun handleDeviceOffline() {
+        if (!operationsActive) return
+        operationsActive = false
+        stopBackgroundTask()
+        SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
+        if (isAdded) {
+            requireActivity().runOnUiThread {
+                showMessageDialog()
+            }
+        }
+    }
+
+    private suspend fun getOccupancySensorClusterForDevice(): ChipClusters.OccupancySensingCluster =
+        ChipClusters.OccupancySensingCluster(
+            ChipClient.getConnectedDevicePointer(requireContext(), deviceId),
+            endpointId,
+        )
+
+    private suspend fun sendReadValue() {
+        getOccupancySensorClusterForDevice().readOccupancyAttribute(
+            object :
+                ChipClusters.IntegerAttributeCallback {
+                override fun onSuccess(value: Int) {
+                    offlineWatcher?.recordSuccess()
+                    if (!operationsActive || !isAdded) return
+                    SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
+                    val isOccupied = value > 0
+                    val state = MatterLogValueFormatter.occupancyStateLabel(requireContext(), isOccupied)
+                    when {
+                        !occupancyReadLogged -> {
+                            occupancyReadLogged = true
+                            matterLogListener()?.onMatterOccupancySensorStateReceived(state, "Read")
+                            lastOccupancyState = isOccupied
+                            if (!occupancySubscriptionStartedLogged) {
+                                occupancySubscriptionStartedLogged = true
+                                matterLogListener()?.onMatterOccupancySensorSubscriptionStarted()
+                            }
+                        }
+
+                        lastOccupancyState != isOccupied -> {
+                            lastOccupancyState = isOccupied
+                            matterLogListener()?.onMatterOccupancySensorStateReceived(state, "Subscription")
+                        }
+                    }
+                    Timber.tag(TAG).d("Occupancy Value: $value")
+                    requireActivity().runOnUiThread {
+                        if (!operationsActive || !isAdded) return@runOnUiThread
+                        if (isOccupied) {
+                            binding.imageOccupancyNo.visibility = View.GONE
+                            binding.imageOccupancyDetected.visibility = View.VISIBLE
+                        } else {
+                            binding.imageOccupancyNo.visibility = View.VISIBLE
+                            binding.imageOccupancyDetected.visibility = View.GONE
+                        }
+                    }
+                }
+
+                override fun onError(error: Exception?) {
+                    Timber.tag(TAG).e(error, "error readOccupancySensorType")
+                    offlineWatcher?.recordFailure()
+                }
+            },
+        )
     }
 
     private fun showMessageDialog() {
         try {
-            if (isAdded && !requireActivity().isFinishing) {
-                requireActivity().runOnUiThread {
-                    if (!MessageDialogFragment.isDialogShowing()) {
-                        dialog = MessageDialogFragment()
-                        dialog.setMessage(getString(R.string.matter_device_offline_text))
-                        dialog.setOnDismissListener {
-                            removeProgress()
-                            if (requireActivity().supportFragmentManager.getBackStackEntryCount() > 0) {
-                                requireActivity().supportFragmentManager.popBackStack();
-                            } else {
-                                FragmentUtils.getHost(
+            if (!isAdded || requireActivity().isFinishing) return
+            requireActivity().runOnUiThread {
+                if (!isAdded) return@runOnUiThread
+                if (!MessageDialogFragment.isDialogShowing()) {
+                    dialog = MessageDialogFragment()
+                    dialog.setMessage(getString(R.string.matter_device_offline_text))
+                    dialog.setOnDismissListener {
+                        removeProgress()
+                        if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
+                            requireActivity().supportFragmentManager.popBackStack()
+                        } else {
+                            FragmentUtils
+                                .getHost(
                                     this@MatterOccupancySensorFragment,
-                                    MatterDoorFragment.CallBackHandler::class.java
-                                )
-                                    .onBackHandler()
-                            }
+                                    CallBackHandler::class.java,
+                                ).onBackHandler()
                         }
-                        val transaction: FragmentTransaction =
-                            requireActivity().supportFragmentManager.beginTransaction()
-
-                        dialog.show(transaction, dialogTag)
                     }
+                    val transaction: FragmentTransaction =
+                        requireActivity().supportFragmentManager.beginTransaction()
+                    dialog.show(transaction, dialogTag)
                 }
-            } else {
-                Timber.e("device offline")
             }
         } catch (e: Exception) {
-            Timber.e("Exception Occurred :$e")
+            Timber.tag(TAG).e(e, "Exception showing offline dialog")
         }
-
-
     }
 
     private fun removeProgress() {
@@ -167,131 +278,50 @@ class MatterOccupancySensorFragment : Fragment() {
         customProgressDialog!!.show()
     }
 
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-
-        binding = FragmentMatterOccupancySensorBinding.inflate(inflater, container, false)
-        return binding.root
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        (activity as MatterDemoActivity).hideQRScanner()
-        scope = viewLifecycleOwner.lifecycleScope
-        deviceController.setCompletionListener(OccupancySensorChipControllerCallback())
-        //default Image loaded
-        binding.imageOccupancyNo.visibility = View.VISIBLE
-        binding.imageOccupancyDetected.visibility = View.GONE
-
-    }
-
-    private val onBackPressedCallback = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {
-
-            if (requireActivity().supportFragmentManager.getBackStackEntryCount() > 0) {
-                requireActivity().supportFragmentManager.popBackStack();
-            } else {
-                FragmentUtils.getHost(
-                    this@MatterOccupancySensorFragment,
-                    CallBackHandler::class.java
-                ).onBackHandler()
-            }
-
-
-        }
-    }
-
-    private suspend fun getOccupancySensorClusterForDevice(): ChipClusters.OccupancySensingCluster {
-        return ChipClusters.OccupancySensingCluster(
-            ChipClient.getConnectedDevicePointer(requireContext(), deviceId),
-            endpointId
-        )
-    }
-
-    private fun startUpdates() {
-        stopUpdates()
-        job = scopeFun.launch {
-            while (true) {
-                // getData() // the function that should be ran every second
-                // sendReadValueCommandClick()
-                sendReadValueCommand()
-                delay(2000)
-            }
-        }
-    }
-
-    private fun stopUpdates() {
-        job?.cancel()
-        job = null
-    }
-
-
-    private suspend fun sendReadValueCommand() {
-
-        getOccupancySensorClusterForDevice().readOccupancyAttribute(object :
-            ChipClusters.IntegerAttributeCallback {
-            override fun onSuccess(value: Int) {
-                removeProgress()
-                println("Occupancy Value: ${value}")
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, true)
-                requireActivity().runOnUiThread {
-                    if (value > 0) {
-                        binding.imageOccupancyNo.visibility = View.GONE
-                        binding.imageOccupancyDetected.visibility = View.VISIBLE
-                    } else {
-                        binding.imageOccupancyNo.visibility = View.VISIBLE
-                        binding.imageOccupancyDetected.visibility = View.GONE
-                    }
-                }
-
-            }
-
-            override fun onError(error: Exception?) {
-                SharedPrefsUtils.updateDeviceByDeviceId(mPrefs, deviceId, false)
-                Timber.tag(TAG).e( "error readOccupancySensorType  :$error" )
-                showMessageDialog()
-            }
-        })
-
-    }
-
-
-    private fun showMessage(msg: String) {
-        requireActivity().runOnUiThread {
-            //Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
-            CustomToastManager.show(
-                requireContext(),msg,5000
-            )
-        }
-    }
-
     override fun onDestroyView() {
+        operationsActive = false
+        stopBackgroundTask()
+        matterLogListener()?.onMatterOccupancySensorControlClosed()
         super.onDestroyView()
-        stopUpdates()
     }
 
+    private val onBackPressedCallback =
+        object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (this@MatterOccupancySensorFragment.consumeMatterActivityLogBack()) return
+                if (requireActivity().supportFragmentManager.backStackEntryCount > 0) {
+                    requireActivity().supportFragmentManager.popBackStack()
+                } else {
+                    FragmentUtils
+                        .getHost(
+                            this@MatterOccupancySensorFragment,
+                            CallBackHandler::class.java,
+                        ).onBackHandler()
+                }
+            }
+        }
 
     inner class OccupancySensorChipControllerCallback : GenericChipDeviceListener() {
         override fun onConnectDeviceComplete() {}
 
-        override fun onCommissioningComplete(nodeId: Long, errorCode: Long) {
-             Timber.tag(TAG).d( "onCommissioningComplete for nodeId $nodeId: $errorCode")
-            //showMessage("Address update complete for nodeId $nodeId with code $errorCode")
+        override fun onCommissioningComplete(
+            nodeId: Long,
+            errorCode: Long,
+        ) {
+            Timber.tag(TAG).d("onCommissioningComplete for nodeId $nodeId: $errorCode")
         }
 
         override fun onNotifyChipConnectionClosed() {
-             Timber.tag(TAG).d( "onNotifyChipConnectionClosed")
+            Timber.tag(TAG).d("onNotifyChipConnectionClosed")
         }
 
         override fun onCloseBleComplete() {
-             Timber.tag(TAG).d( "onCloseBleComplete")
+            Timber.tag(TAG).d("onCloseBleComplete")
         }
 
         override fun onError(error: Throwable?) {
             super.onError(error)
-             Timber.tag(TAG).d( "onError : $error")
+            Timber.tag(TAG).d("onError : $error")
         }
     }
 
@@ -300,7 +330,9 @@ class MatterOccupancySensorFragment : Fragment() {
     }
 
     companion object {
-        private val TAG = Companion::class.java.simpleName.toString()
+        private val TAG = MatterOccupancySensorFragment::class.java.simpleName
+        private const val COUNTDOWN_INTERVAL = 500L
+        private const val STATE_POLL_INTERVAL_MS = 2000L
 
         fun newInstance(): MatterOccupancySensorFragment = MatterOccupancySensorFragment()
     }

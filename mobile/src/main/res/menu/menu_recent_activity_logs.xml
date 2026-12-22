@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/menu_sort_activity_logs"
+        android:icon="@drawable/redesign_ic_menu_scanner_sort"
+        android:title="@string/activity_log_sort_menu"
+        app:iconTint="@color/menu_icon"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/clear_all_activity_logs"
+        android:title="@string/clear_all_activity_log_history"
+        app:showAsAction="never" />
+
+</menu>

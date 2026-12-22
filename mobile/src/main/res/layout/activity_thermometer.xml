@@ -26,208 +26,232 @@
         android:minHeight="?attr/actionBarSize"
         android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
         app:navigationIconTint="@color/silabs_white"
+        app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
         app:titleCentered="true"
         app:titleTextAppearance="@style/TextAppearance.ToolbarTitle"
         app:titleTextColor="@color/silabs_white"
-        tools:title="@string/title_Health_Thermometer" />
+        tools:title="@string/title_Health_Thermometer">
 
-    <LinearLayout
+        <include layout="@layout/include_toolbar_show_logs" />
+    </com.google.android.material.appbar.MaterialToolbar>
+
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/silabs_white"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="24dp"
-        android:paddingVertical="14dp">
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-        <TextView
-            android:id="@+id/connection_label"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:fontFamily="@font/stolzl_regular"
-            android:text="@string/health_thermo_connected_prefix"
-            android:textAllCaps="true"
-            android:textColor="@color/silabs_redtheme_body_text_color"
-            android:textSize="@dimen/text_size_SM" />
-
-        <TextView
-            android:id="@+id/connection_device_name"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:fontFamily="@font/stolzl_regular"
-            android:maxLines="1"
-            android:textColor="@color/silabs_redtheme_scanner_header_text_color"
-            android:textSize="@dimen/text_size_SM"
-            tools:text="Thermometer Example" />
-    </LinearLayout>
-
-    <com.google.android.material.card.MaterialCardView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/thermo_card_margin_horizontal"
-        android:layout_marginVertical="@dimen/thermo_card_margin_vertical"
-        app:cardBackgroundColor="@color/silabs_white"
-        app:cardCornerRadius="@dimen/thermo_card_corner_radius"
-        app:cardElevation="@dimen/thermo_card_elevation">
+        <FrameLayout
+            android:id="@+id/log_fragment_container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
 
         <LinearLayout
+            android:id="@+id/demo_content_container"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:orientation="vertical">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:background="@color/silabs_white"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="20dp"
-                android:paddingTop="16dp"
-                android:paddingBottom="12dp">
+                android:paddingHorizontal="24dp"
+                android:paddingVertical="14dp">
 
                 <TextView
+                    android:id="@+id/connection_label"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_weight="0.65"
+                    android:layout_weight="1"
                     android:fontFamily="@font/stolzl_regular"
-                    android:text="@string/temperature"
+                    android:text="@string/health_thermo_connected_prefix"
                     android:textAllCaps="true"
-                    android:textColor="@color/silabs_redtheme_scanner_header_text_color"
+                    android:textColor="@color/silabs_redtheme_body_text_color"
                     android:textSize="@dimen/text_size_SM" />
 
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.75"
-                    android:layout_gravity="end"
-                    android:gravity="end"
-                    android:orientation="horizontal">
-
-                    <LinearLayout
-                        android:id="@+id/thermo_unit_f_tab"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_horizontal"
-                        android:orientation="vertical"
-                        android:paddingTop="4dp">
-
-                        <TextView
-                            android:id="@+id/thermo_unit_f_label"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="@font/stolzl_regular"
-                            android:layout_gravity="start"
-                            android:text="@string/f_symbol"
-                            android:textColor="@color/silabs_redtheme_scanner_header_text_color"
-                            android:textSize="@dimen/text_size_M" />
-
-                        <View
-                            android:id="@+id/thermo_unit_f_underline"
-                            android:layout_width="80dp"
-                            android:layout_height="@dimen/thermo_tab_underline_selected"
-                            android:layout_marginTop="6dp"
-                            android:background="@color/silabs_redtheme_primary_color" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/thermo_unit_c_tab"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_horizontal|end"
-                        android:orientation="vertical"
-                        android:paddingTop="4dp">
-
-                        <TextView
-                            android:id="@+id/thermo_unit_c_label"
-                            android:layout_width="80dp"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="@font/stolzl_regular"
-                            android:layout_gravity="start"
-                            android:text="@string/c_symbol"
-                            android:textColor="@color/silabs_redtheme_scanner_header_text_color"
-                            android:textSize="@dimen/text_size_M" />
-
-                        <View
-                            android:id="@+id/thermo_unit_c_underline"
-                            android:layout_width="match_parent"
-                            android:layout_height="@dimen/thermo_tab_underline_unselected"
-                            android:layout_marginTop="6dp"
-                            android:background="@color/silabs_divider" />
-                    </LinearLayout>
-                </LinearLayout>
-            </LinearLayout>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginHorizontal="20dp"
-                android:background="@color/silabs_divider" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingHorizontal="20dp"
-                android:paddingTop="24dp"
-                android:paddingBottom="24dp">
-
-                <com.siliconlabs.bledemo.features.demo.health_thermometer.views.TemperatureDisplay
-                    android:id="@+id/thermo_large_temperature"
-                    android:layout_width="0dp"
-                    android:padding="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:layout_weight="1"
-                    app:large_text_size="@dimen/thermo_large_temp_primary_text_size"
-                    app:small_text_size="@dimen/thermo_large_temp_secondary_text_size" />
-
-                <LinearLayout
+                <TextView
+                    android:id="@+id/connection_device_name"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center_vertical"
-                    android:layout_marginStart="16dp"
-                    android:gravity="start"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/stolzl_regular"
+                    android:maxLines="1"
+                    android:textColor="@color/silabs_redtheme_scanner_header_text_color"
+                    android:textSize="@dimen/text_size_SM"
+                    tools:text="Thermometer Example" />
+            </LinearLayout>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/thermo_card_margin_horizontal"
+                android:layout_marginVertical="@dimen/thermo_card_margin_vertical"
+                app:cardBackgroundColor="@color/silabs_white"
+                app:cardCornerRadius="@dimen/thermo_card_corner_radius"
+                app:cardElevation="@dimen/thermo_card_elevation">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <TextView
-                        android:id="@+id/thermo_large_time_text"
-                        style="@style/ThermoValueText"
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:fontFamily="@font/stolzl_medium"
-                        android:hint="@string/loading_ellipsis"
-                        android:textColor="@color/silabs_redtheme_scanner_header_text_color" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="20dp"
+                        android:paddingTop="16dp"
+                        android:paddingBottom="12dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:fontFamily="@font/stolzl_regular"
-                        android:text="@string/health_thermo_type_label"
-                        android:textAllCaps="true"
-                        android:textColor="@color/silabs_redtheme_body_text_color"
-                        android:textSize="@dimen/thermo_label_text_size" />
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="0.65"
+                            android:fontFamily="@font/stolzl_regular"
+                            android:text="@string/temperature"
+                            android:textAllCaps="true"
+                            android:textColor="@color/silabs_redtheme_scanner_header_text_color"
+                            android:textSize="@dimen/text_size_SM" />
 
-                    <TextView
-                        android:id="@+id/thermo_type_value_text"
-                        style="@style/ThermoValueText"
-                        android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="end"
+                            android:layout_weight="0.75"
+                            android:gravity="end"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:id="@+id/thermo_unit_f_tab"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:paddingTop="4dp">
+
+                                <TextView
+                                    android:id="@+id/thermo_unit_f_label"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_gravity="start"
+                                    android:fontFamily="@font/stolzl_regular"
+                                    android:text="@string/f_symbol"
+                                    android:textColor="@color/silabs_redtheme_scanner_header_text_color"
+                                    android:textSize="@dimen/text_size_M" />
+
+                                <View
+                                    android:id="@+id/thermo_unit_f_underline"
+                                    android:layout_width="80dp"
+                                    android:layout_height="@dimen/thermo_tab_underline_selected"
+                                    android:layout_marginTop="6dp"
+                                    android:background="@color/silabs_redtheme_primary_color" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/thermo_unit_c_tab"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center_horizontal|end"
+                                android:orientation="vertical"
+                                android:paddingTop="4dp">
+
+                                <TextView
+                                    android:id="@+id/thermo_unit_c_label"
+                                    android:layout_width="80dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_gravity="start"
+                                    android:fontFamily="@font/stolzl_regular"
+                                    android:text="@string/c_symbol"
+                                    android:textColor="@color/silabs_redtheme_scanner_header_text_color"
+                                    android:textSize="@dimen/text_size_M" />
+
+                                <View
+                                    android:id="@+id/thermo_unit_c_underline"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="@dimen/thermo_tab_underline_unselected"
+                                    android:layout_marginTop="6dp"
+                                    android:background="@color/silabs_divider" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginHorizontal="20dp"
+                        android:background="@color/silabs_divider" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:fontFamily="@font/stolzl_regular"
-                        android:hint="@string/loading_ellipsis"
-                        android:textColor="@color/silabs_redtheme_scanner_header_text_color" />
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="20dp"
+                        android:paddingTop="24dp"
+                        android:paddingBottom="24dp">
+
+                        <com.siliconlabs.bledemo.features.demo.health_thermometer.views.TemperatureDisplay
+                            android:id="@+id/thermo_large_temperature"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center_vertical"
+                            android:layout_weight="1"
+                            android:padding="0dp"
+                            app:large_text_size="@dimen/thermo_large_temp_primary_text_size"
+                            app:small_text_size="@dimen/thermo_large_temp_secondary_text_size" />
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center_vertical"
+                            android:layout_marginStart="16dp"
+                            android:gravity="start"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/thermo_large_time_text"
+                                style="@style/ThermoValueText"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/stolzl_medium"
+                                android:hint="@string/loading_ellipsis"
+                                android:textColor="@color/silabs_redtheme_scanner_header_text_color" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:fontFamily="@font/stolzl_regular"
+                                android:text="@string/health_thermo_type_label"
+                                android:textAllCaps="true"
+                                android:textColor="@color/silabs_redtheme_body_text_color"
+                                android:textSize="@dimen/thermo_label_text_size" />
+
+                            <TextView
+                                android:id="@+id/thermo_type_value_text"
+                                style="@style/ThermoValueText"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:fontFamily="@font/stolzl_regular"
+                                android:hint="@string/loading_ellipsis"
+                                android:textColor="@color/silabs_redtheme_scanner_header_text_color" />
+                        </LinearLayout>
+                    </LinearLayout>
                 </LinearLayout>
-            </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
         </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+    </FrameLayout>
 
 </LinearLayout>

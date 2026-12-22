@@ -40,18 +40,20 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             android:background="@color/silabs_redtheme_tool_bar_color"
+            android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/statusBarToolbarSeparator"
+            app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
             app:title="@string/matter_tile"
             app:titleTextColor="#ffff" />
 
-        <!-- Toolbar actions: align to toolbar row (not full status-bar header); clickable ripples for touch. -->
+        <!-- Toolbar actions -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="0dp"
-            android:layout_marginEnd="@dimen/matter_20dp"
+            android:layout_marginEnd="@dimen/matter_15dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             app:layout_constraintBottom_toBottomOf="@id/toolbar"
@@ -75,6 +77,7 @@
                 android:id="@+id/scanQRCode"
                 android:layout_width="@dimen/matter_36dp"
                 android:layout_height="@dimen/matter_36dp"
+                android:layout_marginEnd="@dimen/matter_15dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
                 android:contentDescription="@string/mater_scan_qr_code"
@@ -82,18 +85,41 @@
                 android:padding="@dimen/matter_5dp"
                 android:scaleType="fitCenter"
                 app:srcCompat="@drawable/ic_qr_code_scanner" />
+
+            <ImageView
+                android:id="@+id/showLogs"
+                android:layout_width="@dimen/matter_36dp"
+                android:layout_height="@dimen/matter_36dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/activity_log"
+                android:focusable="true"
+                android:padding="@dimen/matter_5dp"
+                android:scaleType="fitCenter"
+                app:srcCompat="@drawable/redesign_ic_menu_device_services_logs"
+                app:tint="@color/silabs_white" />
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <FrameLayout
-        android:id="@+id/matter_container"
+        android:id="@+id/log_fragment_container"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginBottom="10dp"
-        android:background="@drawable/modal_bg"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/appBarLayout"
-        tools:text="Matter Demo" />
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/demo_content_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <FrameLayout
+            android:id="@+id/matter_container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/modal_bg"
+            tools:text="Matter Demo" />
+    </FrameLayout>
 </LinearLayout>

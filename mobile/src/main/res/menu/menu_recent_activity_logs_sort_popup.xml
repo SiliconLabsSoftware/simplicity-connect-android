@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/action_sort_by_name"
+            android:title="@string/activity_log_sort_by_name" />
+        <item
+            android:id="@+id/action_sort_by_date_time"
+            android:title="@string/activity_log_sort_by_date_time" />
+    </group>
+</menu>

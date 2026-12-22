@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <!-- Item Header -->
+    <TextView
+        android:id="@+id/tv_item_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        tools:text="Item 1"
+        android:textSize="14sp"
+        android:textColor="@color/primary_text_dark"
+        android:paddingVertical="4dp" />
+
+    <!-- Item Subtitle -->
+    <TextView
+        android:id="@+id/tv_item_subtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        tools:text="Sub Item 1"
+        android:textSize="12sp"
+        android:textColor="@color/secondary_text_color"
+        android:paddingBottom="8dp" />
+
+    <!-- Divider -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider_color"
+        android:layout_marginVertical="4dp" />
+
+</LinearLayout>

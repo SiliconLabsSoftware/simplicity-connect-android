@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gear menu: Set as default (black) / Delete (red) — larger touch targets -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/cbap_cert_menu_bg"
+    android:elevation="6dp"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/tv_menu_set_default"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/selectableItemBackground"
+        android:fontFamily="@font/stolzl_regular"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:paddingStart="20dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="16dp"
+        android:text="@string/cbap_set_as_default"
+        android:textColor="@color/black"
+        android:textSize="15sp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/silabs_divider" />
+
+    <TextView
+        android:id="@+id/tv_menu_delete"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/selectableItemBackground"
+        android:fontFamily="@font/stolzl_regular"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:paddingStart="20dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="16dp"
+        android:text="@string/cbap_delete"
+        android:textColor="@color/silabs_primary_color"
+        android:textSize="15sp" />
+</LinearLayout>

@@ -36,13 +36,32 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             android:background="@color/silabs_redtheme_tool_bar_color"
+            android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/statusBarToolbarSeparator"
+            app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
             app:title="@string/channel_sounding_screen_name"
-            app:titleTextColor="#ffff" />
+            app:titleTextColor="#ffff">
+
+            <include layout="@layout/include_toolbar_show_logs" />
+        </androidx.appcompat.widget.Toolbar>
     </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <FrameLayout
+        android:id="@+id/log_fragment_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/demo_content_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
 
     <FrameLayout
         android:id="@+id/configure_container"
@@ -278,5 +297,6 @@
                 android:textColor="@color/silabs_white"
                 android:visibility="gone" />
         </RelativeLayout>
+    </LinearLayout>
     </LinearLayout>
 </LinearLayout>

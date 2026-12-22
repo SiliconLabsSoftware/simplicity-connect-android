@@ -14,15 +14,16 @@ import kotlinx.coroutines.launch
 import java.util.*
 
 class ShareLogServices : Service() {
-    override fun onBind(intent: Intent): IBinder? {
-        return null
-    }
+    override fun onBind(intent: Intent): IBinder? = null
 
     private var serviceLooper: Looper? = null
     private var serviceHandler: ServiceHandler? = null
+    private var logTextOverride: String? = null
 
     // Handler that receives messages from the thread
-    private inner class ServiceHandler(looper: Looper?) : Handler(looper!!) {
+    private inner class ServiceHandler(
+        looper: Looper?,
+    ) : Handler(looper!!) {
         override fun handleMessage(msg: Message) {
             val logsText = parseLogsToText()
             if (logsText == null) {
@@ -33,8 +34,11 @@ class ShareLogServices : Service() {
             sendIntent.action = Intent.ACTION_SEND
             sendIntent.putExtra(Intent.EXTRA_TEXT, logsText)
             sendIntent.type = "text/plain"
-            val shareIntent = Intent.createChooser(sendIntent,
-                resources.getString(R.string.app_name_simplicity_Connect) + " LOGS")
+            val shareIntent =
+                Intent.createChooser(
+                    sendIntent,
+                    resources.getString(R.string.app_name_simplicity_Connect) + " LOGS",
+                )
             shareIntent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
             startActivity(shareIntent)
             stopSelf(msg.arg1)
@@ -43,8 +47,11 @@ class ShareLogServices : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        val thread = HandlerThread("ServiceStartArguments",
-                Process.THREAD_PRIORITY_BACKGROUND)
+        val thread =
+            HandlerThread(
+                "ServiceStartArguments",
+                Process.THREAD_PRIORITY_BACKGROUND,
+            )
         thread.start()
 
         // Get the HandlerThread's Looper and use it for our Handler
@@ -52,10 +59,15 @@ class ShareLogServices : Service() {
         serviceHandler = ServiceHandler(serviceLooper)
     }
 
-    override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
-      // Toast.makeText(this, resources.getString(R.string.Preparing_logs_please_wait), Toast.LENGTH_SHORT).show()
+    override fun onStartCommand(
+        intent: Intent,
+        flags: Int,
+        startId: Int,
+    ): Int {
+        logTextOverride = intent.getStringExtra(EXTRA_LOG_TEXT)
+        // Toast.makeText(this, resources.getString(R.string.Preparing_logs_please_wait), Toast.LENGTH_SHORT).show()
         CoroutineScope(Dispatchers.Main).launch {
-            CustomToastManager.show(applicationContext,resources.getString(R.string.Preparing_logs_please_wait),5000)
+            CustomToastManager.show(applicationContext, resources.getString(R.string.Preparing_logs_please_wait), 5000)
         }
         // For each start request, send a message to start a job and deliver the
         // start ID so we know which request we're stopping when we finish the job
@@ -68,6 +80,7 @@ class ShareLogServices : Service() {
     }
 
     private fun parseLogsToText(): String? {
+        logTextOverride?.let { return it }
         val sb = StringBuilder()
         return try {
             Constants.LOGS.forEach {
@@ -77,11 +90,15 @@ class ShareLogServices : Service() {
             }
             sb.toString()
         } catch (ex: ConcurrentModificationException) {
-            //Toast.makeText(this, resources.getString(R.string.Logs_cannot_be_generated), Toast.LENGTH_SHORT).show()
+            // Toast.makeText(this, resources.getString(R.string.Logs_cannot_be_generated), Toast.LENGTH_SHORT).show()
             CoroutineScope(Dispatchers.Main).launch {
-                CustomToastManager.show(applicationContext,resources.getString(R.string.Logs_cannot_be_generated),5000)
+                CustomToastManager.show(applicationContext, resources.getString(R.string.Logs_cannot_be_generated), 5000)
             }
             null
         }
+    }
+
+    companion object {
+        const val EXTRA_LOG_TEXT = "extra_log_text"
     }
 }

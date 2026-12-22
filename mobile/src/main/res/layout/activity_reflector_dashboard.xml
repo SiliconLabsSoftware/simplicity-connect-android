@@ -23,8 +23,10 @@
         android:layout_height="?attr/actionBarSize"
         android:background="@color/silabs_redtheme_tool_bar_color"
         android:fontFamily="@font/stolzl_medium"
+        android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
         app:navigationIcon="@drawable/matter_back"
         app:navigationIconTint="@android:color/white"
+        app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
         app:title="@string/reflector_dashboard_title"
         app:titleTextAppearance="@style/TextAppearance.ReflectorDashboardToolbarTitle"
         app:titleTextColor="@android:color/white">
@@ -40,7 +42,23 @@
             android:contentDescription="@string/reflector_dashboard_settings"
             android:src="@drawable/redesign_ic_settings"
             app:tint="@android:color/white" />
+
+        <include layout="@layout/include_toolbar_show_logs" />
     </com.google.android.material.appbar.MaterialToolbar>
+
+    <FrameLayout
+        android:id="@+id/log_fragment_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/demo_content_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
 
     <ScrollView
         android:layout_width="match_parent"
@@ -360,5 +378,7 @@
         app:icon="@drawable/ic_stop"
         app:iconGravity="textStart"
         app:iconTint="@android:color/white" />
+
+    </LinearLayout>
 
 </LinearLayout>

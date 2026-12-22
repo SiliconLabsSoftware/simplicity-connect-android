@@ -10,12 +10,16 @@ import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.databinding.DialogEslLoadingBinding
 import com.siliconlabs.bledemo.features.demo.esl_demo.model.EslCommand
 
-class EslLoadingDialog(private val command: EslCommand, private val customText: String? = null)
-    : DialogFragment(R.layout.dialog_esl_loading) {
-
+class EslLoadingDialog(
+    private val command: EslCommand,
+    private val customText: String? = null,
+) : DialogFragment(R.layout.dialog_esl_loading) {
     private val binding by viewBinding(DialogEslLoadingBinding::bind)
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
 
         setText(command, customText)
@@ -26,7 +30,10 @@ class EslLoadingDialog(private val command: EslCommand, private val customText: 
         }
     }
 
-    fun setText(command: EslCommand, customText: String? = null) {
+    fun setText(
+        command: EslCommand,
+        customText: String? = null,
+    ) {
         binding.dialogMessage.text = customText ?: getTextFromCommand(command)
     }
 
@@ -37,26 +44,47 @@ class EslLoadingDialog(private val command: EslCommand, private val customText: 
         }
     }
 
-    private fun getTextFromCommand(command: EslCommand) = when (command) {
-        EslCommand.CONNECT -> R.string.loading_dialog_connect
-        EslCommand.CONFIGURE -> R.string.loading_dialog_configure
-        EslCommand.DISCONNECT ->{
-            binding.buttonCancelUpload.visibility = View.GONE
-            R.string.loading_dialog_disconnect
-        }
-        EslCommand.LOAD_INFO -> R.string.loading_dialog_load_tags_info
-        EslCommand.PING -> R.string.loading_dialog_ping_tag
-        EslCommand.REMOVE -> R.string.loading_dialog_remove_tag
-        else -> R.string.unknown_state
-    }.let { getString(it) }
+    private fun getTextFromCommand(command: EslCommand) =
+        when (command) {
+            EslCommand.CONNECT -> {
+                R.string.loading_dialog_connect
+            }
+
+            EslCommand.CONFIGURE -> {
+                R.string.loading_dialog_configure
+            }
+
+            EslCommand.DISCONNECT -> {
+                binding.buttonCancelUpload.visibility = View.GONE
+                R.string.loading_dialog_disconnect
+            }
+
+            EslCommand.LOAD_INFO -> {
+                R.string.loading_dialog_load_tags_info
+            }
+
+            EslCommand.PING -> {
+                R.string.loading_dialog_ping_tag
+            }
+
+            EslCommand.REMOVE -> {
+                R.string.loading_dialog_remove_tag
+            }
+
+            EslCommand.DELETE_TIMED -> {
+                R.string.loading_dialog_delete_timed
+            }
+
+            else -> {
+                R.string.unknown_state
+            }
+        }.let { getString(it) }
 
     companion object {
         const val FRAGMENT_NAME = "loading_dialog"
     }
 
-    interface EslLoadingCallBack{
-
+    interface EslLoadingCallBack {
         fun onUploadingImageCancelledButtonClicked()
-
     }
 }

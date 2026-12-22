@@ -214,6 +214,8 @@
                     android:layout_alignParentStart="true"
                     android:backgroundTint="@color/silabs_white"
                     android:button="@drawable/fav_star"
+                    app:buttonTint="@null"
+                    app:useMaterialThemeColors="false"
                     app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent" />
@@ -233,7 +235,7 @@
 
                 <com.siliconlabs.bledemo.common.views.ExpandArrow
                     android:id="@+id/expand_arrow"
-                    style="@style/Widget.Material3.Button.IconButton"
+                    style="@style/Widget.App.ExpandArrow"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentEnd="true"

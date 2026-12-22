@@ -42,15 +42,97 @@
             app:layout_constraintTop_toTopOf="parent"
             app:titleTextColor="@color/silabs_white"
             tools:layout_editor_absoluteX="0dp"
-            tools:layout_editor_absoluteY="0dp" />
+            tools:layout_editor_absoluteY="0dp">
+
+            <include layout="@layout/include_toolbar_show_logs" />
+        </androidx.appcompat.widget.Toolbar>
 
     </com.google.android.material.appbar.AppBarLayout>
+
+    <FrameLayout
+        android:id="@+id/log_fragment_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_below="@id/appBarLayout"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/log_bucket_tabs_strip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@color/range_test_toolbar_bg"
+                android:orientation="vertical"
+                android:paddingStart="@dimen/matter_16dp"
+                android:paddingTop="@dimen/matter_8dp"
+                android:paddingEnd="@dimen/matter_16dp"
+                android:paddingBottom="@dimen/matter_12dp">
+
+                <LinearLayout
+                    android:id="@+id/log_bucket_tabs_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="@dimen/matter_30dp"
+                    android:background="@drawable/range_test_tabs_track"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="@dimen/matter_4dp">
+
+                    <TextView
+                        android:id="@+id/tv_log_tx_tab"
+                        android:layout_width="0dp"
+                        android:layout_height="@dimen/matter_40dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/range_test_tab_selected"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/stolzl_regular"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingStart="@dimen/matter_8dp"
+                        android:paddingEnd="@dimen/matter_8dp"
+                        android:text="@string/activity_log_range_test_tab_tx"
+                        android:textColor="@color/silabs_primary_text"
+                        android:textSize="@dimen/adapter_label_medium_size" />
+
+                    <TextView
+                        android:id="@+id/tv_log_rx_tab"
+                        android:layout_width="0dp"
+                        android:layout_height="@dimen/matter_40dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/stolzl_regular"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingStart="@dimen/matter_8dp"
+                        android:paddingEnd="@dimen/matter_8dp"
+                        android:text="@string/activity_log_range_test_tab_rx"
+                        android:textColor="@color/silabs_primary_text"
+                        android:textSize="@dimen/adapter_label_medium_size" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/log_fragment_host"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/demo_content_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_below="@id/appBarLayout"
+        android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/range_test_tabs_strip"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_below="@id/appBarLayout"
         android:background="@color/range_test_toolbar_bg"
         android:orientation="vertical"
         android:paddingStart="@dimen/matter_16dp"
@@ -103,8 +185,8 @@
     <FrameLayout
         android:id="@+id/range_test_content"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_below="@id/range_test_tabs_strip">
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
         <LinearLayout
             android:id="@+id/range_test_empty_state"
@@ -157,4 +239,5 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
     </FrameLayout>
+    </LinearLayout>
 </RelativeLayout>

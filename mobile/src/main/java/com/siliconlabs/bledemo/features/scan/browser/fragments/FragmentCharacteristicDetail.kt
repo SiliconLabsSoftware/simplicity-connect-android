@@ -16,15 +16,15 @@ import android.view.*
 import android.widget.*
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.bluetooth.data_types.*
 import com.siliconlabs.bledemo.bluetooth.parsing.Engine
 import com.siliconlabs.bledemo.bluetooth.services.BluetoothService
 import com.siliconlabs.bledemo.features.scan.browser.activities.DeviceServicesActivity
 import com.siliconlabs.bledemo.features.scan.browser.dialogs.CharacteristicWriteDialog
 import com.siliconlabs.bledemo.features.scan.browser.utils.FieldViewHelper
-import com.siliconlabs.bledemo.features.scan.browser.views.*
 import com.siliconlabs.bledemo.features.scan.browser.utils.GlucoseManagement
-import com.siliconlabs.bledemo.R
+import com.siliconlabs.bledemo.features.scan.browser.views.*
 import com.siliconlabs.bledemo.utils.Converters
 import com.siliconlabs.bledemo.utils.CustomToastManager
 import timber.log.Timber
@@ -33,7 +33,6 @@ import kotlin.collections.ArrayList
 
 @SuppressLint("MissingPermission")
 open class FragmentCharacteristicDetail : Fragment() {
-
     var isRemote: Boolean = true
     var writeType = WriteType.REMOTE_WRITE
     private var currRefreshInterval = REFRESH_INTERVAL
@@ -68,18 +67,18 @@ open class FragmentCharacteristicDetail : Fragment() {
 
     private var fieldViewHelper: FieldViewHelper? = null
 
-
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View? {
-        return inflater.inflate(R.layout.fragment_characteristic_details, container, false)
-    }
+        savedInstanceState: Bundle?,
+    ): View? = inflater.inflate(R.layout.fragment_characteristic_details, container, false)
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
         super.onViewCreated(view, savedInstanceState)
-        Timber.d("Characteristic = ${mBluetoothCharact?.uuid.toString()}, instanceId = ${mBluetoothCharact?.instanceId}")
+        Timber.d("Characteristic = ${mBluetoothCharact?.uuid}, instanceId = ${mBluetoothCharact?.instanceId}")
 
         valuesLayout = view.findViewById(R.id.values_layout)
 
@@ -116,21 +115,25 @@ open class FragmentCharacteristicDetail : Fragment() {
     fun createWriteDialog(writeType: WriteType) {
         if (!isRawValue && value.isEmpty()) prepareValueData()
 
-        editableFieldsDialog = CharacteristicWriteDialog(
-            writeDialogListener,
-            writeType,
-            mCharact,
-            value,
-            mGattService,
-            mBluetoothCharact,
-            isRawValue,
-            parseProblem
-        ).also {
-            it.show(parentFragmentManager, "dialog_characteristic_write")
-        }
+        editableFieldsDialog =
+            CharacteristicWriteDialog(
+                writeDialogListener,
+                writeType,
+                mCharact,
+                value,
+                mGattService,
+                mBluetoothCharact,
+                isRawValue,
+                parseProblem,
+            ).also {
+                it.show(parentFragmentManager, "dialog_characteristic_write")
+            }
     }
 
-    fun onActionDataWrite(uuid: String, status: Int) {
+    fun onActionDataWrite(
+        uuid: String,
+        status: Int,
+    ) {
         if (mBluetoothCharact?.uuid.toString() != uuid) {
             return
         }
@@ -141,7 +144,7 @@ open class FragmentCharacteristicDetail : Fragment() {
                     getText(R.string.characteristic_write_success),
                     Toast.LENGTH_SHORT
                 ).show()*/
-                CustomToastManager.show(requireContext(),getString(R.string.characteristic_write_success),5000)
+                CustomToastManager.show(requireContext(), getString(R.string.characteristic_write_success), 5000)
                 editableFieldsDialog?.dismiss()
             } else {
                 /*Toast.makeText(
@@ -149,13 +152,15 @@ open class FragmentCharacteristicDetail : Fragment() {
                     getText(R.string.characteristic_write_fail),
                     Toast.LENGTH_SHORT
                 ).show()*/
-                CustomToastManager.show(requireContext(),getString(R.string.characteristic_write_fail),5000)
-
+                CustomToastManager.show(requireContext(), getString(R.string.characteristic_write_fail), 5000)
             }
         }
     }
 
-    fun onActionDataAvailable(uuidCharacteristic: String, withNotification: Boolean) {
+    fun onActionDataAvailable(
+        uuidCharacteristic: String,
+        withNotification: Boolean,
+    ) {
         if (uuidCharacteristic == mBluetoothCharact?.uuid.toString()) {
             updateValueView(withNotification)
         }
@@ -215,15 +220,14 @@ open class FragmentCharacteristicDetail : Fragment() {
             mBluetoothCharact?.let {
                 it.writeType = editableFieldsDialog?.getChosenWriteMethod()
                     ?: BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                (activity as DeviceServicesActivity).logActivityLogWriteRequest(it)
                 (activity as DeviceServicesActivity).bluetoothGatt?.writeCharacteristic(it)
                 println("statusPropertyDetail :${it.writeType}")
-                if(it.writeType != 1){
-                    //UPDATE ONLY FOR WRITE PROPERTY
-                    //DO NOT UPDATE FOR WRITE WITHOUT RESPONSE PROPERTY
+                if (it.writeType != 1) {
+                    // UPDATE ONLY FOR WRITE PROPERTY
+                    // DO NOT UPDATE FOR WRITE WITHOUT RESPONSE PROPERTY
                     updateValueView(false)
                 }
-
-
             }
         } else {
             updateValueView(false)
@@ -232,13 +236,16 @@ open class FragmentCharacteristicDetail : Fragment() {
         editableFieldsDialog?.dismiss()
     }
 
-    private fun notifyClients(characteristic: BluetoothGattCharacteristic, confirm: Boolean) {
+    private fun notifyClients(
+        characteristic: BluetoothGattCharacteristic,
+        confirm: Boolean,
+    ) {
         (activity as DeviceServicesActivity).bluetoothService?.let {
             getClients(it, characteristic, confirm).forEach { device ->
                 it.bluetoothGattServer?.notifyCharacteristicChanged(
                     device,
                     characteristic,
-                    confirm
+                    confirm,
                 )
             }
         }
@@ -247,12 +254,13 @@ open class FragmentCharacteristicDetail : Fragment() {
     private fun getClients(
         service: BluetoothService,
         characteristic: BluetoothGattCharacteristic,
-        confirm: Boolean
-    ): Collection<BluetoothDevice> {
-        return if (confirm)
+        confirm: Boolean,
+    ): Collection<BluetoothDevice> =
+        if (confirm) {
             service.getClientsToIndicate(characteristic.uuid)
-        else service.getClientsToNotify(characteristic.uuid)
-    }
+        } else {
+            service.getClientsToNotify(characteristic.uuid)
+        }
 
     private fun hideValues() {
         for (view in hidableViews) {
@@ -279,11 +287,12 @@ open class FragmentCharacteristicDetail : Fragment() {
     // Count time that is used to preventing from very fast refreshing view
     private fun setupRefreshInterval() {
         val timer = Timer()
-        val updateRefreshInterval = object : TimerTask() {
-            override fun run() {
-                currRefreshInterval += REFRESH_INTERVAL
+        val updateRefreshInterval =
+            object : TimerTask() {
+                override fun run() {
+                    currRefreshInterval += REFRESH_INTERVAL
+                }
             }
-        }
         timer.scheduleAtFixedRate(updateRefreshInterval, 0, REFRESH_INTERVAL.toLong())
     }
 
@@ -309,10 +318,13 @@ open class FragmentCharacteristicDetail : Fragment() {
                     it.format =
                         if (GlucoseManagement.isNumberOfRecordsResponse(
                                 mBluetoothCharact,
-                                value
+                                value,
                             )
-                        ) "16bit"
-                        else "variable"
+                        ) {
+                            "16bit"
+                        } else {
+                            "variable"
+                        }
                 }
                 addField(it)
                 if (GlucoseManagement.isCgmSpecificOpsControlPoint(mCharact) && it.name == "Operand") {
@@ -349,7 +361,8 @@ open class FragmentCharacteristicDetail : Fragment() {
             val expectedBits = expectedBytes * 8
             val readBits = readSize * 8
 
-            builder.append("Reason: expected data length is ")
+            builder
+                .append("Reason: expected data length is ")
                 .append(expectedBits)
                 .append("-bit (")
                 .append(expectedBytes)
@@ -360,7 +373,8 @@ open class FragmentCharacteristicDetail : Fragment() {
                 builder.append(" bytes), ")
             }
 
-            builder.append("\n")
+            builder
+                .append("\n")
                 .append("read data length is ")
                 .append(readBits)
                 .append("-bit (")
@@ -375,22 +389,26 @@ open class FragmentCharacteristicDetail : Fragment() {
         return builder.toString()
     }
 
-    private val viewHandler = object : ValueView.ViewHandler {
-        override fun handleFieldView(fieldViewContainer: View, fieldValueView: View) {
-            valuesLayout.addView(fieldViewContainer)
-            if (!parseProblem) {
-                hidableViews.add(fieldValueView)
+    private val viewHandler =
+        object : ValueView.ViewHandler {
+            override fun handleFieldView(
+                fieldViewContainer: View,
+                fieldValueView: View,
+            ) {
+                valuesLayout.addView(fieldViewContainer)
+                if (!parseProblem) {
+                    hidableViews.add(fieldValueView)
+                }
+            }
+
+            override fun handleRawValueViews(
+                rawValuesContainer: View,
+                rawValueViews: ArrayList<EditText>,
+            ) {
+                valuesLayout.addView(rawValuesContainer)
+                this@FragmentCharacteristicDetail.rawValueViews.addAll(rawValueViews)
             }
         }
-
-        override fun handleRawValueViews(
-            rawValuesContainer: View,
-            rawValueViews: ArrayList<EditText>
-        ) {
-            valuesLayout.addView(rawValuesContainer)
-            this@FragmentCharacteristicDetail.rawValueViews.addAll(rawValueViews)
-        }
-    }
 
     // Add single field
     private fun addField(field: Field) {
@@ -409,7 +427,7 @@ open class FragmentCharacteristicDetail : Fragment() {
 
                     if (GlucoseManagement.isNumberOfRecordsResponse(
                             mBluetoothCharact,
-                            value
+                            value,
                         ) && field.name == "Operand"
                     ) {
                         handleNumberOfRecordsView(field, fieldSize, currentRange.copyOfRange(0, 1))
@@ -419,7 +437,7 @@ open class FragmentCharacteristicDetail : Fragment() {
                     if (field.bitfield != null) {
                         BitFieldView(context, field, currentRange).createViewForRead(
                             !parseProblem,
-                            viewHandler
+                            viewHandler,
                         )
                         offset += field.getSizeInBytes()
                     } else if (field.enumerations != null && field.enumerations?.size!! > 0) {
@@ -429,7 +447,7 @@ open class FragmentCharacteristicDetail : Fragment() {
                             EnumerationView(
                                 context,
                                 field,
-                                currentRange
+                                currentRange,
                             ).createViewForRead(!parseProblem, viewHandler)
                             offset += field.getSizeInBytes()
                         }
@@ -437,44 +455,55 @@ open class FragmentCharacteristicDetail : Fragment() {
                         NormalValueView(
                             context,
                             field,
-                            currentRange
+                            currentRange,
                         ).createViewForRead(!parseProblem, viewHandler)
                         offset += fieldSize
                     }
                 }
             }
-        } else {
-            offset += field.getSizeInBytes()
         }
+        /* A field excluded by the Flags field contributes no bytes to the packet,
+         * so the offset must not advance for it. */
     }
 
-    private fun handleNumberOfRecordsView(field: Field, fieldSize: Int, currentRange: ByteArray) {
+    private fun handleNumberOfRecordsView(
+        field: Field,
+        fieldSize: Int,
+        currentRange: ByteArray,
+    ) {
         NormalValueView(context, field, currentRange).createViewForRead(!parseProblem, viewHandler)
         offset += fieldSize
     }
 
-    private fun handleNibbleRead(field: Field, data: Byte) {
+    private fun handleNibbleRead(
+        field: Field,
+        data: Byte,
+    ) {
         val value =
-            if (field.isMostSignificantNibble()) Converters.byteToUnsignedInt(data) shr 4
-            else Converters.byteToUnsignedInt(data) and 0x0f
+            if (field.isMostSignificantNibble()) {
+                Converters.byteToUnsignedInt(data) shr 4
+            } else {
+                Converters.byteToUnsignedInt(data) and 0x0f
+            }
         EnumerationView(
             context,
             field,
-            byteArrayOf(value.toByte())
+            byteArrayOf(value.toByte()),
         ).createViewForRead(!parseProblem, viewHandler)
 
         if (!field.isFirstNibbleInSchema()) offset += field.getSizeInBytes()
     }
 
-    private fun calculateFieldSize(field: Field): Int {
-        return if (field.getSizeInBytes() != 0) {
+    private fun calculateFieldSize(field: Field): Int =
+        if (field.getSizeInBytes() != 0) {
             field.getSizeInBytes()
-        } else when (field.format) {
-            "utf8s", "utf16s" -> value.size - offset
-            "variable" -> field.getVariableFieldLength(mCharact, value)
-            else -> 0
+        } else {
+            when (field.format) {
+                "utf8s", "utf16s" -> value.size - offset
+                "variable" -> field.getVariableFieldLength(mCharact, value)
+                else -> 0
+            }
         }
-    }
 
     // Initializes byte array with empty characteristic content
     private fun prepareValueData() {
@@ -488,9 +517,7 @@ open class FragmentCharacteristicDetail : Fragment() {
     }
 
     // Returns characteristic size in bytes
-    private fun Characteristic?.size(): Int {
-        return this?.fields.orEmpty().sumBy { it.getSizeInBytes() }
-    }
+    private fun Characteristic?.size(): Int = this?.fields.orEmpty().sumBy { it.getSizeInBytes() }
 
     // Checks if field is present based on it's requirements and bitfield settings
     private fun isFieldPresent(field: Field): Boolean {
@@ -501,44 +528,54 @@ open class FragmentCharacteristicDetail : Fragment() {
         return fieldViewHelper?.isFieldPresent(field, value) ?: false
     }
 
-
     // Adds TextView with error info
     // Called when characteristic parsing error occurred
     private fun addProblemInfoView() {
-        val problemTextView = TextView(context).apply {
-            setTextSize(
-                TypedValue.COMPLEX_UNIT_PX,
-                resources.getDimension(R.dimen.characteristic_list_item_value_text_size)
-            )
-            context?.let { setBackgroundColor(ContextCompat.getColor(it, R.color.silabs_white)) }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            typeface = Typeface.DEFAULT_BOLD
-            text = parsingProblemInfo
-            setTextColor(Color.RED)
-
-        }
+        val problemTextView =
+            TextView(context).apply {
+                setTextSize(
+                    TypedValue.COMPLEX_UNIT_PX,
+                    resources.getDimension(R.dimen.characteristic_list_item_value_text_size),
+                )
+                context?.let { setBackgroundColor(ContextCompat.getColor(it, R.color.silabs_white)) }
+                layoutParams =
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+                typeface = Typeface.DEFAULT_BOLD
+                text = parsingProblemInfo
+                setTextColor(Color.RED)
+            }
         valuesLayout.addView(problemTextView)
     }
 
-    private val writeDialogListener = object : CharacteristicWriteDialog.WriteDialogListener {
-        override fun onNewValueSet(newValue: ByteArray, writeType: WriteType) {
-            saveValueInCharacteristic(newValue)
-            when (writeType) {
-                WriteType.LOCAL_INDICATE -> notifyClients(mBluetoothCharact!!, true)
-                WriteType.LOCAL_NOTIFY -> notifyClients(mBluetoothCharact!!, false)
-                else -> {}
+    private val writeDialogListener =
+        object : CharacteristicWriteDialog.WriteDialogListener {
+            override fun onNewValueSet(
+                newValue: ByteArray,
+                writeType: WriteType,
+            ) {
+                saveValueInCharacteristic(newValue)
+                when (writeType) {
+                    WriteType.LOCAL_INDICATE -> {
+                        notifyClients(mBluetoothCharact!!, true)
+                    }
+
+                    WriteType.LOCAL_NOTIFY -> {
+                        notifyClients(mBluetoothCharact!!, false)
+                    }
+
+                    else -> {}
+                }
             }
         }
-    }
 
     enum class WriteType {
         REMOTE_WRITE,
         LOCAL_WRITE,
-        LOCAL_INDICATE, /* Write locally and and indicate clients */
-        LOCAL_NOTIFY /* Write locally and notify clients */
+        LOCAL_INDICATE, // Write locally and and indicate clients
+        LOCAL_NOTIFY, // Write locally and notify clients
     }
 
     companion object {

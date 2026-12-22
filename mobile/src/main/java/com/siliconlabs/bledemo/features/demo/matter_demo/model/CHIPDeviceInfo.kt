@@ -22,9 +22,8 @@ data class CHIPDeviceInfo(
     val serialNumber: String = "",
     val ipAddress: String? = null,
     var networkType: String? = null,
-    val port: Int = 5540
+    val port: Int = 5540,
 ) : Parcelable {
-
     fun toSetupPayload(): OnboardingPayload {
         val onboardingPayload =
             OnboardingPayload(
@@ -35,7 +34,7 @@ data class CHIPDeviceInfo(
                 discoveryCapabilities,
                 discriminator,
                 isShortDiscriminator,
-                setupPinCode
+                setupPinCode,
             )
         if (serialNumber.isNotEmpty()) {
             onboardingPayload.addSerialNumber(serialNumber)
@@ -55,13 +54,13 @@ data class CHIPDeviceInfo(
 
         fun fromSetupPayload(
             setupPayload: OnboardingPayload,
-            isShortDiscriminator: Boolean = false
+            isShortDiscriminator: Boolean = false,
         ): CHIPDeviceInfo {
             val serialNumber =
                 try {
                     setupPayload.getSerialNumber()
                 } catch (e: OnboardingPayloadException) {
-                    Timber.tag(TAG).e(e, "serialNumber Exception: ${e.message}")
+                    Timber.tag(TAG).d("Serial number not present in onboarding payload")
                     ""
                 }
             return CHIPDeviceInfo(
@@ -76,7 +75,7 @@ data class CHIPDeviceInfo(
                 },
                 setupPayload.discoveryCapabilities,
                 setupPayload.hasShortDiscriminator,
-                serialNumber
+                serialNumber,
             )
         }
     }

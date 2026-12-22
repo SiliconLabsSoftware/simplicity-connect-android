@@ -19,7 +19,6 @@ package com.siliconlabs.bledemo.features.iop_test.activities
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
-import androidx.lifecycle.lifecycleScope
 import android.bluetooth.*
 import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
@@ -41,16 +40,17 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import androidx.appcompat.widget.AppCompatButton
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.appcompat.widget.AppCompatButton
 import androidx.core.content.ContextCompat
 import androidx.core.content.ContextCompat.startActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.get
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.tabs.TabLayoutMediator
@@ -61,14 +61,15 @@ import com.siliconlabs.bledemo.bluetooth.ble.TimeoutGattCallback
 import com.siliconlabs.bledemo.bluetooth.services.BluetoothService
 import com.siliconlabs.bledemo.databinding.ActivityIopTestBinding
 import com.siliconlabs.bledemo.databinding.DialogShareIopLogBinding
+import com.siliconlabs.bledemo.features.demo.throughput.views.SpeedView
 import com.siliconlabs.bledemo.features.iop_test.dialogs.IOPGattInfoDialog
 import com.siliconlabs.bledemo.features.iop_test.fragments.IOPExpertFragment
 import com.siliconlabs.bledemo.features.iop_test.fragments.IOPExpertFragment.Companion.newExpertInstance
 import com.siliconlabs.bledemo.features.iop_test.fragments.IOPTestFragment
 import com.siliconlabs.bledemo.features.iop_test.fragments.IOPTestFragment.Companion.newInstance
-import com.siliconlabs.bledemo.features.iop_test.models.IOPExpertLogEntry
 import com.siliconlabs.bledemo.features.iop_test.models.*
 import com.siliconlabs.bledemo.features.iop_test.models.Common.Companion.isSetProperty
+import com.siliconlabs.bledemo.features.iop_test.models.IOPExpertLogEntry
 import com.siliconlabs.bledemo.features.iop_test.models.IOPTest.Companion.createDataTest
 import com.siliconlabs.bledemo.features.iop_test.models.IOPTest.Companion.getItemTestCaseInfo
 import com.siliconlabs.bledemo.features.iop_test.models.IOPTest.Companion.getListItemChildrenTest
@@ -77,7 +78,6 @@ import com.siliconlabs.bledemo.features.iop_test.test_cases.ota.OtaFileManager
 import com.siliconlabs.bledemo.features.iop_test.test_cases.ota.OtaFileSelectionDialog
 import com.siliconlabs.bledemo.features.iop_test.test_cases.ota.OtaProgressDialog
 import com.siliconlabs.bledemo.features.iop_test.utils.ErrorCodes
-import com.siliconlabs.bledemo.features.demo.throughput.views.SpeedView
 import com.siliconlabs.bledemo.features.scan.browser.dialogs.OtaLoadingDialog
 import com.siliconlabs.bledemo.home_screen.dialogs.SelectDeviceDialog
 import com.siliconlabs.bledemo.utils.AppUtil
@@ -128,6 +128,7 @@ class IOPTestActivity : AppCompatActivity() {
     private var iopPhase3IndexStartChildrenTest = -1
     private var iopPhase3BondingStep = 2
     private var securityAwaitingReadAfterBondRemove = false
+
     /** True after security control 0x02/0x03 write until firmware disconnects. */
     private var securityWaitingForFirmwareDisconnect = false
     private var securityPendingReadIndex = -1
@@ -181,34 +182,36 @@ class IOPTestActivity : AppCompatActivity() {
     private var throughputDescriptorWriteStatus: Int = 0
     private var isThroughputMeterActive = false
 
-    private val throughputMeterUpdateRunnable = object : Runnable {
-        override fun run() {
-            if (!isThroughputMeterActive) return
-            throughputSpeedView?.let { sv ->
-                val elapsed = System.currentTimeMillis() - mStartTimeThroughput
-                val speedBitsPerSec =
-                    if (elapsed > 0) (mByteNumReceived * 8L * 1000 / elapsed).toInt() else 0
-                mPeakBitsPerSec = maxOf(mPeakBitsPerSec, speedBitsPerSec)
-                sv.updateSpeed(
-                    iopThroughputProgressForSpeed(speedBitsPerSec),
-                    iopThroughputSpeedAsString(speedBitsPerSec),
-                    iopThroughputUnitAsString(speedBitsPerSec),
-                    SpeedView.Mode.DOWNLOAD
-                )
-            }
-            updateThroughputDialogMtuBufferLabels()
-            if (isThroughputMeterActive) {
-                handler?.postDelayed(this, 200L)
+    private val throughputMeterUpdateRunnable =
+        object : Runnable {
+            override fun run() {
+                if (!isThroughputMeterActive) return
+                throughputSpeedView?.let { sv ->
+                    val elapsed = System.currentTimeMillis() - mStartTimeThroughput
+                    val speedBitsPerSec =
+                        if (elapsed > 0) (mByteNumReceived * 8L * 1000 / elapsed).toInt() else 0
+                    mPeakBitsPerSec = maxOf(mPeakBitsPerSec, speedBitsPerSec)
+                    sv.updateSpeed(
+                        iopThroughputProgressForSpeed(speedBitsPerSec),
+                        iopThroughputSpeedAsString(speedBitsPerSec),
+                        iopThroughputUnitAsString(speedBitsPerSec),
+                        SpeedView.Mode.DOWNLOAD,
+                    )
+                }
+                updateThroughputDialogMtuBufferLabels()
+                if (isThroughputMeterActive) {
+                    handler?.postDelayed(this, 200L)
+                }
             }
         }
-    }
 
-    private val throughputDialogAutoDismissRunnable = Runnable {
-        if (throughputSpeedDialog?.isShowing != true) return@Runnable
-        val status = pendingThroughputDescriptorStatus ?: 0
-        pendingThroughputDescriptorStatus = null
-        continueIopTestAfterThroughputDescriptorWrite(status)
-    }
+    private val throughputDialogAutoDismissRunnable =
+        Runnable {
+            if (throughputSpeedDialog?.isShowing != true) return@Runnable
+            val status = pendingThroughputDescriptorStatus ?: 0
+            pendingThroughputDescriptorStatus = null
+            continueIopTestAfterThroughputDescriptorWrite(status)
+        }
 
     private var otaProgressDialog: OtaProgressDialog? = null
     private var otaLoadingDialog: OtaLoadingDialog? = null
@@ -228,6 +231,10 @@ class IOPTestActivity : AppCompatActivity() {
     private var disconnectGatt = false
     private var homekit = false
     private var otaMode = false
+
+    // Guards the test-parameters re-read in updateDataTest() during the OTA ack / non-ack
+    // pre-checks so it is issued once per service discovery instead of on every GATT callback.
+    private var otaTestParamsReadIssued = false
 
     private var mtu = 247
     private var currentRxPhy: Int? = null
@@ -274,97 +281,115 @@ class IOPTestActivity : AppCompatActivity() {
 
     private val lock = Object()
 
-    private val mBondStateReceiver: BroadcastReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
-            val prevState = intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1)
-            val msg =
-                "Bond state change: state " + printBondState(state) + ", previous state " + printBondState(
-                    prevState
-                )
-            Log.d(TAG, msg)
-            if (state == BluetoothDevice.BOND_BONDED && prevState == BluetoothDevice.BOND_BONDING) {
-                handler?.postDelayed({
-                    if (isTestFinished || !isTestRunning || endOfTestCleanupPerformed) {
-                        return@postDelayed
-                    }
-                    if (getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY].getStatusTest() == Common.IOP3_TC_STATUS_PROCESSING
-                        || getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_LE_PRIVACY].getStatusTest() == Common.IOP3_TC_STATUS_PROCESSING
-                    /*  || getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_CACHING]
-                              .getStatusTest() == Common.IOP3_TC_STATUS_PROCESSING*/) {
-                        mListCharacteristics.clear()
-                        characteristicsPhase3Security.clear()
-                        Log.d(TAG, "discovering services after bond; isConnected=$isConnected")
-                        if (!startGattServiceDiscovery("bondStateBonded")) {
-                            scheduleBondedServiceDiscoveryRetry()
+    private val mBondStateReceiver: BroadcastReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
+                val prevState = intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1)
+                val msg =
+                    "Bond state change: state " + printBondState(state) + ", previous state " +
+                        printBondState(
+                            prevState,
+                        )
+                Log.d(TAG, msg)
+                if (state == BluetoothDevice.BOND_BONDED && prevState == BluetoothDevice.BOND_BONDING) {
+                    handler?.postDelayed({
+                        if (isTestFinished || !isTestRunning || endOfTestCleanupPerformed) {
+                            return@postDelayed
                         }
+                        if (getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY].getStatusTest() ==
+                            Common.IOP3_TC_STATUS_PROCESSING ||
+                            getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_LE_PRIVACY].getStatusTest() ==
+                            Common.IOP3_TC_STATUS_PROCESSING
+                    /*  || getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_CACHING]
+                              .getStatusTest() == Common.IOP3_TC_STATUS_PROCESSING*/
+                        ) {
+                            mListCharacteristics.clear()
+                            characteristicsPhase3Security.clear()
+                            Log.d(TAG, "discovering services after bond; isConnected=$isConnected")
+                            if (!startGattServiceDiscovery("bondStateBonded")) {
+                                scheduleBondedServiceDiscoveryRetry()
+                            }
+                        }
+                    }, BOND_COMPLETE_DISCOVERY_DELAY_MS)
+                } else if (state == BluetoothDevice.BOND_NONE && prevState == BluetoothDevice.BOND_BONDED) {
+                    if (securityAwaitingReadAfterBondRemove &&
+                        !securityWaitingForFirmwareDisconnect &&
+                        mIndexRunning == POSITION_TEST_IOP3_SECURITY &&
+                        isTestRunning &&
+                        !isTestFinished &&
+                        !endOfTestCleanupPerformed
+                    ) {
+                        scheduleSecurityAfterBondRemove(BOND_REMOVE_DELAY_MS)
                     }
-                }, BOND_COMPLETE_DISCOVERY_DELAY_MS)
-            } else if (state == BluetoothDevice.BOND_NONE && prevState == BluetoothDevice.BOND_BONDED) {
-                if (securityAwaitingReadAfterBondRemove
-                    && !securityWaitingForFirmwareDisconnect
-                    && mIndexRunning == POSITION_TEST_IOP3_SECURITY
-                    && isTestRunning
-                    && !isTestFinished
-                    && !endOfTestCleanupPerformed
-                ) {
-                    scheduleSecurityAfterBondRemove(BOND_REMOVE_DELAY_MS)
-                }
-            } else if (state == BluetoothDevice.BOND_BONDING) {
-                if (isTestFinished || !isTestRunning) {
-                    return
-                }
+                } else if (state == BluetoothDevice.BOND_BONDING) {
+                    if (isTestFinished || !isTestRunning) {
+                        return
+                    }
                 /* Toast.makeText(
                      this@IOPTestActivity,
                      R.string.iop_test_toast_bonding,
                      Toast.LENGTH_LONG
                  ).show()*/
-                CustomToastManager.show(
-                    this@IOPTestActivity, getString(R.string.iop_test_toast_bonding), 5000
-                )
+                    CustomToastManager.show(
+                        this@IOPTestActivity,
+                        getString(R.string.iop_test_toast_bonding),
+                        5000,
+                    )
+                }
             }
-        }
 
-        private fun printBondState(state: Int): String {
-            return when (state) {
-                BluetoothDevice.BOND_NONE -> "BOND_NONE"
-                BluetoothDevice.BOND_BONDING -> "BOND_BONDING"
-                BluetoothDevice.BOND_BONDED -> "BOND_BONDED"
-                else -> state.toString()
+            private fun printBondState(state: Int): String =
+                when (state) {
+                    BluetoothDevice.BOND_NONE -> "BOND_NONE"
+                    BluetoothDevice.BOND_BONDING -> "BOND_BONDING"
+                    BluetoothDevice.BOND_BONDED -> "BOND_BONDED"
+                    else -> state.toString()
+                }
+        }
+    private val mPairRequestReceiver: BroadcastReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                val variant = intent.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, -1)
+                val msg = "Pairing request, variant: " + printVariant(variant)
+                Log.d(TAG, msg)
             }
-        }
-    }
-    private val mPairRequestReceiver: BroadcastReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val variant = intent.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, -1)
-            val msg = "Pairing request, variant: " + printVariant(variant)
-            Log.d(TAG, msg)
-        }
 
-        private fun printVariant(variant: Int): String {
-            if (variant == BluetoothDevice.PAIRING_VARIANT_PIN) {
+            private fun printVariant(variant: Int): String {
+                if (variant == BluetoothDevice.PAIRING_VARIANT_PIN) {
                 /*Toast.makeText(
                     this@IOPTestActivity,
                     R.string.iop_test_toast_press_passkey,
                     Toast.LENGTH_LONG
                 ).show()*/
-                CustomToastManager.show(
-                    this@IOPTestActivity, getString(R.string.iop_test_toast_press_passkey), 5000
-                )
-                return "PAIRING_VARIANT_PIN"
+                    CustomToastManager.show(
+                        this@IOPTestActivity,
+                        getString(R.string.iop_test_toast_press_passkey),
+                        5000,
+                    )
+                    return "PAIRING_VARIANT_PIN"
+                }
+                return variant.toString()
             }
-            return variant.toString()
         }
-    }
     private val bluetoothAdapterStateChangeListener: BroadcastReceiver =
         object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
                 val action = intent.action
                 val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
                 if (action == BluetoothAdapter.ACTION_STATE_CHANGED) {
                     Log.d(
                         TAG,
-                        "BluetoothAdapter.ACTION_STATE_CHANGED mIndexRunning: $mIndexRunning,state: $state"
+                        "BluetoothAdapter.ACTION_STATE_CHANGED mIndexRunning: $mIndexRunning,state: $state",
                     )
                     when (state) {
                         BluetoothAdapter.STATE_OFF -> {
@@ -389,9 +414,11 @@ class IOPTestActivity : AppCompatActivity() {
                 getSiliconLabsTestInfo().listItemTest[index].setStatusTest(Common.IOP3_TC_STATUS_FAILED)
             }
 
-            POSITION_TEST_CONNECTION, POSITION_TEST_DISCOVER_SERVICE, POSITION_TEST_SERVICE -> disconnectGatt(
-                mBluetoothGatt
-            )
+            POSITION_TEST_CONNECTION, POSITION_TEST_DISCOVER_SERVICE, POSITION_TEST_SERVICE -> {
+                disconnectGatt(
+                    mBluetoothGatt,
+                )
+            }
 
             else -> {
             }
@@ -405,21 +432,22 @@ class IOPTestActivity : AppCompatActivity() {
         if (index >= POSITION_TEST_SCANNER) {
             isTestRunning = false
             isTestFinished = true
-            val otaSummary = if (otaPacketSizeWithAck > 0 && otaPacketSizeWithoutAck > 0) {
-                getString(
-                    R.string.iop_expert_log_ota_packet_size_summary,
-                    otaPacketSizeWithAck,
-                    otaPacketSizeWithoutAck,
-                    mtu
-                )
-            } else {
-                null
-            }
+            val otaSummary =
+                if (otaPacketSizeWithAck > 0 && otaPacketSizeWithoutAck > 0) {
+                    getString(
+                        R.string.iop_expert_log_ota_packet_size_summary,
+                        otaPacketSizeWithAck,
+                        otaPacketSizeWithoutAck,
+                        mtu,
+                    )
+                } else {
+                    null
+                }
             postExpertLog(
                 category = "RUN",
                 title = getString(R.string.iop_expert_log_test_finished),
                 detail = otaSummary,
-                tone = "success"
+                tone = "success",
             )
             cancelPendingIopBluetoothWork()
             if (isConnected) {
@@ -440,7 +468,8 @@ class IOPTestActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing) return@runOnUiThread
                 mListener?.scrollViewToPosition(item)
-                AlertDialog.Builder(this@IOPTestActivity)
+                AlertDialog
+                    .Builder(this@IOPTestActivity)
                     .setTitle(R.string.iop_test_security_pairing_info_title)
                     .setMessage(R.string.iop_test_security_pairing_info_message)
                     .setCancelable(false)
@@ -448,8 +477,7 @@ class IOPTestActivity : AppCompatActivity() {
                         dialog.dismiss()
                         iopSecurityIntroAcknowledged = true
                         startItemTest(POSITION_TEST_IOP3_SECURITY)
-                    }
-                    .show()
+                    }.show()
             }
             return
         }
@@ -459,7 +487,6 @@ class IOPTestActivity : AppCompatActivity() {
                 mListener?.scrollViewToPosition(item)
             }
         }
-
 
         mIndexRunning = item
         isTestRunning = true
@@ -476,9 +503,18 @@ class IOPTestActivity : AppCompatActivity() {
                     scanLeDevice(true)
                 }
 
-                POSITION_TEST_CONNECTION -> connectToDevice(mBluetoothDevice)
-                POSITION_TEST_DISCOVER_SERVICE -> mBluetoothGatt?.requestMtu(247)
-                POSITION_TEST_SERVICE -> runChildrenTestCase(mIndexStartChildrenTest)
+                POSITION_TEST_CONNECTION -> {
+                    connectToDevice(mBluetoothDevice)
+                }
+
+                POSITION_TEST_DISCOVER_SERVICE -> {
+                    mBluetoothGatt?.requestMtu(247)
+                }
+
+                POSITION_TEST_SERVICE -> {
+                    runChildrenTestCase(mIndexStartChildrenTest)
+                }
+
                 POSITION_TEST_IOP3_THROUGHPUT -> {
                     Log.d(TAG, "POSITION_TEST_IOP3_THROUGHPUT")
                     iopPhase3RunTestCaseThroughput(1)
@@ -495,13 +531,12 @@ class IOPTestActivity : AppCompatActivity() {
                     iopPhase3RunTestCaseSecurity(iopPhase3IndexStartChildrenTest, 1)
                 }
 
-
                 /*
                 POSITION_TEST_IOP3_CACHING -> {
                     isServiceChangedIndication = 1
                     iopPhase3RunTestCaseCaching(0)
                 }
-                */
+                 */
                 POSITION_TEST_IOP3_OTA_ACK -> {
                     iopPhase3IndexStartChildrenTest = 0
                     startOtaTestCase(iopPhase3IndexStartChildrenTest)
@@ -509,7 +544,8 @@ class IOPTestActivity : AppCompatActivity() {
 
                 POSITION_TEST_IOP3_OTA_WITHOUT_ACK -> {
                     iopPhase3IndexStartChildrenTest = 1
-                    if (mBluetoothGatt?.getService(ota_service)
+                    if (mBluetoothGatt
+                            ?.getService(ota_service)
                             ?.getCharacteristic(ota_data) != null
                     ) {
                         isInAppOTA = true
@@ -531,7 +567,10 @@ class IOPTestActivity : AppCompatActivity() {
     /**
      * Finish test by item
      */
-    private fun finishItemTest(item: Int, itemTestCaseInfo: ItemTestCaseInfo) {
+    private fun finishItemTest(
+        item: Int,
+        itemTestCaseInfo: ItemTestCaseInfo,
+    ) {
         Log.d(TAG, "finishItemTest, test item: $item")
         when (item) {
             POSITION_TEST_SCANNER -> {
@@ -539,7 +578,7 @@ class IOPTestActivity : AppCompatActivity() {
                 itemTestCaseInfo.setTimeEnd(System.currentTimeMillis())
                 Log.d(
                     TAG,
-                    "finishItemTest: scanLeDevice startTime: " + itemTestCaseInfo.getTimeEnd()
+                    "finishItemTest: scanLeDevice startTime: " + itemTestCaseInfo.getTimeEnd(),
                 )
                 if (itemTestCaseInfo.getStatusTest() == Common.IOP3_TC_STATUS_FAILED) {
                     countReTest++
@@ -558,7 +597,7 @@ class IOPTestActivity : AppCompatActivity() {
                 itemTestCaseInfo.setTimeEnd(System.currentTimeMillis())
                 Log.d(
                     TAG,
-                    "finishItemTest: POSITION_TEST_CONNECTION time " + (System.currentTimeMillis() - mStartTimeConnection)
+                    "finishItemTest: POSITION_TEST_CONNECTION time " + (System.currentTimeMillis() - mStartTimeConnection),
                 )
                 if (itemTestCaseInfo.getStatusTest() == Common.IOP3_TC_STATUS_FAILED) {
                     countReTest++
@@ -582,7 +621,7 @@ class IOPTestActivity : AppCompatActivity() {
                 itemTestCaseInfo.setTimeEnd(mEndTimeDiscover)
                 Log.d(
                     TAG,
-                    "finishItemTest: POSITION_TEST_DISCOVER_SERVICE " + (mEndTimeDiscover - mStartTimeDiscover) + "ms"
+                    "finishItemTest: POSITION_TEST_DISCOVER_SERVICE " + (mEndTimeDiscover - mStartTimeDiscover) + "ms",
                 )
                 countReTest = 0
             }
@@ -601,12 +640,12 @@ class IOPTestActivity : AppCompatActivity() {
                     itemTestCaseInfo.setThroughputBytePerSec(mByteSpeed, throughputAcceptable)
                     Log.d(
                         TAG,
-                        "finishItemTest: POSITION_TEST_IOP3_THROUGHPUT mByteSpeed $mByteSpeed throughputAcceptable $throughputAcceptable"
+                        "finishItemTest: POSITION_TEST_IOP3_THROUGHPUT mByteSpeed $mByteSpeed throughputAcceptable $throughputAcceptable",
                     )
                 } else {
                     Log.e(
                         TAG,
-                        "finishItemTest: POSITION_TEST_IOP3_THROUGHPUT notification disable failed, status $throughputDescriptorWriteStatus"
+                        "finishItemTest: POSITION_TEST_IOP3_THROUGHPUT notification disable failed, status $throughputDescriptorWriteStatus",
                     )
                     itemTestCaseInfo.setStatusTest(Common.IOP3_TC_STATUS_FAILED)
                 }
@@ -634,14 +673,16 @@ class IOPTestActivity : AppCompatActivity() {
                 mBluetoothService?.isNotificationEnabled = true
             }
 
-
             /*
             POSITION_TEST_IOP3_CACHING -> {
                 isTestRunning = false
                 isTestFinished = true
             }
-            */
-            POSITION_TEST_IOP3_OTA_ACK, POSITION_TEST_IOP3_OTA_WITHOUT_ACK -> countReTest = 0
+             */
+            POSITION_TEST_IOP3_OTA_ACK, POSITION_TEST_IOP3_OTA_WITHOUT_ACK -> {
+                countReTest = 0
+            }
+
             else -> {
             }
         }
@@ -657,8 +698,6 @@ class IOPTestActivity : AppCompatActivity() {
           startItemTest(item + 1)
       }*/
 
-
-
         logExpertScenarioResult(item, itemTestCaseInfo)
 
         runOnUiThread { updateUIFooter(isTestRunning) }
@@ -670,20 +709,20 @@ class IOPTestActivity : AppCompatActivity() {
             getSiliconLabsTestInfo().firmwareVersion.split('.')[0].let { it != "" && it.toInt() >= 6 }
         val knownPhy = currentRxPhy in arrayOf(BluetoothDevice.PHY_LE_1M, BluetoothDevice.PHY_LE_2M)
 
-
         return if (notLegacyFw && knownPhy) {
             try {
                 Log.d(
                     TAG,
-                    "finishItemTest: POSITION_TEST_IOP3_THROUGHPUT calculating acceptable throughput (new method)"
+                    "finishItemTest: POSITION_TEST_IOP3_THROUGHPUT calculating acceptable throughput (new method)",
                 )
                 val connectionParameters = getSiliconLabsTestInfo().connectionParameters!!
                 val pdu = connectionParameters.pdu
                 Log.d(TAG, "pdu : " + pdu)
-                val tPacketMicroseconds: Int = when (currentRxPhy) {
-                    BluetoothDevice.PHY_LE_1M -> (8 * pdu) + 492
-                    else -> (4 * pdu) + 396
-                }
+                val tPacketMicroseconds: Int =
+                    when (currentRxPhy) {
+                        BluetoothDevice.PHY_LE_1M -> (8 * pdu) + 492
+                        else -> (4 * pdu) + 396
+                    }
                 val connectionIntervalMs: Double =
                     getSiliconLabsTestInfo().connectionParameters!!.interval
                 val connectionIntervalMicroseconds = connectionIntervalMs * 1000
@@ -698,15 +737,14 @@ class IOPTestActivity : AppCompatActivity() {
             } catch (e: NullPointerException) {
                 Log.d(
                     TAG,
-                    "finishItemTest: POSITION_TEST_IOP3_THROUGHPUT Failed to calculate acceptable throughput"
+                    "finishItemTest: POSITION_TEST_IOP3_THROUGHPUT Failed to calculate acceptable throughput",
                 )
                 0
             }
         } else {
-
             Log.d(
                 TAG,
-                "finishItemTest: POSITION_TEST_IOP3_THROUGHPUT calculating acceptable throughput (legacy method)"
+                "finishItemTest: POSITION_TEST_IOP3_THROUGHPUT calculating acceptable throughput (legacy method)",
             )
             (mPDULength) * 4 * 1000 * 65 / 1500
         }
@@ -714,7 +752,7 @@ class IOPTestActivity : AppCompatActivity() {
 
     private fun runnable(gatt: BluetoothGatt) {
         Thread {
-            getServicesInfo(gatt) //SHOW SERVICES
+            getServicesInfo(gatt) // SHOW SERVICES
         }.start()
     }
 
@@ -724,21 +762,31 @@ class IOPTestActivity : AppCompatActivity() {
     private fun updateDataTest(
         characteristic: BluetoothGattCharacteristic?,
         type: Int,
-        status: Int
+        status: Int,
     ) {
         if (characteristic != null) {
             for (itemChildrenTest: ChildrenItemTestInfo in getListChildrenItemTestCase(
-                POSITION_TEST_SERVICE
+                POSITION_TEST_SERVICE,
             )!!) {
                 if (itemChildrenTest.characteristic?.uuid.toString() == characteristic.uuid.toString()) {
                     itemChildrenTest.statusRunTest = 1 // 0 running, 1 finish test
                     itemChildrenTest.valueMtu = mtu
-                    if (itemChildrenTest.characteristic?.uuid.toString() == CommonUUID.Characteristic.NOTIFICATION_LENGTH_1.toString() || itemChildrenTest.characteristic?.uuid.toString() == CommonUUID.Characteristic.INDICATE_LENGTH_1.toString() || itemChildrenTest.characteristic?.uuid.toString() == CommonUUID.Characteristic.NOTIFICATION_LENGTH_MTU_3.toString() || itemChildrenTest.characteristic?.uuid.toString() == CommonUUID.Characteristic.INDICATE_LENGTH_MTU_3.toString()) {
+                    if (itemChildrenTest.characteristic?.uuid.toString() == CommonUUID.Characteristic.NOTIFICATION_LENGTH_1.toString() ||
+                        itemChildrenTest.characteristic?.uuid.toString() == CommonUUID.Characteristic.INDICATE_LENGTH_1.toString() ||
+                        itemChildrenTest.characteristic?.uuid.toString() == CommonUUID.Characteristic.NOTIFICATION_LENGTH_MTU_3.toString() ||
+                        itemChildrenTest.characteristic?.uuid.toString() == CommonUUID.Characteristic.INDICATE_LENGTH_MTU_3.toString()
+                    ) {
                         itemChildrenTest.endTimeTest = System.currentTimeMillis()
                     }
                     when (type) {
-                        0 -> itemChildrenTest.statusRead = status
-                        1 -> itemChildrenTest.statusWrite = status
+                        0 -> {
+                            itemChildrenTest.statusRead = status
+                        }
+
+                        1 -> {
+                            itemChildrenTest.statusWrite = status
+                        }
+
                         else -> {
                         }
                     }
@@ -747,13 +795,19 @@ class IOPTestActivity : AppCompatActivity() {
                 }
             }
             for (itemChildrenTest: ChildrenItemTestInfo in getListChildrenItemTestCase(
-                POSITION_TEST_IOP3_SECURITY
+                POSITION_TEST_IOP3_SECURITY,
             )!!) {
                 if (itemChildrenTest.characteristic?.uuid.toString() == characteristic.uuid.toString()) {
                     itemChildrenTest.statusRunTest = 1 // 0 running, 1 finish test
                     when (type) {
-                        0 -> itemChildrenTest.statusRead = status
-                        1 -> itemChildrenTest.statusWrite = status
+                        0 -> {
+                            itemChildrenTest.statusRead = status
+                        }
+
+                        1 -> {
+                            itemChildrenTest.statusWrite = status
+                        }
+
                         else -> {
                         }
                     }
@@ -762,11 +816,12 @@ class IOPTestActivity : AppCompatActivity() {
                 }
             }
 
-
-
             if (mIndexRunning == POSITION_TEST_IOP3_OTA_ACK || mIndexRunning == POSITION_TEST_IOP3_OTA_WITHOUT_ACK) {
                 if (!otaProcess) {
-                    testParametersService?.let { readCharacteristic(it.characteristics[0]) }
+                    if (!otaTestParamsReadIssued) {
+                        otaTestParamsReadIssued = true
+                        testParametersService?.let { readCharacteristic(it.characteristics[0]) }
+                    }
                     if (characteristicIOPPhase3DeviceName?.uuid.toString() == characteristic.uuid.toString()) {
                         if (isOtaNameCorrect(characteristic.getStringValue(0))) {
                             checkIOP3OTA(mIndexRunning, Common.IOP3_TC_STATUS_PASS)
@@ -777,27 +832,33 @@ class IOPTestActivity : AppCompatActivity() {
                             {
                                 finishItemTest(
                                     mIndexRunning,
-                                    getSiliconLabsTestInfo().listItemTest[mIndexRunning]
+                                    getSiliconLabsTestInfo().listItemTest[mIndexRunning],
                                 )
                             },
-                            100
-                        ) /* Read testParametersService characteristic before starting next test case. */
+                            100,
+                        ) // Read testParametersService characteristic before starting next test case.
                     }
                 }
             } else if (characteristicIOPPhase3Control?.uuid.toString() == characteristic.uuid.toString()) {
-                if (getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_THROUGHPUT].getStatusTest() == Common.IOP3_TC_STATUS_PROCESSING) {
+                if (getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_THROUGHPUT].getStatusTest() ==
+                    Common.IOP3_TC_STATUS_PROCESSING
+                ) {
                     iopPhase3RunTestCaseThroughput(0)
                 }
-                if (mIndexRunning == POSITION_TEST_IOP3_SECURITY
-                    && getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY].getStatusTest() == Common.IOP3_TC_STATUS_PROCESSING
-                    && type == 1
-                    && status == 0
+                if (mIndexRunning == POSITION_TEST_IOP3_SECURITY &&
+                    getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY].getStatusTest() ==
+                    Common.IOP3_TC_STATUS_PROCESSING &&
+                    type == 1 &&
+                    status == 0
                 ) {
                     when (securityControlByteFromControlWrite(characteristic.value)) {
-                        IOP_SECURITY_CONTROL_AUTHENTICATION ->
+                        IOP_SECURITY_CONTROL_AUTHENTICATION -> {
                             removeBondAfterSecurityControlWrite(IOP_SECURITY_CONTROL_AUTHENTICATION)
-                        IOP_SECURITY_CONTROL_BONDING ->
+                        }
+
+                        IOP_SECURITY_CONTROL_BONDING -> {
                             removeBondAfterSecurityControlWrite(IOP_SECURITY_CONTROL_BONDING)
+                        }
                     }
                 } /*else if (getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_LE_PRIVACY].getStatusTest() == Common.IOP3_TC_STATUS_PROCESSING) {
                     iopPhase3RunTestCaseLEPrivacy(0)
@@ -835,7 +896,7 @@ class IOPTestActivity : AppCompatActivity() {
                                 getListChildrenItemTestCase(POSITION_TEST_IOP3_CACHING)!![0]
                             if (!itemTestInfo.compareValueCharacteristic(
                                     iopPhase3DatabaseHash!!,
-                                    Converters.getHexValue(characteristic.value)
+                                    Converters.getHexValue(characteristic.value),
                                 )
                             ) {
                                 Log.d(TAG, "iopPhase3DatabaseHash has changed")
@@ -846,7 +907,7 @@ class IOPTestActivity : AppCompatActivity() {
                         } else {
                             setNotificationForCharacteristic(
                                 characteristicIOPPhase3ServiceChanged,
-                                Notifications.DISABLED
+                                Notifications.DISABLED,
                             )
                         }
                         iopPhase3DatabaseHash = Converters.getHexValue(characteristic.value)
@@ -866,13 +927,12 @@ class IOPTestActivity : AppCompatActivity() {
                             }
                             finishItemTest(
                                 POSITION_TEST_IOP3_CACHING,
-                                getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_CACHING]
+                                getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_CACHING],
                             )
                         }
                     }
                 }
             }
-
         }
     }
 
@@ -892,34 +952,42 @@ class IOPTestActivity : AppCompatActivity() {
             }
 
             mBluetoothGatt?.disconnect()
-            reconnectTimer?.schedule(object : TimerTask() {
-                override fun run() {
-                    mBluetoothGatt?.close()
-                    mBluetoothBinding?.unbind()
-                }
-            }, 400)
+            reconnectTimer?.schedule(
+                object : TimerTask() {
+                    override fun run() {
+                        mBluetoothGatt?.close()
+                        mBluetoothBinding?.unbind()
+                    }
+                },
+                400,
+            )
 
-            reconnectTimer?.schedule(object : TimerTask() {
-                override fun run() {
-                    if (isTestFinished || !isTestRunning || isFinishing) {
-                        Log.d(TAG, "reconnect skipped: test ended")
-                        return
-                    }
-                    Log.d(TAG, "Attempting connection...")
-                    mBluetoothBinding = object : BluetoothService.Binding(applicationContext) {
-                        override fun onBound(service: BluetoothService?) {
-                            service?.isNotificationEnabled = false
-                            mBluetoothGatt = mBluetoothDevice?.connectGatt(
-                                applicationContext,
-                                false,
-                                gattCallback,
-                                BluetoothDevice.TRANSPORT_LE
-                            )
+            reconnectTimer?.schedule(
+                object : TimerTask() {
+                    override fun run() {
+                        if (isTestFinished || !isTestRunning || isFinishing) {
+                            Log.d(TAG, "reconnect skipped: test ended")
+                            return
                         }
+                        Log.d(TAG, "Attempting connection...")
+                        mBluetoothBinding =
+                            object : BluetoothService.Binding(applicationContext) {
+                                override fun onBound(service: BluetoothService?) {
+                                    service?.isNotificationEnabled = false
+                                    mBluetoothGatt =
+                                        mBluetoothDevice?.connectGatt(
+                                            applicationContext,
+                                            false,
+                                            gattCallback,
+                                            BluetoothDevice.TRANSPORT_LE,
+                                        )
+                                }
+                            }
+                        mBluetoothBinding?.bind()
                     }
-                    mBluetoothBinding?.bind()
-                }
-            }, delaytoconnect)
+                },
+                delaytoconnect,
+            )
         }
     }
 
@@ -934,21 +1002,27 @@ class IOPTestActivity : AppCompatActivity() {
             disconnectGatt = true
             if (gatt != null && gatt.device != null) {
                 val btGatt: BluetoothGatt = gatt
-                disconnectTimer.schedule(object : TimerTask() {
-                    override fun run() {
-                        //Getting bluetoothDevice to FetchUUID
-                        btGatt.device?.let {
-                            mBluetoothDevice = btGatt.device
+                disconnectTimer.schedule(
+                    object : TimerTask() {
+                        override fun run() {
+                            // Getting bluetoothDevice to FetchUUID
+                            btGatt.device?.let {
+                                mBluetoothDevice = btGatt.device
+                            }
+                            btGatt.disconnect()
+                            mBluetoothService?.clearConnectedGatt()
                         }
-                        btGatt.disconnect()
-                        mBluetoothService?.clearConnectedGatt()
-                    }
-                }, 200)
-                disconnectTimer.schedule(object : TimerTask() {
-                    override fun run() {
-                        mBluetoothDevice?.fetchUuidsWithSdp()
-                    }
-                }, 300)
+                    },
+                    200,
+                )
+                disconnectTimer.schedule(
+                    object : TimerTask() {
+                        override fun run() {
+                            mBluetoothDevice?.fetchUuidsWithSdp()
+                        }
+                    },
+                    300,
+                )
             } else {
                 finish()
             }
@@ -978,22 +1052,22 @@ class IOPTestActivity : AppCompatActivity() {
     private var onConnectionSuccess: (() -> Unit)? = null
     private var onConnectionFailure: (() -> Unit)? = null
 
-
     private fun connectToDevice(
         bluetoothDevice: BluetoothDevice?,
         onConnectionSuccess: (() -> Unit)? = null,
-        onConnectionFailure: (() -> Unit)? = null
+        onConnectionFailure: (() -> Unit)? = null,
     ) {
         Log.d(TAG, "connectToDevice() with param called with: bluetoothDevice = $bluetoothDevice")
         bluetoothDevice?.address?.let {
             postExpertLog(
                 category = "LOG",
-                title = getString(
-                    R.string.iop_expert_log_connecting,
-                    activeExpertTestId(),
-                    it
-                ),
-                tone = "info"
+                title =
+                    getString(
+                        R.string.iop_expert_log_connecting,
+                        activeExpertTestId(),
+                        it,
+                    ),
+                tone = "info",
             )
         }
         mStartTimeConnection = System.currentTimeMillis()
@@ -1005,59 +1079,60 @@ class IOPTestActivity : AppCompatActivity() {
         Log.d(TAG, "connectToDevice() with param, postDelayed connectionRunnable")
         handler?.postDelayed({
             // Execute the connection logic after the delay
-            mBluetoothBinding = object : BluetoothService.Binding(applicationContext) {
-                override fun onBound(service: BluetoothService?) {
-                    mBluetoothService = service
-                    service?.isNotificationEnabled = false
-                    if(!isTestFinished){
-                        service?.connectGatt(bluetoothDevice!!, false, gattCallback)
-                        mBluetoothGatt = service?.connectedGatt!!
+            mBluetoothBinding =
+                object : BluetoothService.Binding(applicationContext) {
+                    override fun onBound(service: BluetoothService?) {
+                        mBluetoothService = service
+                        service?.isNotificationEnabled = false
+                        if (!isTestFinished) {
+                            service?.connectGatt(bluetoothDevice!!, false, gattCallback)
+                            mBluetoothGatt = service?.connectedGatt!!
+                        }
                     }
                 }
-            }
             mBluetoothBinding?.bind()
         }, 15000) // 15 seconds delay
     }
-
 
     private fun connectToDevice(bluetoothDevice: BluetoothDevice?) {
         Log.d(TAG, "connectToDevice() called with: bluetoothDevice = $bluetoothDevice")
         bluetoothDevice?.address?.let {
             postExpertLog(
                 category = "LOG",
-                title = getString(
-                    R.string.iop_expert_log_connecting,
-                    activeExpertTestId(),
-                    it
-                ),
-                tone = "info"
+                title =
+                    getString(
+                        R.string.iop_expert_log_connecting,
+                        activeExpertTestId(),
+                        it,
+                    ),
+                tone = "info",
             )
         }
         mStartTimeConnection = System.currentTimeMillis()
 
         Log.d(TAG, "connectToDevice(), postDelayed connectionRunnable")
         handler?.postDelayed(connectionRunnable, CONNECTION_PERIOD)
-        mBluetoothBinding = object : BluetoothService.Binding(applicationContext) {
-            override fun onBound(service: BluetoothService?) {
-                mBluetoothService = service
-                service?.isNotificationEnabled = false
-                service?.connectGatt(bluetoothDevice!!, false, gattCallback)
-                mBluetoothGatt = service?.connectedGatt!!
+        mBluetoothBinding =
+            object : BluetoothService.Binding(applicationContext) {
+                override fun onBound(service: BluetoothService?) {
+                    mBluetoothService = service
+                    service?.isNotificationEnabled = false
+                    service?.connectGatt(bluetoothDevice!!, false, gattCallback)
+                    mBluetoothGatt = service?.connectedGatt!!
+                }
             }
-        }
         mBluetoothBinding?.bind()
     }
 
-
     private fun saveLogcatFile() {
-        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "text/plain"  // MIME type of the file you want to save
-            putExtra(Intent.EXTRA_TITLE, getPathOfLogFile())
-        }
+        val intent =
+            Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "text/plain" // MIME type of the file you want to save
+                putExtra(Intent.EXTRA_TITLE, getPathOfLogFile())
+            }
         startActivityForResult(intent, SAVE_LOG_REQUEST_CODE)
     }
-
 
     private fun startTest() {
         isTestRunning = true
@@ -1075,7 +1150,7 @@ class IOPTestActivity : AppCompatActivity() {
         postExpertLog(
             category = "RUN",
             title = getString(R.string.iop_expert_log_test_started),
-            tone = "session"
+            tone = "session",
         )
 
         resetFunctionTest()
@@ -1094,12 +1169,13 @@ class IOPTestActivity : AppCompatActivity() {
             binding.btnStartAndStopTest.apply {
                 text = getString(R.string.button_run_test)
                 isEnabled = true
-                backgroundTintList = ColorStateList.valueOf(
-                    ContextCompat.getColor(
-                        this@IOPTestActivity,
-                        R.color.silabs_red
+                backgroundTintList =
+                    ColorStateList.valueOf(
+                        ContextCompat.getColor(
+                            this@IOPTestActivity,
+                            R.color.silabs_red,
+                        ),
                     )
-                )
             }
             if (isTestFinished) {
                 performEndOfTestCleanup()
@@ -1107,12 +1183,13 @@ class IOPTestActivity : AppCompatActivity() {
         } else {
             binding.btnStartAndStopTest?.apply {
                 text = getString(R.string.button_waiting)
-                backgroundTintList = ColorStateList.valueOf(
-                    ContextCompat.getColor(
-                        this@IOPTestActivity,
-                        R.color.silabs_inactive_light
+                backgroundTintList =
+                    ColorStateList.valueOf(
+                        ContextCompat.getColor(
+                            this@IOPTestActivity,
+                            R.color.silabs_inactive_light,
+                        ),
                     )
-                )
                 isEnabled = false
             }
             shareMenuItem?.isVisible = false
@@ -1157,7 +1234,7 @@ class IOPTestActivity : AppCompatActivity() {
     private fun removeBondAfterSecurityControlWrite(securityControlByte: Int) {
         Log.d(
             TAG,
-            "removeBondAfterSecurityControlWrite: control=0x${securityControlByte.toString(16)} index=$iopPhase3IndexStartChildrenTest"
+            "removeBondAfterSecurityControlWrite: control=0x${securityControlByte.toString(16)} index=$iopPhase3IndexStartChildrenTest",
         )
         securityPendingControlByte = securityControlByte
         securityPendingReadIndex = iopPhase3IndexStartChildrenTest
@@ -1171,30 +1248,31 @@ class IOPTestActivity : AppCompatActivity() {
         scheduleSecurityFirmwareDisconnectTimeout()
         Log.d(
             TAG,
-            "removeBondAfterSecurityControlWrite: waiting for firmware disconnect before bond removal"
+            "removeBondAfterSecurityControlWrite: waiting for firmware disconnect before bond removal",
         )
     }
 
-    private val securityFirmwareDisconnectTimeoutRunnable = Runnable {
-        if (!securityWaitingForFirmwareDisconnect || !securityAwaitingReadAfterBondRemove) {
-            return@Runnable
+    private val securityFirmwareDisconnectTimeoutRunnable =
+        Runnable {
+            if (!securityWaitingForFirmwareDisconnect || !securityAwaitingReadAfterBondRemove) {
+                return@Runnable
+            }
+            Log.w(TAG, "security firmware disconnect timeout; forcing local disconnect")
+            securityWaitingForFirmwareDisconnect = false
+            isConnecting = true
+            mBluetoothDevice = mBluetoothDevice ?: mBluetoothGatt?.device
+            try {
+                mBluetoothGatt?.disconnect()
+            } catch (_: Exception) {
+            }
+            handler?.postDelayed({ onSecurityLinkDownProceedWithBondRemove() }, 500L)
         }
-        Log.w(TAG, "security firmware disconnect timeout; forcing local disconnect")
-        securityWaitingForFirmwareDisconnect = false
-        isConnecting = true
-        mBluetoothDevice = mBluetoothDevice ?: mBluetoothGatt?.device
-        try {
-            mBluetoothGatt?.disconnect()
-        } catch (_: Exception) {
-        }
-        handler?.postDelayed({ onSecurityLinkDownProceedWithBondRemove() }, 500L)
-    }
 
     private fun scheduleSecurityFirmwareDisconnectTimeout() {
         handler?.removeCallbacks(securityFirmwareDisconnectTimeoutRunnable)
         handler?.postDelayed(
             securityFirmwareDisconnectTimeoutRunnable,
-            SECURITY_FIRMWARE_DISCONNECT_TIMEOUT_MS
+            SECURITY_FIRMWARE_DISCONNECT_TIMEOUT_MS,
         )
     }
 
@@ -1202,22 +1280,23 @@ class IOPTestActivity : AppCompatActivity() {
      * Link is down after a security control write; now safe to clear the phone bond off-link.
      */
     private fun onSecurityLinkDownProceedWithBondRemove() {
-        if (!securityAwaitingReadAfterBondRemove
-            || isTestFinished
-            || !isTestRunning
-            || endOfTestCleanupPerformed
-            || mIndexRunning != POSITION_TEST_IOP3_SECURITY
+        if (!securityAwaitingReadAfterBondRemove ||
+            isTestFinished ||
+            !isTestRunning ||
+            endOfTestCleanupPerformed ||
+            mIndexRunning != POSITION_TEST_IOP3_SECURITY
         ) {
             return
         }
         isConnecting = true
         mBluetoothDevice = mBluetoothDevice ?: mBluetoothGatt?.device
         val bondRemoved = removeBondIfBondedForDeviceUnderTest()
-        val device = mBluetoothDevice
-            ?: mDeviceAddress?.let { addr ->
-                bluetoothAdapter.bondedDevices
-                    ?.find { it.address.equals(addr, ignoreCase = true) }
-            }
+        val device =
+            mBluetoothDevice
+                ?: mDeviceAddress?.let { addr ->
+                    bluetoothAdapter.bondedDevices
+                        ?.find { it.address.equals(addr, ignoreCase = true) }
+                }
         if (!bondRemoved || device?.bondState == BluetoothDevice.BOND_NONE) {
             scheduleSecurityAfterBondRemove(BOND_REMOVE_DELAY_MS)
         } else {
@@ -1226,9 +1305,10 @@ class IOPTestActivity : AppCompatActivity() {
         }
     }
 
-    private val securityAfterBondRemoveRunnable = Runnable {
-        continueSecurityAfterBondRemove()
-    }
+    private val securityAfterBondRemoveRunnable =
+        Runnable {
+            continueSecurityAfterBondRemove()
+        }
 
     private fun scheduleSecurityAfterBondRemove(delayMs: Long) {
         if (isTestFinished || !isTestRunning || endOfTestCleanupPerformed) {
@@ -1294,12 +1374,12 @@ class IOPTestActivity : AppCompatActivity() {
     }
 
     private fun continueSecurityAfterBondRemove() {
-        if (!securityAwaitingReadAfterBondRemove
-            || isFinishing
-            || isTestFinished
-            || endOfTestCleanupPerformed
-            || !isTestRunning
-            || mIndexRunning != POSITION_TEST_IOP3_SECURITY
+        if (!securityAwaitingReadAfterBondRemove ||
+            isFinishing ||
+            isTestFinished ||
+            endOfTestCleanupPerformed ||
+            !isTestRunning ||
+            mIndexRunning != POSITION_TEST_IOP3_SECURITY
         ) {
             clearSecurityBondRemovePending()
             return
@@ -1321,7 +1401,7 @@ class IOPTestActivity : AppCompatActivity() {
         Log.d(
             TAG,
             "continueSecurityAfterBondRemove: reconnect after security control 0x" +
-                controlByte.toString(16)
+                controlByte.toString(16),
         )
         isConnecting = true
         reconnect(BOND_REMOVE_DELAY_MS + BOND_RECONNECT_EXTRA_DELAY_MS)
@@ -1366,9 +1446,9 @@ class IOPTestActivity : AppCompatActivity() {
         }
         if (attempt > 6) {
             Log.e(TAG, "scheduleBondedServiceDiscoveryRetry: giving up after $attempt attempts")
-            if (!isTestFinished
-                && isTestRunning
-                && mIndexRunning == POSITION_TEST_IOP3_SECURITY
+            if (!isTestFinished &&
+                isTestRunning &&
+                mIndexRunning == POSITION_TEST_IOP3_SECURITY
             ) {
                 isConnecting = true
                 reconnect(BOND_REMOVE_DELAY_MS + BOND_RECONNECT_EXTRA_DELAY_MS)
@@ -1382,8 +1462,8 @@ class IOPTestActivity : AppCompatActivity() {
             if (retryToken != bondedDiscoveryRetryToken || isTestFinished || !isTestRunning) {
                 return@postDelayed
             }
-            if (getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY].getStatusTest() != Common.IOP3_TC_STATUS_PROCESSING
-                && getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_LE_PRIVACY].getStatusTest() != Common.IOP3_TC_STATUS_PROCESSING
+            if (getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY].getStatusTest() != Common.IOP3_TC_STATUS_PROCESSING &&
+                getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_LE_PRIVACY].getStatusTest() != Common.IOP3_TC_STATUS_PROCESSING
             ) {
                 return@postDelayed
             }
@@ -1400,20 +1480,23 @@ class IOPTestActivity : AppCompatActivity() {
                 return
             }
             bondingRemovedDialogShownThisRun = true
-            AlertDialog.Builder(this)
+            AlertDialog
+                .Builder(this)
                 .setMessage(R.string.iop_test_bonding_removed_dialog_message)
                 .setPositiveButton(R.string.button_done) { dialog, _ -> dialog.dismiss() }
                 .setCancelable(false)
                 .show()
         } catch (e: Exception) {
-
         }
     }
 
     /**
      * Show information device test and progress test item
      */
-    private fun showDetailInformationTest(item: Int, isInformation: Boolean) {
+    private fun showDetailInformationTest(
+        item: Int,
+        isInformation: Boolean,
+    ) {
         val siliconlabsTestInfo = getSiliconLabsTestInfo()
         runOnUiThread {
             if (isInformation || item == POSITION_TEST_CONNECTION) {
@@ -1427,11 +1510,12 @@ class IOPTestActivity : AppCompatActivity() {
                 testCaseCount = item + mIndexStartChildrenTest + 1
             }
             Log.d(TAG, "The number of test case $testCaseCount")
-            binding.tvProgress.text = getString(
-                R.string.iop_test_label_progress_count_test,
-                testCaseCount.toString(),
-                total
-            )
+            binding.tvProgress.text =
+                getString(
+                    R.string.iop_test_label_progress_count_test,
+                    testCaseCount.toString(),
+                    total,
+                )
         }
     }
 
@@ -1475,6 +1559,7 @@ class IOPTestActivity : AppCompatActivity() {
         characteristicsPhase3Security.clear()
 
         testParametersService = null
+        otaTestParamsReadIssued = false
         characteristicIOPPhase3Control = null
         characteristicIOPPhase3Throughput = null
         characteristicIOPPhase3ClientSupportedFeatures = null
@@ -1575,21 +1660,23 @@ class IOPTestActivity : AppCompatActivity() {
         category: String,
         title: String,
         detail: String? = null,
-        tone: String = "info"
+        tone: String = "info",
     ) {
-        val entry = IOPExpertLogEntry(
-            timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
-            category = category,
-            title = title,
-            detail = detail,
-            tone = tone
-        )
-        val enqueue = Runnable {
-            synchronized(expertLogLock) {
-                pendingExpertLogEntries.add(entry)
+        val entry =
+            IOPExpertLogEntry(
+                timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date()),
+                category = category,
+                title = title,
+                detail = detail,
+                tone = tone,
+            )
+        val enqueue =
+            Runnable {
+                synchronized(expertLogLock) {
+                    pendingExpertLogEntries.add(entry)
+                }
+                scheduleExpertLogFlush()
             }
-            scheduleExpertLogFlush()
-        }
         if (Looper.myLooper() == Looper.getMainLooper()) {
             enqueue.run()
         } else {
@@ -1599,21 +1686,23 @@ class IOPTestActivity : AppCompatActivity() {
 
     private fun scheduleExpertLogFlush() {
         if (expertLogFlushRunnable != null) return
-        expertLogFlushRunnable = Runnable {
-            expertLogFlushRunnable = null
-            flushPendingExpertLogEntries()
-        }.also {
-            handler?.postDelayed(it, 80L)
-        }
+        expertLogFlushRunnable =
+            Runnable {
+                expertLogFlushRunnable = null
+                flushPendingExpertLogEntries()
+            }.also {
+                handler?.postDelayed(it, 80L)
+            }
     }
 
     private fun flushPendingExpertLogEntries() {
-        val batch = synchronized(expertLogLock) {
-            if (pendingExpertLogEntries.isEmpty()) {
-                return
+        val batch =
+            synchronized(expertLogLock) {
+                if (pendingExpertLogEntries.isEmpty()) {
+                    return
+                }
+                pendingExpertLogEntries.toList().also { pendingExpertLogEntries.clear() }
             }
-            pendingExpertLogEntries.toList().also { pendingExpertLogEntries.clear() }
-        }
         synchronized(expertLogLock) {
             for (entry in batch) {
                 val last = expertLogEntries.lastOrNull()
@@ -1631,9 +1720,10 @@ class IOPTestActivity : AppCompatActivity() {
     private fun notifyExpertLogUi() {
         val snapshot = synchronized(expertLogLock) { expertLogEntries.toList() }
         runOnUiThread {
-            val listener = mExpertListener
-                ?: findExpertFragment()?.also { mExpertListener = it }
-                ?: expertFragment?.takeIf { it.isAdded }?.also { mExpertListener = it }
+            val listener =
+                mExpertListener
+                    ?: findExpertFragment()?.also { mExpertListener = it }
+                    ?: expertFragment?.takeIf { it.isAdded }?.also { mExpertListener = it }
             listener?.restoreLog(snapshot)
         }
     }
@@ -1659,8 +1749,8 @@ class IOPTestActivity : AppCompatActivity() {
 
     private fun packetSizeOf(bytes: ByteArray?): Int = bytes?.size ?: 0
 
-    private fun formatScenarioTestId(itemTestCaseInfo: ItemTestCaseInfo): String {
-        return when {
+    private fun formatScenarioTestId(itemTestCaseInfo: ItemTestCaseInfo): String =
+        when {
             itemTestCaseInfo.idTest < 5 -> itemTestCaseInfo.idTest.toString()
             itemTestCaseInfo.idTest == 7 -> "7.1"
             itemTestCaseInfo.idTest == 5 -> "6.1"
@@ -1668,23 +1758,24 @@ class IOPTestActivity : AppCompatActivity() {
             itemTestCaseInfo.idTest == 9 -> "7.6"
             else -> (itemTestCaseInfo.idTest + 1).toString()
         }
-    }
 
     private fun formatChildTestId(
         itemTestCaseInfo: ItemTestCaseInfo,
-        child: ChildrenItemTestInfo
+        child: ChildrenItemTestInfo,
     ): String {
-        val major = when {
-            child.id >= 11 -> itemTestCaseInfo.idTest + 1
-            itemTestCaseInfo.idTest == 8 -> 7
-            else -> itemTestCaseInfo.idTest
-        }
-        val minor = when {
-            child.id >= 11 -> child.id - 10
-            itemTestCaseInfo.idTest < 6 -> child.id
-            itemTestCaseInfo.idTest == 8 -> child.id + 1
-            else -> child.id + 4
-        }
+        val major =
+            when {
+                child.id >= 11 -> itemTestCaseInfo.idTest + 1
+                itemTestCaseInfo.idTest == 8 -> 7
+                else -> itemTestCaseInfo.idTest
+            }
+        val minor =
+            when {
+                child.id >= 11 -> child.id - 10
+                itemTestCaseInfo.idTest < 6 -> child.id
+                itemTestCaseInfo.idTest == 8 -> child.id + 1
+                else -> child.id + 4
+            }
         return "$major.$minor"
     }
 
@@ -1693,22 +1784,28 @@ class IOPTestActivity : AppCompatActivity() {
         val item = getSiliconLabsTestInfo().listItemTest.getOrNull(mIndexRunning) ?: return "—"
         return when (mIndexRunning) {
             POSITION_TEST_SERVICE -> {
-                val child = getListChildrenItemTestCase(POSITION_TEST_SERVICE)
-                    ?.getOrNull(mIndexStartChildrenTest)
+                val child =
+                    getListChildrenItemTestCase(POSITION_TEST_SERVICE)
+                        ?.getOrNull(mIndexStartChildrenTest)
                 child?.let { formatChildTestId(item, it) } ?: formatScenarioTestId(item)
             }
+
             POSITION_TEST_IOP3_SECURITY -> {
-                val child = getListChildrenItemTestCase(POSITION_TEST_IOP3_SECURITY)
-                    ?.getOrNull(iopPhase3IndexStartChildrenTest)
+                val child =
+                    getListChildrenItemTestCase(POSITION_TEST_IOP3_SECURITY)
+                        ?.getOrNull(iopPhase3IndexStartChildrenTest)
                 child?.let { formatChildTestId(item, it) } ?: formatScenarioTestId(item)
             }
-            else -> formatScenarioTestId(item)
+
+            else -> {
+                formatScenarioTestId(item)
+            }
         }
     }
 
     private fun logExpertChildTestStart(
         itemPosition: Int,
-        childIndex: Int
+        childIndex: Int,
     ) {
         val item = getSiliconLabsTestInfo().listItemTest.getOrNull(itemPosition) ?: return
         val child = getListChildrenItemTestCase(itemPosition)?.getOrNull(childIndex) ?: return
@@ -1717,13 +1814,13 @@ class IOPTestActivity : AppCompatActivity() {
             category = "TEST",
             title = getString(R.string.iop_expert_log_child_test_start, testId, child.nameTest),
             detail = child.properties.takeIf { it.isNotBlank() },
-            tone = "test"
+            tone = "test",
         )
     }
 
     private fun logExpertChildTestResultIfNeeded(
         itemPosition: Int,
-        child: ChildrenItemTestInfo
+        child: ChildrenItemTestInfo,
     ) {
         val item = getSiliconLabsTestInfo().listItemTest.getOrNull(itemPosition) ?: return
         val testId = formatChildTestId(item, child)
@@ -1735,7 +1832,7 @@ class IOPTestActivity : AppCompatActivity() {
                 category = "PASS",
                 title = getString(R.string.iop_expert_log_test_pass, testId),
                 detail = child.nameTest,
-                tone = "success"
+                tone = "success",
             )
         } else {
             val errorDetail = child.getValueErrorLog().takeIf { it != "N/A" }
@@ -1743,37 +1840,39 @@ class IOPTestActivity : AppCompatActivity() {
                 category = "FAIL",
                 title = getString(R.string.iop_expert_log_test_fail, testId),
                 detail = errorDetail ?: child.nameTest,
-                tone = "failure"
+                tone = "failure",
             )
         }
     }
 
     private fun logExpertOtaPacketSize(reliableWrite: Boolean) {
         val testId = activeExpertTestId()
-        val packetSize = if (reliableWrite) {
-            var minus = 0
-            var divisible: Int
-            do {
-                divisible = mtu - 3 - minus
-                minus++
-            } while (divisible % 4 != 0)
-            otaPacketSizeWithAck = divisible
-            divisible
-        } else {
-            val size = (mtu - 3).coerceAtLeast(0)
-            otaPacketSizeWithoutAck = size
-            size
-        }
+        val packetSize =
+            if (reliableWrite) {
+                var minus = 0
+                var divisible: Int
+                do {
+                    divisible = mtu - 3 - minus
+                    minus++
+                } while (divisible % 4 != 0)
+                otaPacketSizeWithAck = divisible
+                divisible
+            } else {
+                val size = (mtu - 3).coerceAtLeast(0)
+                otaPacketSizeWithoutAck = size
+                size
+            }
         currentOtaPacketSize = packetSize
-        val mode = if (reliableWrite) {
-            getString(R.string.iop_expert_log_ota_ack_mode)
-        } else {
-            getString(R.string.iop_expert_log_ota_unack_mode)
-        }
+        val mode =
+            if (reliableWrite) {
+                getString(R.string.iop_expert_log_ota_ack_mode)
+            } else {
+                getString(R.string.iop_expert_log_ota_unack_mode)
+            }
         postExpertLog(
             category = "LOG",
             title = getString(R.string.iop_expert_log_ota_packet_size, testId, packetSize, mode),
-            tone = "ota"
+            tone = "ota",
         )
     }
 
@@ -1781,23 +1880,25 @@ class IOPTestActivity : AppCompatActivity() {
         val testId = activeExpertTestId()
         postExpertLog(
             category = "PASS",
-            title = getString(
-                R.string.iop_expert_log_ota_complete,
-                testId,
-                currentOtaPacketSize
-            ),
-            tone = "success"
+            title =
+                getString(
+                    R.string.iop_expert_log_ota_complete,
+                    testId,
+                    currentOtaPacketSize,
+                ),
+            tone = "success",
         )
         if (otaPacketSizeWithAck > 0 && otaPacketSizeWithoutAck > 0) {
             postExpertLog(
                 category = "LOG",
-                title = getString(
-                    R.string.iop_expert_log_ota_packet_size_summary,
-                    otaPacketSizeWithAck,
-                    otaPacketSizeWithoutAck,
-                    mtu
-                ),
-                tone = "ota"
+                title =
+                    getString(
+                        R.string.iop_expert_log_ota_packet_size_summary,
+                        otaPacketSizeWithAck,
+                        otaPacketSizeWithoutAck,
+                        mtu,
+                    ),
+                tone = "ota",
             )
         }
     }
@@ -1811,39 +1912,48 @@ class IOPTestActivity : AppCompatActivity() {
         val testCase = getSiliconLabsTestInfo().listItemTest.getOrNull(item) ?: return
         postExpertLog(
             category = "SCENARIO",
-            title = getString(
-                R.string.iop_expert_log_scenario_start,
-                formatScenarioTestId(testCase),
-                testCase.titlesTest
-            ),
+            title =
+                getString(
+                    R.string.iop_expert_log_scenario_start,
+                    formatScenarioTestId(testCase),
+                    testCase.titlesTest,
+                ),
             detail = testCase.describe,
-            tone = "discovery"
+            tone = "discovery",
         )
     }
 
-    private fun logExpertScenarioResult(item: Int, itemTestCaseInfo: ItemTestCaseInfo) {
+    private fun logExpertScenarioResult(
+        item: Int,
+        itemTestCaseInfo: ItemTestCaseInfo,
+    ) {
         val testId = formatScenarioTestId(itemTestCaseInfo)
         when (itemTestCaseInfo.getStatusTest()) {
-            Common.IOP3_TC_STATUS_PASS -> postExpertLog(
-                category = "PASS",
-                title = getString(R.string.iop_expert_log_test_pass, testId),
-                detail = if (item == POSITION_TEST_IOP3_THROUGHPUT) {
-                    itemTestCaseInfo.getThroughputPassedTestcase()
-                } else {
-                    itemTestCaseInfo.describe
-                },
-                tone = "success"
-            )
+            Common.IOP3_TC_STATUS_PASS -> {
+                postExpertLog(
+                    category = "PASS",
+                    title = getString(R.string.iop_expert_log_test_pass, testId),
+                    detail =
+                        if (item == POSITION_TEST_IOP3_THROUGHPUT) {
+                            itemTestCaseInfo.getThroughputPassedTestcase()
+                        } else {
+                            itemTestCaseInfo.describe
+                        },
+                    tone = "success",
+                )
+            }
+
             Common.IOP3_TC_STATUS_FAILED -> {
-                val detail = when (item) {
-                    POSITION_TEST_IOP3_THROUGHPUT -> itemTestCaseInfo.getThroughputPassedTestcase()
-                    else -> itemTestCaseInfo.describe
-                }
+                val detail =
+                    when (item) {
+                        POSITION_TEST_IOP3_THROUGHPUT -> itemTestCaseInfo.getThroughputPassedTestcase()
+                        else -> itemTestCaseInfo.describe
+                    }
                 postExpertLog(
                     category = "FAIL",
                     title = getString(R.string.iop_expert_log_test_fail, testId),
                     detail = detail,
-                    tone = "failure"
+                    tone = "failure",
                 )
             }
         }
@@ -1873,7 +1983,8 @@ class IOPTestActivity : AppCompatActivity() {
     private fun launchGattInfo() {
         if (isTestRunning) return
         val info = getSiliconLabsTestInfo()
-        IOPGattInfoDialog.newInstance(info.fwName, info.deviceMacAddress)
+        IOPGattInfoDialog
+            .newInstance(info.fwName, info.deviceMacAddress)
             .show(supportFragmentManager, IOPGattInfoDialog::class.java.simpleName)
     }
 
@@ -1903,7 +2014,7 @@ class IOPTestActivity : AppCompatActivity() {
             title = getString(R.string.title_Interoperability_Test)
         }
         supportActionBar?.setHomeAsUpIndicator(
-            AppCompatResources.getDrawable(this, R.drawable.matter_back)
+            AppCompatResources.getDrawable(this, R.drawable.matter_back),
         )
         binding.toolbar.setNavigationOnClickListener {
             val dialog =
@@ -1935,9 +2046,12 @@ class IOPTestActivity : AppCompatActivity() {
             val bottomInset = maxOf(nav.bottom, gestures.bottom)
             val lp = v.layoutParams as ViewGroup.MarginLayoutParams
             val extraPaddingDp = 16
-            lp.bottomMargin = if (bottomInset > 0)
-                bottomInset + (extraPaddingDp * resources.displayMetrics.density).toInt()
-            else 0
+            lp.bottomMargin =
+                if (bottomInset > 0) {
+                    bottomInset + (extraPaddingDp * resources.displayMetrics.density).toInt()
+                } else {
+                    0
+                }
             v.layoutParams = lp
             insets
         }
@@ -1952,19 +2066,19 @@ class IOPTestActivity : AppCompatActivity() {
                 }
             }
         }
-
     }
 
-    fun captureContinuousLogcat(tag: String): Flow<String> = flow {
-        val process = Runtime.getRuntime().exec("logcat -s $tag")
-        val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
+    fun captureContinuousLogcat(tag: String): Flow<String> =
+        flow {
+            val process = Runtime.getRuntime().exec("logcat -s $tag")
+            val bufferedReader = BufferedReader(InputStreamReader(process.inputStream))
 
-        bufferedReader.useLines { lines ->
-            lines.forEach { line ->
-                emit(line)
+            bufferedReader.useLines { lines ->
+                lines.forEach { line ->
+                    emit(line)
+                }
             }
         }
-    }
 
     private fun checkIfBluetoothIsSupported() {
         if (BluetoothAdapter.getDefaultAdapter() == null) {
@@ -1976,7 +2090,7 @@ class IOPTestActivity : AppCompatActivity() {
             CustomToastManager.show(
                 this@IOPTestActivity,
                 getString(R.string.iop_test_toast_bluetooth_not_supported),
-                5000
+                5000,
             )
             finish()
         }
@@ -1985,9 +2099,10 @@ class IOPTestActivity : AppCompatActivity() {
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
         menuInflater.inflate(R.menu.menu_iop_test, menu)
         gattInfoMenuItem = menu?.findItem(R.id.iop_gatt_info)
-        shareMenuItem = menu?.findItem(R.id.iop_share)?.also {
-            it.isVisible = false
-        }
+        shareMenuItem =
+            menu?.findItem(R.id.iop_share)?.also {
+                it.isVisible = false
+            }
         updateNavigationButtonStates()
         return true
     }
@@ -2027,8 +2142,8 @@ class IOPTestActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             R.id.iop_gatt_info -> {
                 launchGattInfo()
                 true
@@ -2049,9 +2164,10 @@ class IOPTestActivity : AppCompatActivity() {
                 true
             }
 
-            else -> false
+            else -> {
+                false
+            }
         }
-    }
 
     private fun checkBluetoothExtendedSettings() {
         if (bluetoothAdapter.isLe2MPhySupported) {
@@ -2066,17 +2182,19 @@ class IOPTestActivity : AppCompatActivity() {
 
     private fun registerBroadcastReceivers() {
         registerReceiver(
-            mBondStateReceiver, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
-            RECEIVER_EXPORTED
+            mBondStateReceiver,
+            IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+            RECEIVER_EXPORTED,
         )
         registerReceiver(
-            mPairRequestReceiver, IntentFilter(BluetoothDevice.ACTION_PAIRING_REQUEST),
-            RECEIVER_EXPORTED
+            mPairRequestReceiver,
+            IntentFilter(BluetoothDevice.ACTION_PAIRING_REQUEST),
+            RECEIVER_EXPORTED,
         )
         registerReceiver(
             bluetoothAdapterStateChangeListener,
             IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
-            RECEIVER_EXPORTED
+            RECEIVER_EXPORTED,
         )
     }
 
@@ -2095,12 +2213,13 @@ class IOPTestActivity : AppCompatActivity() {
                 isScanning = true
                 postExpertLog(
                     category = "LOG",
-                    title = getString(
-                        R.string.iop_expert_log_scanning,
-                        activeExpertTestId(),
-                        getSiliconLabsTestInfo().fwName
-                    ),
-                    tone = "info"
+                    title =
+                        getString(
+                            R.string.iop_expert_log_scanning,
+                            activeExpertTestId(),
+                            getSiliconLabsTestInfo().fwName,
+                        ),
+                    tone = "info",
                 )
                 handler?.postDelayed(scanRunnable, SCAN_PERIOD)
                 readScannerStartTime = true
@@ -2117,22 +2236,24 @@ class IOPTestActivity : AppCompatActivity() {
         }
     }
 
-    private val scanRunnable: Runnable = Runnable {
-        if (isScanning) {
-            stopScanner()
-            Log.d(TAG, "scanRunnable updateDataTestFailed")
-            updateDataTestFailed(mIndexRunning)
-        }
-    }
-    private val connectionRunnable: Runnable = Runnable {
-        if (!isConnected) {
-            Log.d(TAG, "updateDataTestFailed connectionRunnable")
-            if (!otaProcess) {
-                countReTest++
-                retryIOP3Failed(mIndexRunning, countReTest)
+    private val scanRunnable: Runnable =
+        Runnable {
+            if (isScanning) {
+                stopScanner()
+                Log.d(TAG, "scanRunnable updateDataTestFailed")
+                updateDataTestFailed(mIndexRunning)
             }
         }
-    }
+    private val connectionRunnable: Runnable =
+        Runnable {
+            if (!isConnected) {
+                Log.d(TAG, "updateDataTestFailed connectionRunnable")
+                if (!otaProcess) {
+                    countReTest++
+                    retryIOP3Failed(mIndexRunning, countReTest)
+                }
+            }
+        }
 
     /**
      * Stop Scan device
@@ -2148,7 +2269,8 @@ class IOPTestActivity : AppCompatActivity() {
      * Dialog Confirm stop test
      */
     private fun showDialogConfirmStopTest() {
-        AlertDialog.Builder(this)
+        AlertDialog
+            .Builder(this)
             .setMessage(getString(R.string.iop_test_message_stop_test))
             .setPositiveButton(getString(R.string.button_ok)) { dialog, _ ->
                 dialog.dismiss()
@@ -2164,47 +2286,56 @@ class IOPTestActivity : AppCompatActivity() {
      * Add Standard and Expert mode tabs.
      */
     private fun setupViewPager() {
-        val pagerAdapter = object : FragmentStateAdapter(this) {
-            override fun getItemCount(): Int = 2
+        val pagerAdapter =
+            object : FragmentStateAdapter(this) {
+                override fun getItemCount(): Int = 2
 
-            override fun createFragment(position: Int): Fragment = when (position) {
-                TAB_EXPERT -> newExpertInstance().also { expertFragment = it }
-                else -> newInstance()
+                override fun createFragment(position: Int): Fragment =
+                    when (position) {
+                        TAB_EXPERT -> newExpertInstance().also { expertFragment = it }
+                        else -> newInstance()
+                    }
             }
-        }
         binding.viewPagerIop.apply {
             adapter = pagerAdapter
             offscreenPageLimit = 2
             isUserInputEnabled = false
         }
         TabLayoutMediator(binding.tabLayoutIopMode, binding.viewPagerIop) { tab, position ->
-            tab.text = when (position) {
-                TAB_EXPERT -> getString(R.string.iop_tab_expert)
-                else -> getString(R.string.iop_tab_standard)
-            }
+            tab.text =
+                when (position) {
+                    TAB_EXPERT -> getString(R.string.iop_tab_expert)
+                    else -> getString(R.string.iop_tab_standard)
+                }
         }.attach()
-        binding.tabLayoutIopMode.addOnTabSelectedListener(object :
-            com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab?) {
-                isExpertTabSelected = tab?.position == TAB_EXPERT
-                findExpertFragment()?.let { setExpertListener(it) }
-            }
+        binding.tabLayoutIopMode.addOnTabSelectedListener(
+            object :
+                com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab?) {
+                    isExpertTabSelected = tab?.position == TAB_EXPERT
+                    findExpertFragment()?.let { setExpertListener(it) }
+                }
 
-            override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab?) = Unit
-            override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab?) = Unit
-        })
+                override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab?) = Unit
+
+                override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab?) = Unit
+            },
+        )
         binding.viewPagerIop.post {
             findExpertFragment()?.let { setExpertListener(it) }
         }
     }
 
-    private fun findExpertFragment(): IOPExpertFragment? {
-        return expertFragment?.takeIf { it.isAdded }
+    private fun findExpertFragment(): IOPExpertFragment? =
+        expertFragment?.takeIf { it.isAdded }
             ?: (supportFragmentManager.findFragmentByTag("f$TAB_EXPERT") as? IOPExpertFragment)
             ?: supportFragmentManager.fragments.filterIsInstance<IOPExpertFragment>().firstOrNull()
-    }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, intent: Intent?) {
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        intent: Intent?,
+    ) {
         super.onActivityResult(requestCode, resultCode, intent)
         when (requestCode) {
             BLUETOOTH_SETTINGS_REQUEST_CODE -> {
@@ -2219,16 +2350,17 @@ class IOPTestActivity : AppCompatActivity() {
                 if (wasExpertOtaAuto && resultCode != Activity.RESULT_OK) {
                     postExpertLog(
                         category = "FAIL",
-                        title = getString(
-                            R.string.iop_expert_log_ota_file_cancelled,
-                            activeExpertTestId()
-                        ),
-                        tone = "failure"
+                        title =
+                            getString(
+                                R.string.iop_expert_log_ota_file_cancelled,
+                                activeExpertTestId(),
+                            ),
+                        tone = "failure",
                     )
                     checkIOP3OTA(mIndexRunning, Common.IOP3_TC_STATUS_FAILED)
                     finishItemTest(
                         mIndexRunning,
-                        getSiliconLabsTestInfo().listItemTest[mIndexRunning]
+                        getSiliconLabsTestInfo().listItemTest[mIndexRunning],
                     )
                     return
                 }
@@ -2239,17 +2371,20 @@ class IOPTestActivity : AppCompatActivity() {
                             otaFileManager?.readFile(it)
                             postExpertLog(
                                 category = "LOG",
-                                title = getString(
-                                    R.string.iop_expert_log_ota_file_selected,
-                                    activeExpertTestId(),
-                                    otaFileManager?.otaFilename ?: it.lastPathSegment.orEmpty()
-                                ),
-                                tone = "info"
+                                title =
+                                    getString(
+                                        R.string.iop_expert_log_ota_file_selected,
+                                        activeExpertTestId(),
+                                        otaFileManager?.otaFilename ?: it.lastPathSegment.orEmpty(),
+                                    ),
+                                tone = "info",
                             )
                             startOtaProcess()
                         } else {
                             CustomToastManager.show(
-                                this@IOPTestActivity, getString(R.string.incorrect_file), 5000
+                                this@IOPTestActivity,
+                                getString(R.string.incorrect_file),
+                                5000,
                             )
                         }
                         return
@@ -2262,7 +2397,9 @@ class IOPTestActivity : AppCompatActivity() {
                         /*Toast.makeText(this, getString(R.string.incorrect_file), Toast.LENGTH_SHORT)
                             .show()*/
                         CustomToastManager.show(
-                            this@IOPTestActivity, getString(R.string.incorrect_file), 5000
+                            this@IOPTestActivity,
+                            getString(R.string.incorrect_file),
+                            5000,
                         )
                     }
                 } ?: /*Toast.makeText(
@@ -2270,9 +2407,11 @@ class IOPTestActivity : AppCompatActivity() {
                     getString(R.string.chosen_file_not_found),
                     Toast.LENGTH_SHORT
                 ).show()*/
-                CustomToastManager.show(
-                    this@IOPTestActivity, getString(R.string.chosen_file_not_found), 5000
-                )
+                    CustomToastManager.show(
+                        this@IOPTestActivity,
+                        getString(R.string.chosen_file_not_found),
+                        5000,
+                    )
             }
 
             SAVE_LOG_REQUEST_CODE -> {
@@ -2291,7 +2430,9 @@ class IOPTestActivity : AppCompatActivity() {
                             Toast.LENGTH_SHORT
                         ).show()*/
                         CustomToastManager.show(
-                            this@IOPTestActivity, getString(R.string.chosen_file_not_found), 5000
+                            this@IOPTestActivity,
+                            getString(R.string.chosen_file_not_found),
+                            5000,
                         )
                     }
                 }
@@ -2314,14 +2455,10 @@ class IOPTestActivity : AppCompatActivity() {
                 } else {
                     myOutWriter.write(getDataLog())
                 }
-
-
             }
         } ?: throw IOException("Failed to open output stream")
 
         return File(uri.path ?: throw IOException("File path not available from URI"))
-
-
     }
 
     /**
@@ -2329,13 +2466,13 @@ class IOPTestActivity : AppCompatActivity() {
      */
     private fun setIndicationProperty(
         characteristic: BluetoothGattCharacteristic?,
-        indicate: Notifications
+        indicate: Notifications,
     ) {
         setNotificationForCharacteristic(
             mBluetoothGatt!!,
             characteristic,
             UuidConsts.CLIENT_CHARACTERISTIC_CONFIG_DESCRIPTOR,
-            indicate
+            indicate,
         )
     }
 
@@ -2344,17 +2481,16 @@ class IOPTestActivity : AppCompatActivity() {
      */
     private fun setNotificationForCharacteristic(
         characteristic: BluetoothGattCharacteristic?,
-        notifications: Notifications
+        notifications: Notifications,
     ): Boolean {
         val gatt = mBluetoothGatt ?: return false
         return setNotificationForCharacteristic(
             gatt,
             characteristic,
             UuidConsts.CLIENT_CHARACTERISTIC_CONFIG_DESCRIPTOR,
-            notifications
+            notifications,
         )
     }
-
 
     /**
      * Write down the value in characteristics and wait for response
@@ -2363,7 +2499,7 @@ class IOPTestActivity : AppCompatActivity() {
         characteristic: BluetoothGattCharacteristic?,
         value: String?,
         byteValues: ByteArray?,
-        callback: (Boolean) -> Unit // Callback parameter
+        callback: (Boolean) -> Unit, // Callback parameter
     ) {
         var newValue: ByteArray? = null
         if (byteValues != null) {
@@ -2375,7 +2511,7 @@ class IOPTestActivity : AppCompatActivity() {
             characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         } else if (isSetProperty(
                 Common.PropertyType.WRITE_NO_RESPONSE,
-                characteristic.properties
+                characteristic.properties,
             )
         ) {
             characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
@@ -2384,14 +2520,15 @@ class IOPTestActivity : AppCompatActivity() {
         Log.d(TAG, "writeValueToCharacteristic " + characteristic.uuid.toString())
         postExpertLog(
             category = "LOG",
-            title = getString(
-                R.string.iop_expert_log_writing,
-                activeExpertTestId(),
-                characteristic.uuid.toString(),
-                formatCharacteristicValue(newValue),
-                packetSizeOf(newValue)
-            ),
-            tone = "info"
+            title =
+                getString(
+                    R.string.iop_expert_log_writing,
+                    activeExpertTestId(),
+                    characteristic.uuid.toString(),
+                    formatCharacteristicValue(newValue),
+                    packetSizeOf(newValue),
+                ),
+            tone = "info",
         )
 
         // Perform the write operation asynchronously
@@ -2407,7 +2544,7 @@ class IOPTestActivity : AppCompatActivity() {
     private fun writeValueToCharacteristic(
         characteristic: BluetoothGattCharacteristic?,
         value: String?,
-        byteValues: ByteArray?
+        byteValues: ByteArray?,
     ) {
         if (characteristic == null) {
             Timber.tag(TAG).e("writeValueToCharacteristic called with null characteristic")
@@ -2423,7 +2560,7 @@ class IOPTestActivity : AppCompatActivity() {
             characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         } else if (isSetProperty(
                 Common.PropertyType.WRITE_NO_RESPONSE,
-                characteristic.properties
+                characteristic.properties,
             )
         ) {
             characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
@@ -2432,22 +2569,23 @@ class IOPTestActivity : AppCompatActivity() {
         Log.d(TAG, "writeValueToCharacteristic " + characteristic.uuid.toString())
         postExpertLog(
             category = "LOG",
-            title = getString(
-                R.string.iop_expert_log_writing,
-                activeExpertTestId(),
-                characteristic.uuid.toString(),
-                formatCharacteristicValue(newValue),
-                packetSizeOf(newValue)
-            ),
-            tone = "info"
+            title =
+                getString(
+                    R.string.iop_expert_log_writing,
+                    activeExpertTestId(),
+                    characteristic.uuid.toString(),
+                    formatCharacteristicValue(newValue),
+                    packetSizeOf(newValue),
+                ),
+            tone = "info",
         )
         if (!mBluetoothGatt!!.writeCharacteristic(characteristic)) {
             Log.e(
                 TAG,
                 String.format(
                     "ERROR: writeCharacteristic failed for characteristic: %s",
-                    characteristic.uuid
-                )
+                    characteristic.uuid,
+                ),
             )
         }
     }
@@ -2455,13 +2593,16 @@ class IOPTestActivity : AppCompatActivity() {
     /**
      * Create values of write characteristics
      */
-    private fun writeHexForMaxLengthByte(value: String, length: Int): String {
-        return StringBuilder().apply {
-            for (i in 0 until length) {
-                append(value)
-            }
-        }.toString()
-    }
+    private fun writeHexForMaxLengthByte(
+        value: String,
+        length: Int,
+    ): String =
+        StringBuilder()
+            .apply {
+                for (i in 0 until length) {
+                    append(value)
+                }
+            }.toString()
 
     /**
      * Read values by characteristic
@@ -2469,12 +2610,13 @@ class IOPTestActivity : AppCompatActivity() {
     private fun readCharacteristic(characteristic: BluetoothGattCharacteristic?) {
         postExpertLog(
             category = "LOG",
-            title = getString(
-                R.string.iop_expert_log_reading,
-                activeExpertTestId(),
-                characteristicLabel(characteristic)
-            ),
-            tone = "info"
+            title =
+                getString(
+                    R.string.iop_expert_log_reading,
+                    activeExpertTestId(),
+                    characteristicLabel(characteristic),
+                ),
+            tone = "info",
         )
         mBluetoothGatt?.readCharacteristic(characteristic)
     }
@@ -2488,12 +2630,13 @@ class IOPTestActivity : AppCompatActivity() {
         Log.d(TAG, "getServicesInfo(), Services count: " + gattServices.size)
         postExpertLog(
             category = "LOG",
-            title = getString(
-                R.string.iop_expert_log_discovered_services,
-                activeExpertTestId(),
-                gattServices.size
-            ),
-            tone = "info"
+            title =
+                getString(
+                    R.string.iop_expert_log_discovered_services,
+                    activeExpertTestId(),
+                    gattServices.size,
+                ),
+            tone = "info",
         )
         var count = 0
         for (gattService: BluetoothGattService in gattServices) {
@@ -2537,7 +2680,8 @@ class IOPTestActivity : AppCompatActivity() {
                 }
 
                 CommonUUID.Service.UUID_PROPERTIES_SERVICE.toString(),
-                CommonUUID.Service.UUID_CHARACTERISTICS_SERVICE.toString() -> {
+                CommonUUID.Service.UUID_CHARACTERISTICS_SERVICE.toString(),
+                -> {
                     count++
                     val gattCharacteristics = gattService.characteristics
                     for (item: BluetoothGattCharacteristic in gattCharacteristics) {
@@ -2563,7 +2707,7 @@ class IOPTestActivity : AppCompatActivity() {
                                 characteristicIOPPhase3IOPTestCaching = item
                                 Log.d(
                                     TAG,
-                                    "characteristicIOPPhase3IOPTestCaching " + characteristicIOPPhase3IOPTestCaching?.uuid.toString()
+                                    "characteristicIOPPhase3IOPTestCaching " + characteristicIOPPhase3IOPTestCaching?.uuid.toString(),
                                 )
                             }
 
@@ -2571,13 +2715,15 @@ class IOPTestActivity : AppCompatActivity() {
                                 characteristicIOPPhase3IOPTestServiceChangedIndication = item
                                 Log.d(
                                     TAG,
-                                    "characteristicIOPPhase3IOPTestServiceChangedIndication " + characteristicIOPPhase3IOPTestServiceChangedIndication?.uuid.toString()
+                                    "characteristicIOPPhase3IOPTestServiceChangedIndication " +
+                                        characteristicIOPPhase3IOPTestServiceChangedIndication?.uuid.toString(),
                                 )
                             }
 
                             CommonUUID.Characteristic.IOP_TEST_SECURITY_PAIRING.toString(),
                             CommonUUID.Characteristic.IOP_TEST_SECURITY_AUTHENTICATION.toString(),
-                            CommonUUID.Characteristic.IOP_TEST_SECURITY_BONDING.toString() -> {
+                            CommonUUID.Characteristic.IOP_TEST_SECURITY_BONDING.toString(),
+                            -> {
                                 Log.d(TAG, "characteristicsPhase3Security $charUUID")
                                 characteristicsPhase3Security.add(item)
                             }
@@ -2591,18 +2737,20 @@ class IOPTestActivity : AppCompatActivity() {
                         val characteristicUUID = gattCharacteristic.uuid.toString()
                         Log.i(
                             TAG,
-                            "onServicesDiscovered Characteristic UUID " + characteristicUUID + " - Properties: " + gattCharacteristic.properties
+                            "onServicesDiscovered Characteristic UUID " + characteristicUUID + " - Properties: " +
+                                gattCharacteristic.properties,
                         )
                         if (gattCharacteristic.uuid.toString() == ota_control.toString()) {
                             if (gattCharacteristics.contains(
-                                    mBluetoothGatt?.getService(ota_service)
-                                        ?.getCharacteristic(ota_data)
+                                    mBluetoothGatt
+                                        ?.getService(ota_service)
+                                        ?.getCharacteristic(ota_data),
                                 )
                             ) {
                                 if (!gattServices.contains(
                                         mBluetoothGatt?.getService(
-                                            homekit_service
-                                        )
+                                            homekit_service,
+                                        ),
                                     )
                                 ) {
                                     Log.i(TAG, "onServicesDiscovered Device in DFU Mode")
@@ -2644,8 +2792,6 @@ class IOPTestActivity : AppCompatActivity() {
             }
         }
 
-
-
         when (mIndexRunning) {
             POSITION_TEST_DISCOVER_SERVICE -> {
                 testParametersService?.let {
@@ -2654,8 +2800,10 @@ class IOPTestActivity : AppCompatActivity() {
             }
 
             POSITION_TEST_IOP3_OTA_WITHOUT_ACK,
-            POSITION_TEST_IOP3_OTA_ACK -> {
+            POSITION_TEST_IOP3_OTA_ACK,
+            -> {
                 if (!otaProcess) {
+                    otaTestParamsReadIssued = false
                     handler?.postDelayed({
                         Log.d(TAG, "read device name")
                         readCharacteristic(characteristicIOPPhase3DeviceName)
@@ -2726,7 +2874,7 @@ class IOPTestActivity : AppCompatActivity() {
     private fun getFirmwareVersion(): String {
         for (fwString in listOf(
             getSiliconLabsTestInfo().firmwareUnackVersion,
-            getSiliconLabsTestInfo().firmwareAckVersion
+            getSiliconLabsTestInfo().firmwareAckVersion,
         )) {
             if (fwString != "") {
                 return fwString
@@ -2743,55 +2891,72 @@ class IOPTestActivity : AppCompatActivity() {
                 payloadIndex = 2
             }
 
-            else -> readCharacteristic(getModelNumberStringCharacteristic())
+            else -> {
+                readCharacteristic(getModelNumberStringCharacteristic())
+            }
         }
 
-        getSiliconLabsTestInfo().connectionParameters = ConnectionParameters(
-            mtu = Converters.calculateDecimalValue(
-                payload.copyOfRange(payloadIndex, payloadIndex + 2), isBigEndian = false
-            ),
-            pdu = Converters.calculateDecimalValue(
-                payload.copyOfRange(payloadIndex + 2, payloadIndex + 4), isBigEndian = false
-            ),
-            interval = Converters.calculateDecimalValue(
-                payload.copyOfRange(payloadIndex + 4, payloadIndex + 6), isBigEndian = false
-            ).toDouble()
-                .times(1.25), // Conversion of sent int representation to actual double value in ms
-            slaveLatency = Converters.calculateDecimalValue(
-                payload.copyOfRange(payloadIndex + 6, payloadIndex + 8), isBigEndian = false
-            ),
-            supervisionTimeout = Converters.calculateDecimalValue(
-                payload.copyOfRange(payloadIndex + 8, payloadIndex + 10), isBigEndian = false
+        getSiliconLabsTestInfo().connectionParameters =
+            ConnectionParameters(
+                mtu =
+                    Converters.calculateDecimalValue(
+                        payload.copyOfRange(payloadIndex, payloadIndex + 2),
+                        isBigEndian = false,
+                    ),
+                pdu =
+                    Converters.calculateDecimalValue(
+                        payload.copyOfRange(payloadIndex + 2, payloadIndex + 4),
+                        isBigEndian = false,
+                    ),
+                interval =
+                    Converters
+                        .calculateDecimalValue(
+                            payload.copyOfRange(payloadIndex + 4, payloadIndex + 6),
+                            isBigEndian = false,
+                        ).toDouble()
+                        .times(1.25),
+                // Conversion of sent int representation to actual double value in ms
+                slaveLatency =
+                    Converters.calculateDecimalValue(
+                        payload.copyOfRange(payloadIndex + 6, payloadIndex + 8),
+                        isBigEndian = false,
+                    ),
+                supervisionTimeout =
+                    Converters
+                        .calculateDecimalValue(
+                            payload.copyOfRange(payloadIndex + 8, payloadIndex + 10),
+                            isBigEndian = false,
+                        ).times(10),
+                // Conversion of sent int representation to actual value in ms
             )
-                .times(10), // Conversion of sent int representation to actual value in ms
-        )
         if (mIndexRunning == POSITION_TEST_DISCOVER_SERVICE) {
             mIndexStartChildrenTest = 0
             finishItemTest(
                 POSITION_TEST_DISCOVER_SERVICE,
-                getSiliconLabsTestInfo().listItemTest[POSITION_TEST_DISCOVER_SERVICE]
+                getSiliconLabsTestInfo().listItemTest[POSITION_TEST_DISCOVER_SERVICE],
             )
             Log.d(TAG, "convertValuesParameters(), finishItemTest(POSITION_TEST_DISCOVER_SERVICE)")
         }
     }
 
-    private fun parseFirmwareVersion(payload: ByteArray): String {
-        return if (payload.size < 8) "3.2.1" /* Old, incompatible method for numbering versions. */
-        else StringBuilder().apply {
-            append(Converters.calculateDecimalValue(payload.copyOfRange(0, 2), isBigEndian = false))
-            append(".")
-            append(Converters.calculateDecimalValue(payload.copyOfRange(2, 4), isBigEndian = false))
-            append(".")
-            append(Converters.calculateDecimalValue(payload.copyOfRange(4, 6), isBigEndian = false))
-        }.toString()
-    }
+    private fun parseFirmwareVersion(payload: ByteArray): String =
+        if (payload.size < 8) {
+            "3.2.1" // Old, incompatible method for numbering versions.
+        } else {
+            StringBuilder()
+                .apply {
+                    append(Converters.calculateDecimalValue(payload.copyOfRange(0, 2), isBigEndian = false))
+                    append(".")
+                    append(Converters.calculateDecimalValue(payload.copyOfRange(2, 4), isBigEndian = false))
+                    append(".")
+                    append(Converters.calculateDecimalValue(payload.copyOfRange(4, 6), isBigEndian = false))
+                }.toString()
+        }
 
     /**
      * Get list item children test by index test
      */
-    private fun getListChildrenItemTestCase(index: Int): List<ChildrenItemTestInfo>? {
-        return getListItemChildrenTest(index)
-    }
+    private fun getListChildrenItemTestCase(index: Int): List<ChildrenItemTestInfo>? = getListItemChildrenTest(index)
 
     /**
      * Set time start and End item notification and indicate
@@ -2820,45 +2985,40 @@ class IOPTestActivity : AppCompatActivity() {
         return pathFile + "_" + boardName + "_" + getDate("yyyy_MM_dd_HH_mm_ss") + ".txt"
     }
 
-
     /**
      * Get Date currently
      */
-    private fun getDate(format: String): String {
-        return SimpleDateFormat(format, Locale.getDefault()).format(Date())
-    }
+    private fun getDate(format: String): String = SimpleDateFormat(format, Locale.getDefault()).format(Date())
 
     /**
      * Get log data by object SiliconlabsInformation
      */
-    private fun getDataLog(): String {
-        return getSiliconLabsTestInfo().toString()
-    }
+    private fun getDataLog(): String = getSiliconLabsTestInfo().toString()
 
     private fun shareLogDataTestByEmail(uri: Uri) {
         try {
             val message = "Please check the attachment to get the log file."
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                if (isLogcatData) {
-                    putExtra(Intent.EXTRA_SUBJECT, "[Silabs] Application Debug log")
-                } else if (isExpertLogData) {
-                    putExtra(Intent.EXTRA_SUBJECT, "[Silabs] IOP Expert Step Log")
-                } else {
-                    putExtra(Intent.EXTRA_SUBJECT, "[Silabs] Test log")
-                }
+            val intent =
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    if (isLogcatData) {
+                        putExtra(Intent.EXTRA_SUBJECT, "[Silabs] Application Debug log")
+                    } else if (isExpertLogData) {
+                        putExtra(Intent.EXTRA_SUBJECT, "[Silabs] IOP Expert Step Log")
+                    } else {
+                        putExtra(Intent.EXTRA_SUBJECT, "[Silabs] Test log")
+                    }
 
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_TEXT, message)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_TEXT, message)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
             startActivity(intent)
         } catch (e: Exception) {
             Log.e(TAG, "Exception in shareLogDataTestByEmail(): $e")
         }
     }
-
 
     /**
      * Perform the test by item test case
@@ -2884,27 +3044,33 @@ class IOPTestActivity : AppCompatActivity() {
                 matchChar = uuids[i].id
                 Log.d(
                     TAG,
-                    "Run TestCase [" + (matchChar + 3) + "] at characteristic " + uuids[i].toString()
+                    "Run TestCase [" + (matchChar + 3) + "] at characteristic " + uuids[i].toString(),
                 )
                 break
             }
         }
         when (matchChar) {
-            CommonUUID.ID_READ_ONLY_LENGTH_1, CommonUUID.ID_READ_ONLY_LENGTH_255 -> readCharacteristic(
-                childrenItem.characteristic
-            )
+            CommonUUID.ID_READ_ONLY_LENGTH_1, CommonUUID.ID_READ_ONLY_LENGTH_255 -> {
+                readCharacteristic(
+                    childrenItem.characteristic,
+                )
+            }
 
-            CommonUUID.ID_WRITE_ONLY_LENGTH_1, CommonUUID.ID_WRITE_WITHOUT_RESPONSE_LENGTH_1 -> writeValueToCharacteristic(
-                childrenItem.characteristic,
-                writeHexForMaxLengthByte(Common.WRITE_VALUE_0, Common.WRITE_LENGTH_1),
-                null
-            )
+            CommonUUID.ID_WRITE_ONLY_LENGTH_1, CommonUUID.ID_WRITE_WITHOUT_RESPONSE_LENGTH_1 -> {
+                writeValueToCharacteristic(
+                    childrenItem.characteristic,
+                    writeHexForMaxLengthByte(Common.WRITE_VALUE_0, Common.WRITE_LENGTH_1),
+                    null,
+                )
+            }
 
-            CommonUUID.ID_WRITE_ONLY_LENGTH_255, CommonUUID.ID_WRITE_WITHOUT_RESPONSE_LENGTH_255 -> writeValueToCharacteristic(
-                childrenItem.characteristic,
-                writeHexForMaxLengthByte(Common.WRITE_VALUE_0, Common.WRITE_LENGTH_255),
-                null
-            )
+            CommonUUID.ID_WRITE_ONLY_LENGTH_255, CommonUUID.ID_WRITE_WITHOUT_RESPONSE_LENGTH_255 -> {
+                writeValueToCharacteristic(
+                    childrenItem.characteristic,
+                    writeHexForMaxLengthByte(Common.WRITE_VALUE_0, Common.WRITE_LENGTH_255),
+                    null,
+                )
+            }
 
             CommonUUID.ID_NOTIFICATION_LENGTH_1, CommonUUID.ID_NOTIFICATION_LENGTH_MTU_3 -> {
                 setTimeStart(childrenItem.characteristic)
@@ -2916,36 +3082,43 @@ class IOPTestActivity : AppCompatActivity() {
                 setIndicationProperty(childrenItem.characteristic, Notifications.INDICATE)
             }
 
-            CommonUUID.ID_IOP_TEST_LENGTH_1, CommonUUID.ID_IOP_TEST_USER_LEN_1 -> if (!childrenItem.isWriteCharacteristic) {
-                writeValueToCharacteristic(
-                    childrenItem.characteristic,
-                    writeHexForMaxLengthByte(Common.WRITE_VALUE_55, Common.WRITE_LENGTH_1),
-                    null
-                )
-            } else {
-                readCharacteristic(childrenItem.characteristic)
+            CommonUUID.ID_IOP_TEST_LENGTH_1, CommonUUID.ID_IOP_TEST_USER_LEN_1 -> {
+                if (!childrenItem.isWriteCharacteristic) {
+                    writeValueToCharacteristic(
+                        childrenItem.characteristic,
+                        writeHexForMaxLengthByte(Common.WRITE_VALUE_55, Common.WRITE_LENGTH_1),
+                        null,
+                    )
+                } else {
+                    readCharacteristic(childrenItem.characteristic)
+                }
             }
 
-            CommonUUID.ID_IOP_TEST_LENGTH_255, CommonUUID.ID_IOP_TEST_USER_LEN_255 -> if (!childrenItem.isWriteCharacteristic) {
-                writeValueToCharacteristic(
-                    childrenItem.characteristic,
-                    null,
-                    Converters.decToByteArray(createDataTestCaseLength255(mtuValue))
-                )
-            } else {
-                readCharacteristic(childrenItem.characteristic)
+            CommonUUID.ID_IOP_TEST_LENGTH_255, CommonUUID.ID_IOP_TEST_USER_LEN_255 -> {
+                if (!childrenItem.isWriteCharacteristic) {
+                    writeValueToCharacteristic(
+                        childrenItem.characteristic,
+                        null,
+                        Converters.decToByteArray(createDataTestCaseLength255(mtuValue)),
+                    )
+                } else {
+                    readCharacteristic(childrenItem.characteristic)
+                }
             }
 
-            CommonUUID.ID_IOP_TEST_LENGTH_VARIABLE_4, CommonUUID.ID_IOP_TEST_USER_LEN_VARIABLE_4 ->                 // write length 1
-                if (childrenItem.getLstValueItemTest()
+            CommonUUID.ID_IOP_TEST_LENGTH_VARIABLE_4, CommonUUID.ID_IOP_TEST_USER_LEN_VARIABLE_4 -> {
+                // write length 1
+                if (childrenItem
+                        .getLstValueItemTest()
                         .isEmpty() && !childrenItem.isWriteCharacteristic
                 ) {
                     writeValueToCharacteristic(
                         childrenItem.characteristic,
                         writeHexForMaxLengthByte(Common.WRITE_VALUE_55, Common.WRITE_LENGTH_1),
-                        null
+                        null,
                     )
-                } else if (childrenItem.getLstValueItemTest()
+                } else if (childrenItem
+                        .getLstValueItemTest()
                         .isEmpty() && childrenItem.isWriteCharacteristic
                 ) {
                     childrenItem.isWriteCharacteristic = false
@@ -2957,30 +3130,35 @@ class IOPTestActivity : AppCompatActivity() {
                     writeValueToCharacteristic(
                         childrenItem.characteristic,
                         writeHexForMaxLengthByte(Common.WRITE_VALUE_66, Common.WRITE_LENGTH_4),
-                        null
+                        null,
                     )
                 } else if (childrenItem.getLstValueItemTest().size == 1 && childrenItem.isWriteCharacteristic) {
                     readCharacteristic(childrenItem.characteristic)
                 }
-
-            CommonUUID.ID_IOP_TEST_CONST_LENGTH_1 -> if (!childrenItem.isReadCharacteristic) {
-                readCharacteristic(childrenItem.characteristic)
-            } else {
-                writeValueToCharacteristic(
-                    childrenItem.characteristic,
-                    writeHexForMaxLengthByte(Common.WRITE_VALUE_55, Common.WRITE_LENGTH_1),
-                    null
-                )
             }
 
-            CommonUUID.ID_IOP_TEST_CONST_LENGTH_255 -> if (!childrenItem.isReadCharacteristic) {
-                readCharacteristic(childrenItem.characteristic)
-            } else {
-                writeValueToCharacteristic(
-                    childrenItem.characteristic,
-                    null,
-                    Converters.decToByteArray(createDataTestCaseLength255(mtuValue))
-                )
+            CommonUUID.ID_IOP_TEST_CONST_LENGTH_1 -> {
+                if (!childrenItem.isReadCharacteristic) {
+                    readCharacteristic(childrenItem.characteristic)
+                } else {
+                    writeValueToCharacteristic(
+                        childrenItem.characteristic,
+                        writeHexForMaxLengthByte(Common.WRITE_VALUE_55, Common.WRITE_LENGTH_1),
+                        null,
+                    )
+                }
+            }
+
+            CommonUUID.ID_IOP_TEST_CONST_LENGTH_255 -> {
+                if (!childrenItem.isReadCharacteristic) {
+                    readCharacteristic(childrenItem.characteristic)
+                } else {
+                    writeValueToCharacteristic(
+                        childrenItem.characteristic,
+                        null,
+                        Converters.decToByteArray(createDataTestCaseLength255(mtuValue)),
+                    )
+                }
             }
 
             else -> {
@@ -3002,10 +3180,13 @@ class IOPTestActivity : AppCompatActivity() {
     /**
      * Check status item test and the next item test
      */
-    private fun checkNextTestCase(characteristic: BluetoothGattCharacteristic?, type: Int) {
+    private fun checkNextTestCase(
+        characteristic: BluetoothGattCharacteristic?,
+        type: Int,
+    ) {
         if (characteristic != null) {
             for (itemChildrenTest: ChildrenItemTestInfo in getListChildrenItemTestCase(
-                POSITION_TEST_SERVICE
+                POSITION_TEST_SERVICE,
             )!!) {
                 if (itemChildrenTest.characteristic?.uuid.toString() == characteristic.uuid.toString()) {
                     if (type == 1) {
@@ -3013,22 +3194,28 @@ class IOPTestActivity : AppCompatActivity() {
                     } else if (type == 2) {
                         itemChildrenTest.isWriteCharacteristic = true
                     }
-                    if (CommonUUID.Characteristic.IOP_TEST_LENGTH_1.toString() == characteristic.uuid.toString() || CommonUUID.Characteristic.IOP_TEST_LENGTH_255.toString() == characteristic.uuid.toString() || CommonUUID.Characteristic.IOP_TEST_CONST_LENGTH_1.toString() == characteristic.uuid.toString() || CommonUUID.Characteristic.IOP_TEST_CONST_LENGTH_255.toString() == characteristic.uuid.toString() || CommonUUID.Characteristic.IOP_TEST_USER_LEN_1.toString() == characteristic.uuid.toString() || CommonUUID.Characteristic.IOP_TEST_USER_LEN_255.toString() == characteristic.uuid.toString()) {
+                    if (CommonUUID.Characteristic.IOP_TEST_LENGTH_1.toString() == characteristic.uuid.toString() ||
+                        CommonUUID.Characteristic.IOP_TEST_LENGTH_255.toString() == characteristic.uuid.toString() ||
+                        CommonUUID.Characteristic.IOP_TEST_CONST_LENGTH_1.toString() == characteristic.uuid.toString() ||
+                        CommonUUID.Characteristic.IOP_TEST_CONST_LENGTH_255.toString() == characteristic.uuid.toString() ||
+                        CommonUUID.Characteristic.IOP_TEST_USER_LEN_1.toString() == characteristic.uuid.toString() ||
+                        CommonUUID.Characteristic.IOP_TEST_USER_LEN_255.toString() == characteristic.uuid.toString()
+                    ) {
                         mIndexStartChildrenTest =
                             if (itemChildrenTest.isReadCharacteristic && itemChildrenTest.isWriteCharacteristic) {
                                 getListChildrenItemTestCase(POSITION_TEST_SERVICE)!!.indexOf(
-                                    itemChildrenTest
+                                    itemChildrenTest,
                                 ) + 1
                             } else {
                                 getListChildrenItemTestCase(POSITION_TEST_SERVICE)!!.indexOf(
-                                    itemChildrenTest
+                                    itemChildrenTest,
                                 )
                             }
                     } else if (CommonUUID.Characteristic.NOTIFICATION_LENGTH_1.toString() == characteristic.uuid.toString()) {
                         if (isDisabled) {
                             mIndexStartChildrenTest =
                                 getListChildrenItemTestCase(POSITION_TEST_SERVICE)!!.indexOf(
-                                    itemChildrenTest
+                                    itemChildrenTest,
                                 )
                             isDisabled = false
                         } else {
@@ -3036,7 +3223,7 @@ class IOPTestActivity : AppCompatActivity() {
                                 countReTest = 0
                                 mIndexStartChildrenTest =
                                     getListChildrenItemTestCase(POSITION_TEST_SERVICE)!!.indexOf(
-                                        itemChildrenTest
+                                        itemChildrenTest,
                                     ) + 1
                                 isDisabled = false
                             } else {
@@ -3044,7 +3231,7 @@ class IOPTestActivity : AppCompatActivity() {
                                 if (countReTest > 5) {
                                     mIndexStartChildrenTest =
                                         getListChildrenItemTestCase(POSITION_TEST_SERVICE)!!.indexOf(
-                                            itemChildrenTest
+                                            itemChildrenTest,
                                         ) + 1
                                     isDisabled = false
                                     countReTest = 0
@@ -3052,7 +3239,7 @@ class IOPTestActivity : AppCompatActivity() {
                                     isDisabled = true
                                     setNotificationForCharacteristic(
                                         characteristic,
-                                        Notifications.DISABLED
+                                        Notifications.DISABLED,
                                     )
                                     return
                                 }
@@ -3062,7 +3249,7 @@ class IOPTestActivity : AppCompatActivity() {
                         if (isDisabled) {
                             mIndexStartChildrenTest =
                                 getListChildrenItemTestCase(POSITION_TEST_SERVICE)!!.indexOf(
-                                    itemChildrenTest
+                                    itemChildrenTest,
                                 )
                             isDisabled = false
                         } else {
@@ -3070,7 +3257,7 @@ class IOPTestActivity : AppCompatActivity() {
                                 countReTest = 0
                                 mIndexStartChildrenTest =
                                     getListChildrenItemTestCase(POSITION_TEST_SERVICE)!!.indexOf(
-                                        itemChildrenTest
+                                        itemChildrenTest,
                                     ) + 1
                                 isDisabled = false
                             } else {
@@ -3079,7 +3266,7 @@ class IOPTestActivity : AppCompatActivity() {
                                     countReTest = 0
                                     mIndexStartChildrenTest =
                                         getListChildrenItemTestCase(POSITION_TEST_SERVICE)!!.indexOf(
-                                            itemChildrenTest
+                                            itemChildrenTest,
                                         ) + 1
                                     isDisabled = false
                                 } else {
@@ -3089,28 +3276,30 @@ class IOPTestActivity : AppCompatActivity() {
                                 }
                             }
                         }
-                    } else if (CommonUUID.Characteristic.IOP_TEST_LENGTH_VARIABLE_4.toString() == characteristic.uuid.toString() || CommonUUID.Characteristic.IOP_TEST_USER_LEN_VARIABLE_4.toString() == characteristic.uuid.toString()) {
+                    } else if (CommonUUID.Characteristic.IOP_TEST_LENGTH_VARIABLE_4.toString() == characteristic.uuid.toString() ||
+                        CommonUUID.Characteristic.IOP_TEST_USER_LEN_VARIABLE_4.toString() == characteristic.uuid.toString()
+                    ) {
                         if (itemChildrenTest.getLstValueItemTest().size > 1 && itemChildrenTest.isReadCharacteristic) {
                             mIndexStartChildrenTest =
                                 getListChildrenItemTestCase(POSITION_TEST_SERVICE)!!.indexOf(
-                                    itemChildrenTest
+                                    itemChildrenTest,
                                 ) + 1
                             if ((CommonUUID.Characteristic.IOP_TEST_USER_LEN_VARIABLE_4.toString() == characteristic.uuid.toString())) {
                                 finishItemTest(
                                     POSITION_TEST_SERVICE,
-                                    getItemTestCaseInfo(POSITION_TEST_SERVICE)
+                                    getItemTestCaseInfo(POSITION_TEST_SERVICE),
                                 )
                             }
                         } else {
                             mIndexStartChildrenTest =
                                 getListChildrenItemTestCase(POSITION_TEST_SERVICE)!!.indexOf(
-                                    itemChildrenTest
+                                    itemChildrenTest,
                                 )
                         }
                     } else {
                         mIndexStartChildrenTest =
                             getListChildrenItemTestCase(POSITION_TEST_SERVICE)!!.indexOf(
-                                itemChildrenTest
+                                itemChildrenTest,
                             ) + 1
                     }
                     break
@@ -3118,7 +3307,7 @@ class IOPTestActivity : AppCompatActivity() {
             }
             if (mIndexRunning == POSITION_TEST_IOP3_SECURITY) {
                 for (itemChildrenTest: ChildrenItemTestInfo in getListChildrenItemTestCase(
-                    POSITION_TEST_IOP3_SECURITY
+                    POSITION_TEST_IOP3_SECURITY,
                 )!!) {
                     if (itemChildrenTest.characteristic?.uuid.toString() == characteristic.uuid.toString()) {
                         handler?.removeCallbacks(iopSecurityRunnable)
@@ -3129,7 +3318,7 @@ class IOPTestActivity : AppCompatActivity() {
                             iopPhase3IndexStartChildrenTest++
                             Log.d(
                                 TAG,
-                                "iopPhase3IndexStartChildrenTest $iopPhase3IndexStartChildrenTest"
+                                "iopPhase3IndexStartChildrenTest $iopPhase3IndexStartChildrenTest",
                             )
                             showDetailInformationTest(testCaseCount++, false)
                             iopPhase3RunTestCaseSecurity(iopPhase3IndexStartChildrenTest, 1)
@@ -3157,7 +3346,6 @@ class IOPTestActivity : AppCompatActivity() {
                     }
                 }
             }
-
         }
         if (mIndexStartChildrenTest <= 17) {
             runChildrenTestCase(mIndexStartChildrenTest)
@@ -3165,6 +3353,7 @@ class IOPTestActivity : AppCompatActivity() {
     }
 
     private var nrTries = 0
+
     private fun retryCommand(characteristic: BluetoothGattCharacteristic) {
         nrTries++
         if (nrTries <= 5) {
@@ -3181,7 +3370,7 @@ class IOPTestActivity : AppCompatActivity() {
     private fun iopPhase3WriteControlBytes(
         throughput: Int,
         security: Int,
-        caching: Int
+        caching: Int,
     ): ByteArray {
         val hex = ByteArray(3)
         hex[0] = throughput.toByte()
@@ -3197,7 +3386,7 @@ class IOPTestActivity : AppCompatActivity() {
         val securityItem = getListChildrenItemTestCase(POSITION_TEST_IOP3_SECURITY)!![2]
         Log.d(
             "iopPhase3RunTestCaseBonding",
-            "uuid " + UUID.fromString(securityItem.characteristic!!.uuid.toString())
+            "uuid " + UUID.fromString(securityItem.characteristic!!.uuid.toString()),
         )
         iopPhase3ExtraDescriptor =
             securityItem.characteristic!!.getDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"))
@@ -3224,7 +3413,7 @@ class IOPTestActivity : AppCompatActivity() {
                 mBluetoothGatt?.readDescriptor(iopPhase3ExtraDescriptor)
                 Log.d(
                     TAG,
-                    "CASE 6: iopPhase3RunTestCaseBonding" + "read CCCD:" + read_CCCD_value[0]
+                    "CASE 6: iopPhase3RunTestCaseBonding" + "read CCCD:" + read_CCCD_value[0],
                 )
                 // Mobile read CCCD. (Pass: if the CCCD value is the same as the value written before bond ).
                 if (read_CCCD_value[0].toInt() == 1) {
@@ -3235,7 +3424,7 @@ class IOPTestActivity : AppCompatActivity() {
 
                     finishItemTest(
                         POSITION_TEST_IOP3_SECURITY,
-                        getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY]
+                        getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY],
                     )
                 }
             }
@@ -3253,7 +3442,7 @@ class IOPTestActivity : AppCompatActivity() {
                 read_CCCD_value = iopPhase3ExtraDescriptor?.getValue()!!.copyOf()
                 Log.d(
                     TAG,
-                    "CASE 8: iopPhase3RunTestCaseBonding" + "read CCCD:" + read_CCCD_value[0]
+                    "CASE 8: iopPhase3RunTestCaseBonding" + "read CCCD:" + read_CCCD_value[0],
                 )
                 // Mobile read CCCD. (Pass: if the CCCD value is the same as the value written before bond ).
                 if (read_CCCD_value[0].toInt() == 0) {
@@ -3264,7 +3453,7 @@ class IOPTestActivity : AppCompatActivity() {
                 }
                 finishItemTest(
                     POSITION_TEST_IOP3_SECURITY,
-                    getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY]
+                    getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY],
                 )
             }
 
@@ -3273,7 +3462,10 @@ class IOPTestActivity : AppCompatActivity() {
         }
     }
 
-    private fun iopPhase3RunTestCaseSecurity(index: Int, isControl: Int) {
+    private fun iopPhase3RunTestCaseSecurity(
+        index: Int,
+        isControl: Int,
+    ) {
         iopPhase3IndexStartChildrenTest = index
         isConnecting = false
         logExpertChildTestStart(POSITION_TEST_IOP3_SECURITY, index)
@@ -3286,7 +3478,8 @@ class IOPTestActivity : AppCompatActivity() {
                 matchChar = uuids[i].id
                 Log.d(
                     TAG,
-                    "Run TestCase [7." + (matchChar - CommonUUID.ID_IOP_TEST_PHASE3_THROUGHPUT) + "] at Characteristic " + uuids[i].toString()
+                    "Run TestCase [7." + (matchChar - CommonUUID.ID_IOP_TEST_PHASE3_THROUGHPUT) + "] at Characteristic " +
+                        uuids[i].toString(),
                 )
                 break
             }
@@ -3294,7 +3487,8 @@ class IOPTestActivity : AppCompatActivity() {
         when (matchChar) {
             CommonUUID.ID_IOP_TEST_PHASE3_SECURITY_PAIRING,
             CommonUUID.ID_IOP_TEST_PHASE3_SECURITY_AUTHENTICATION,
-            CommonUUID.ID_IOP_TEST_PHASE3_SECURITY_BONDING ->
+            CommonUUID.ID_IOP_TEST_PHASE3_SECURITY_BONDING,
+            -> {
                 if (isControl == 1) {
                     if (iopPhase3BondingStep == 2) {
                         countReTest = 0
@@ -3305,57 +3499,53 @@ class IOPTestActivity : AppCompatActivity() {
                             iopPhase3WriteControlBytes(
                                 0,
                                 matchChar - CommonUUID.ID_IOP_TEST_PHASE3_CONTROL - 1,
-                                0
-                            )
+                                0,
+                            ),
                         )
                         Log.d(TAG, "Set Control Characteristic for Security")
                     } else {
-                        //Mobile read CCCD
+                        // Mobile read CCCD
                         iopPhase3RunTestCaseBonding(6)
                     }
                 } else if (!securityItem.isReadCharacteristic) {
                     Log.d(TAG, "Read Security Characteristic $cUuid")
                     readCharacteristic(securityItem.characteristic)
                 }
+            }
 
             else -> {
             }
         }
     }
 
-
     /**
      * IOP throughput gauge max is 1.5 Mbit/s; speed is in bit/s.
      */
-    private fun iopThroughputProgressForSpeed(speedBitsPerSec: Int): Int {
-        return ((speedBitsPerSec / 1_500_000.0) * 100).toInt().coerceIn(0, 100)
-    }
+    private fun iopThroughputProgressForSpeed(speedBitsPerSec: Int): Int = ((speedBitsPerSec / 1_500_000.0) * 100).toInt().coerceIn(0, 100)
 
-    private fun iopThroughputSpeedAsString(speedBitsPerSec: Int): String {
-        return if (speedBitsPerSec >= 1000000) {
+    private fun iopThroughputSpeedAsString(speedBitsPerSec: Int): String =
+        if (speedBitsPerSec >= 1000000) {
             String.format(Locale.US, "%.1f", speedBitsPerSec / 1000000.0)
         } else {
             String.format(Locale.US, "%.1f", speedBitsPerSec / 1000.0)
         }
-    }
 
-    private fun iopThroughputUnitAsString(speedBitsPerSec: Int): String {
-        return if (speedBitsPerSec >= 1000000) "Mbps" else "kbps"
-    }
+    private fun iopThroughputUnitAsString(speedBitsPerSec: Int): String = if (speedBitsPerSec >= 1000000) "Mbps" else "kbps"
 
     /**
      * Recompute byte/s from totals so Done uses the same data the gauge displayed.
      */
     private fun recalculateFinalThroughputByteSpeed() {
         if (mStartTimeThroughput <= 0) return
-        val elapsedMs = when {
-            mEndTimeThroughput > mStartTimeThroughput -> mEndTimeThroughput - mStartTimeThroughput
-            else -> System.currentTimeMillis() - mStartTimeThroughput
-        }.coerceAtLeast(1L)
+        val elapsedMs =
+            when {
+                mEndTimeThroughput > mStartTimeThroughput -> mEndTimeThroughput - mStartTimeThroughput
+                else -> System.currentTimeMillis() - mStartTimeThroughput
+            }.coerceAtLeast(1L)
         mByteSpeed = ((mByteNumReceived * 1000L) / elapsedMs).toInt()
         Log.d(
             TAG,
-            "recalculateFinalThroughputByteSpeed mByteNumReceived=$mByteNumReceived elapsedMs=$elapsedMs mByteSpeed=$mByteSpeed"
+            "recalculateFinalThroughputByteSpeed mByteNumReceived=$mByteNumReceived elapsedMs=$elapsedMs mByteSpeed=$mByteSpeed",
         )
         updateThroughputSummaryLabels()
     }
@@ -3372,14 +3562,19 @@ class IOPTestActivity : AppCompatActivity() {
             getString(R.string.iop_throughput_dialog_buffer_size, bufferBytes)
     }
 
-    private fun setThroughputMetricLabel(textView: TextView?, stringRes: Int, bitsPerSec: Int) {
+    private fun setThroughputMetricLabel(
+        textView: TextView?,
+        stringRes: Int,
+        bitsPerSec: Int,
+    ) {
         textView?.apply {
             visibility = View.VISIBLE
-            text = getString(
-                stringRes,
-                iopThroughputSpeedAsString(bitsPerSec),
-                iopThroughputUnitAsString(bitsPerSec)
-            )
+            text =
+                getString(
+                    stringRes,
+                    iopThroughputSpeedAsString(bitsPerSec),
+                    iopThroughputUnitAsString(bitsPerSec),
+                )
         }
     }
 
@@ -3392,7 +3587,7 @@ class IOPTestActivity : AppCompatActivity() {
         setThroughputMetricLabel(
             throughputDialogThresholdText,
             R.string.iop_throughput_dialog_threshold,
-            bitsPerSec
+            bitsPerSec,
         )
     }
 
@@ -3405,12 +3600,12 @@ class IOPTestActivity : AppCompatActivity() {
         setThroughputMetricLabel(
             throughputDialogPeakText,
             R.string.iop_throughput_dialog_peak,
-            mPeakBitsPerSec
+            mPeakBitsPerSec,
         )
         setThroughputMetricLabel(
             throughputDialogAverageText,
             R.string.iop_throughput_dialog_average,
-            mByteSpeed * 8
+            mByteSpeed * 8,
         )
     }
 
@@ -3427,8 +3622,8 @@ class IOPTestActivity : AppCompatActivity() {
                 "750kbps",
                 "1Mbit",
                 "1.25Mbit",
-                "1.5Mbit"
-            )
+                "1.5Mbit",
+            ),
         )
         throughputSpeedView = speedView
         throughputDialogMtuText = content.findViewById(R.id.tv_iop_throughput_mtu)
@@ -3443,16 +3638,18 @@ class IOPTestActivity : AppCompatActivity() {
         throughputDialogDoneButton?.setOnClickListener { onThroughputSpeedDialogDoneClicked() }
         updateThroughputDialogMtuBufferLabels()
         updateThroughputThresholdLabel()
-        throughputSpeedDialog = AlertDialog.Builder(this)
-            .setView(content)
-            .setCancelable(false)
-            .create()
+        throughputSpeedDialog =
+            AlertDialog
+                .Builder(this)
+                .setView(content)
+                .setCancelable(false)
+                .create()
         throughputSpeedDialog?.window?.apply {
             val maxWidth = resources.getDimensionPixelSize(R.dimen.iop_throughput_dialog_max_width)
             val screenWidth = (resources.displayMetrics.widthPixels * 0.88f).toInt()
             setLayout(
                 minOf(screenWidth, maxWidth),
-                ViewGroup.LayoutParams.WRAP_CONTENT
+                ViewGroup.LayoutParams.WRAP_CONTENT,
             )
             setBackgroundDrawableResource(android.R.color.transparent)
         }
@@ -3493,7 +3690,7 @@ class IOPTestActivity : AppCompatActivity() {
         throughputDescriptorWriteStatus = status
         finishItemTest(
             POSITION_TEST_IOP3_THROUGHPUT,
-            getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_THROUGHPUT]
+            getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_THROUGHPUT],
         )
         throughputDescriptorWriteStatus = 0
     }
@@ -3507,13 +3704,13 @@ class IOPTestActivity : AppCompatActivity() {
     private fun iopPhase3RunTestCaseThroughput(isControl: Int) {
         Log.d(
             TAG,
-            "Run TestCase [6] at Characteristic " + characteristicIOPPhase3Throughput?.uuid.toString()
+            "Run TestCase [6] at Characteristic " + characteristicIOPPhase3Throughput?.uuid.toString(),
         )
         if (isControl == 1) {
             writeValueToCharacteristic(
                 characteristicIOPPhase3Control,
                 null,
-                iopPhase3WriteControlBytes(1, 0, 0)
+                iopPhase3WriteControlBytes(1, 0, 0),
             )
             Log.d(TAG, "Set Control Characteristic for Throughput")
         } else {
@@ -3524,7 +3721,7 @@ class IOPTestActivity : AppCompatActivity() {
             mPeakBitsPerSec = 0
             setNotificationForCharacteristic(
                 characteristicIOPPhase3Throughput,
-                Notifications.NOTIFY
+                Notifications.NOTIFY,
             )
             mStartTimeThroughput = System.currentTimeMillis()
             runOnUiThread { showThroughputSpeedDialog() }
@@ -3542,7 +3739,7 @@ class IOPTestActivity : AppCompatActivity() {
                         iopThroughputProgressForSpeed(finalBitsPerSec),
                         iopThroughputSpeedAsString(finalBitsPerSec),
                         iopThroughputUnitAsString(finalBitsPerSec),
-                        SpeedView.Mode.DOWNLOAD
+                        SpeedView.Mode.DOWNLOAD,
                     )
                     updateThroughputDialogMtuBufferLabels()
                     updateThroughputSummaryLabels()
@@ -3555,10 +3752,11 @@ class IOPTestActivity : AppCompatActivity() {
     private fun disableThroughputNotificationWithRetries() {
         fun tryAttempt(attempt: Int) {
             try {
-                val success = setNotificationForCharacteristic(
-                    characteristicIOPPhase3Throughput,
-                    Notifications.DISABLED
-                )
+                val success =
+                    setNotificationForCharacteristic(
+                        characteristicIOPPhase3Throughput,
+                        Notifications.DISABLED,
+                    )
                 if (success) {
                     mEndThroughputNotification = true
                     return
@@ -3566,20 +3764,20 @@ class IOPTestActivity : AppCompatActivity() {
                 if (attempt >= THROUGHPUT_NOTIFICATION_DISABLE_MAX_ATTEMPTS) {
                     Log.e(
                         TAG,
-                        "Error Notification disable for throughput after $THROUGHPUT_NOTIFICATION_DISABLE_MAX_ATTEMPTS attempts"
+                        "Error Notification disable for throughput after $THROUGHPUT_NOTIFICATION_DISABLE_MAX_ATTEMPTS attempts",
                     )
                     mEndThroughputNotification = true
                     return
                 }
                 Log.w(
                     TAG,
-                    "Notification disable for throughput failed (attempt $attempt/$THROUGHPUT_NOTIFICATION_DISABLE_MAX_ATTEMPTS), retrying"
+                    "Notification disable for throughput failed (attempt $attempt/$THROUGHPUT_NOTIFICATION_DISABLE_MAX_ATTEMPTS), retrying",
                 )
                 val h = handler
                 if (h != null) {
                     h.postDelayed(
                         { tryAttempt(attempt + 1) },
-                        THROUGHPUT_NOTIFICATION_DISABLE_RETRY_DELAY_MS
+                        THROUGHPUT_NOTIFICATION_DISABLE_RETRY_DELAY_MS,
                     )
                 } else {
                     mEndThroughputNotification = true
@@ -3589,18 +3787,18 @@ class IOPTestActivity : AppCompatActivity() {
                     Log.e(
                         TAG,
                         "Error Notification disable for throughput after $THROUGHPUT_NOTIFICATION_DISABLE_MAX_ATTEMPTS attempts",
-                        e
+                        e,
                     )
                     mEndThroughputNotification = true
                 } else {
                     Log.w(
                         TAG,
                         "Notification disable for throughput exception (attempt $attempt), retrying",
-                        e
+                        e,
                     )
                     handler?.postDelayed(
                         { tryAttempt(attempt + 1) },
-                        THROUGHPUT_NOTIFICATION_DISABLE_RETRY_DELAY_MS
+                        THROUGHPUT_NOTIFICATION_DISABLE_RETRY_DELAY_MS,
                     ) ?: run { mEndThroughputNotification = true }
                 }
             }
@@ -3611,7 +3809,7 @@ class IOPTestActivity : AppCompatActivity() {
     private fun iopPhase3RunTestCaseLEPrivacy(isControl: Int) {
         Log.d(
             TAG,
-            "Run TestCase [8] at Characteristic " + characteristicIOPPhase3Throughput?.uuid.toString()
+            "Run TestCase [8] at Characteristic " + characteristicIOPPhase3Throughput?.uuid.toString(),
         )
 
         if (isControl == 1) {
@@ -3620,7 +3818,7 @@ class IOPTestActivity : AppCompatActivity() {
             writeValueToCharacteristic(
                 characteristicIOPPhase3Control,
                 null,
-                iopPhase3WriteControlBytes(0, 4, 0)
+                iopPhase3WriteControlBytes(0, 4, 0),
             ) { success ->
                 if (success) {
                     handler?.postDelayed({
@@ -3641,19 +3839,17 @@ class IOPTestActivity : AppCompatActivity() {
                                                 val connectionState = mBluetoothDevice?.bondState
                                                 Log.d(TAG, "" + connectionState)
 
-
                                                 when (connectionState) {
                                                     BluetoothDevice.BOND_BONDED -> {
                                                         // Device is bonded (connected)
                                                         Log.d(TAG, "Device is bonded (connected)")
                                                         setNotificationForCharacteristic(
                                                             characteristicIOPPhase3ServiceChanged,
-                                                            Notifications.INDICATE
+                                                            Notifications.INDICATE,
                                                         )
                                                         getItemTestCaseInfo(
-                                                            POSITION_TEST_IOP3_LE_PRIVACY
+                                                            POSITION_TEST_IOP3_LE_PRIVACY,
                                                         ).setStatusTest(Common.IOP3_TC_STATUS_PASS)
-
                                                     }
 
                                                     BluetoothDevice.BOND_BONDING -> {
@@ -3661,7 +3857,7 @@ class IOPTestActivity : AppCompatActivity() {
                                                         // Handle this state if needed
                                                         Log.d(
                                                             TAG,
-                                                            "Device is in the process of bonding (connecting)"
+                                                            "Device is in the process of bonding (connecting)",
                                                         )
                                                     }
 
@@ -3670,52 +3866,45 @@ class IOPTestActivity : AppCompatActivity() {
                                                         // Handle this state if needed
                                                         Log.d(
                                                             TAG,
-                                                            "Device is not bonded (not connected)"
+                                                            "Device is not bonded (not connected)",
                                                         )
                                                         Log.d(
                                                             TAG,
-                                                            "Connection is not trusted, not bonded"
+                                                            "Connection is not trusted, not bonded",
                                                         )
                                                         updateDataTestFailed(
-                                                            POSITION_TEST_IOP3_LE_PRIVACY
+                                                            POSITION_TEST_IOP3_LE_PRIVACY,
                                                         )
                                                         //  handler?.removeCallbacks(iopLEPrivacyRunnable)
                                                     }
                                                 }
-
                                             } catch (e: Exception) {
                                                 Log.d(TAG, "exception $e")
                                                 updateDataTestFailed(POSITION_TEST_IOP3_LE_PRIVACY)
                                             }
-
                                         } else {
                                             Log.d(
                                                 TAG,
-                                                "isServiceChangedIndication $isServiceChangedIndication"
+                                                "isServiceChangedIndication $isServiceChangedIndication",
                                             )
                                             updateDataTestFailed(POSITION_TEST_IOP3_LE_PRIVACY)
                                         }
                                     }
                                 }, 15000)
-
-
                             },
                             onConnectionFailure = {
                                 // Code to handle connection failure
                                 Log.e(TAG, "Connection failed")
                                 updateDataTestFailed(POSITION_TEST_IOP3_LE_PRIVACY)
                                 // Perform actions to handle the failure
-                            }
+                            },
                         )
                     }, CONNECTION_PERIOD)
-
-
                 } else {
                     // Write operation failed, handle accordingly
                     Log.e(TAG, "Write operation failed")
                 }
             }
-
         } else {
             Log.d(TAG, "is control $isControl")
         }
@@ -3730,14 +3919,14 @@ class IOPTestActivity : AppCompatActivity() {
                 writeValueToCharacteristic(
                     characteristicIOPPhase3Control,
                     null,
-                    iopPhase3WriteControlBytes(0, 0, 1)
+                    iopPhase3WriteControlBytes(0, 0, 1),
                 )
                 Log.d(TAG, "Set Control Characteristic for Service Changed Indications")
             } else {
                 writeValueToCharacteristic(
                     characteristicIOPPhase3Control,
                     null,
-                    iopPhase3WriteControlBytes(0, 0, 2)
+                    iopPhase3WriteControlBytes(0, 0, 2),
                 )
                 Log.d(TAG, "Set Control Characteristic for GATT Caching")
             }
@@ -3753,7 +3942,7 @@ class IOPTestActivity : AppCompatActivity() {
                     Log.d(TAG, "Subscribe Indication for Service Changed")
                     setNotificationForCharacteristic(
                         characteristicIOPPhase3ServiceChanged,
-                        Notifications.INDICATE
+                        Notifications.INDICATE,
                     )
                 } else {
                     Log.d(TAG, "Connection is not trusted, not bonded")
@@ -3765,17 +3954,17 @@ class IOPTestActivity : AppCompatActivity() {
                 writeValueToCharacteristic(
                     characteristicIOPPhase3ClientSupportedFeatures,
                     "01",
-                    null
+                    null,
                 )
             }
         }
     }
 
-
-    private val iopCachingRunnable = Runnable {
-        Log.d(TAG, "iopCachingRunnable")
-        iopCachingFailed()
-    }
+    private val iopCachingRunnable =
+        Runnable {
+            Log.d(TAG, "iopCachingRunnable")
+            iopCachingFailed()
+        }
 
     private fun iopCachingFailed() {
         val itemChildrenTest =
@@ -3786,11 +3975,14 @@ class IOPTestActivity : AppCompatActivity() {
         getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_CACHING].setStatusTest(Common.IOP3_TC_STATUS_FAILED)
         finishItemTest(
             POSITION_TEST_IOP3_CACHING,
-            getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_CACHING]
+            getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_CACHING],
         )
     }
 
-    private fun retryIOP3Failed(index: Int, mCountReTest: Int) {
+    private fun retryIOP3Failed(
+        index: Int,
+        mCountReTest: Int,
+    ) {
         if (index == POSITION_TEST_SERVICE) {
             updateDataTestFailed(index)
         } else if (index == POSITION_TEST_CONNECTION) {
@@ -3798,7 +3990,7 @@ class IOPTestActivity : AppCompatActivity() {
             handler?.postDelayed({
                 finishItemTest(
                     POSITION_TEST_CONNECTION,
-                    getSiliconLabsTestInfo().listItemTest[POSITION_TEST_CONNECTION]
+                    getSiliconLabsTestInfo().listItemTest[POSITION_TEST_CONNECTION],
                 )
             }, 1000)
         } else {
@@ -3811,7 +4003,10 @@ class IOPTestActivity : AppCompatActivity() {
         }
     }
 
-    private fun checkIOP3OTA(index: Int, status: Int) {
+    private fun checkIOP3OTA(
+        index: Int,
+        status: Int,
+    ) {
         if (!otaProcess) {
             if (index == POSITION_TEST_IOP3_OTA_ACK || index == POSITION_TEST_IOP3_OTA_WITHOUT_ACK) {
                 Log.d(TAG, "checkIOP3OTA $index, setStatusRunTest finish test")
@@ -3822,21 +4017,22 @@ class IOPTestActivity : AppCompatActivity() {
         }
     }
 
-    private val iopSecurityRunnable: Runnable = Runnable {
-        Log.d(TAG, "iopSecurityRunnable $iopPhase3IndexStartChildrenTest")
-        val itemChildrenTest =
-            getListChildrenItemTestCase(POSITION_TEST_IOP3_SECURITY)!![iopPhase3IndexStartChildrenTest]
-        itemChildrenTest.statusRunTest = 1 // 0 running, 1 finish test
-        Log.d(
-            TAG,
-            "iopSecurityRunnable $iopPhase3IndexStartChildrenTest, setStatusRunTest finish test"
-        )
-        itemChildrenTest.statusChildrenTest = false
-        Log.d(TAG, "setStatusChildrenTest false")
-        val itemTestCaseInfo = getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY]
-        itemTestCaseInfo.setStatusTest(Common.IOP3_TC_STATUS_FAILED)
-        updateDataTestFailed(POSITION_TEST_IOP3_SECURITY)
-    }
+    private val iopSecurityRunnable: Runnable =
+        Runnable {
+            Log.d(TAG, "iopSecurityRunnable $iopPhase3IndexStartChildrenTest")
+            val itemChildrenTest =
+                getListChildrenItemTestCase(POSITION_TEST_IOP3_SECURITY)!![iopPhase3IndexStartChildrenTest]
+            itemChildrenTest.statusRunTest = 1 // 0 running, 1 finish test
+            Log.d(
+                TAG,
+                "iopSecurityRunnable $iopPhase3IndexStartChildrenTest, setStatusRunTest finish test",
+            )
+            itemChildrenTest.statusChildrenTest = false
+            Log.d(TAG, "setStatusChildrenTest false")
+            val itemTestCaseInfo = getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_SECURITY]
+            itemTestCaseInfo.setStatusTest(Common.IOP3_TC_STATUS_FAILED)
+            updateDataTestFailed(POSITION_TEST_IOP3_SECURITY)
+        }
 
     private fun startOtaTestCase(index: Int) {
         Log.d(TAG, "startOtaTestCase $index")
@@ -3844,7 +4040,7 @@ class IOPTestActivity : AppCompatActivity() {
         postExpertLog(
             category = "TEST",
             title = getString(R.string.iop_expert_log_ota_start, otaTestId),
-            tone = "test"
+            tone = "test",
         )
         initOtaProgressDialog()
         otaLoadingDialog = OtaLoadingDialog(getString(R.string.iop_test_label_resetting))
@@ -3858,11 +4054,12 @@ class IOPTestActivity : AppCompatActivity() {
             "3.2.1", "3.2.2", "3.2.3", "3.2.4" -> {
                 postExpertLog(
                     category = "LOG",
-                    title = getString(
-                        R.string.iop_expert_log_ota_auto_file,
-                        if (index == 0) "6.1" else "6.2"
-                    ),
-                    tone = "info"
+                    title =
+                        getString(
+                            R.string.iop_expert_log_ota_auto_file,
+                            if (index == 0) "6.1" else "6.2",
+                        ),
+                    tone = "info",
                 )
                 otaFileManager
                     ?.apply { uploadMode = OtaFileManager.UploadMode.AUTO }
@@ -3870,7 +4067,7 @@ class IOPTestActivity : AppCompatActivity() {
                         it.findGblFile(
                             getSiliconLabsTestInfo().firmwareVersion,
                             getSiliconLabsTestInfo().iopBoard,
-                            reliable
+                            reliable,
                         )
                     }
                 startOtaProcess()
@@ -3881,11 +4078,12 @@ class IOPTestActivity : AppCompatActivity() {
                 if (isExpertMode()) {
                     postExpertLog(
                         category = "LOG",
-                        title = getString(
-                            R.string.iop_expert_log_ota_pick_file,
-                            if (index == 0) "6.1" else "6.2"
-                        ),
-                        tone = "info"
+                        title =
+                            getString(
+                                R.string.iop_expert_log_ota_pick_file,
+                                if (index == 0) "6.1" else "6.2",
+                            ),
+                        tone = "info",
                     )
                     pendingExpertOtaAutoContinue = true
                     Intent(Intent.ACTION_GET_CONTENT)
@@ -3894,9 +4092,9 @@ class IOPTestActivity : AppCompatActivity() {
                             startActivityForResult(
                                 Intent.createChooser(
                                     it,
-                                    getString(R.string.ota_choose_file)
+                                    getString(R.string.ota_choose_file),
                                 ),
-                                GBL_FILE_CHOICE_REQUEST_CODE
+                                GBL_FILE_CHOICE_REQUEST_CODE,
                             )
                         }
                 } else {
@@ -3907,56 +4105,61 @@ class IOPTestActivity : AppCompatActivity() {
                 }
             }
         }
-
     }
 
-    private val fileSelectionListener = object : OtaFileSelectionDialog.FileSelectionListener {
-        override fun onSelectFileButtonClicked() {
-            Intent(Intent.ACTION_GET_CONTENT)
-                .apply { type = "*/*" }
-                .also {
-                    startActivityForResult(
-                        Intent.createChooser(
-                            it,
-                            getString(R.string.ota_choose_file)
-                        ), GBL_FILE_CHOICE_REQUEST_CODE
-                    )
-                }
-        }
+    private val fileSelectionListener =
+        object : OtaFileSelectionDialog.FileSelectionListener {
+            override fun onSelectFileButtonClicked() {
+                Intent(Intent.ACTION_GET_CONTENT)
+                    .apply { type = "*/*" }
+                    .also {
+                        startActivityForResult(
+                            Intent.createChooser(
+                                it,
+                                getString(R.string.ota_choose_file),
+                            ),
+                            GBL_FILE_CHOICE_REQUEST_CODE,
+                        )
+                    }
+            }
 
-        override fun onOtaButtonClicked() {
-            otaFileManager?.otaFile?.let {
-                otaFileSelectionDialog?.dismiss()
-                startOtaProcess()
-            } ?: if (otaFileManager?.otaFilename != null) {
+            override fun onOtaButtonClicked() {
+                otaFileManager?.otaFile?.let {
+                    otaFileSelectionDialog?.dismiss()
+                    startOtaProcess()
+                } ?: if (otaFileManager?.otaFilename != null) {
                 /*Toast.makeText(
                     this@IOPTestActivity,
                     getString(R.string.incorrect_file),
                     Toast.LENGTH_SHORT
                 ).show()*/
-                CustomToastManager.show(
-                    this@IOPTestActivity, getString(R.string.incorrect_file), 5000
-                )
-            } else {
+                    CustomToastManager.show(
+                        this@IOPTestActivity,
+                        getString(R.string.incorrect_file),
+                        5000,
+                    )
+                } else {
                 /*Toast.makeText(
                     this@IOPTestActivity,
                     getString(R.string.no_file_chosen),
                     Toast.LENGTH_SHORT
                 ).show()*/
-                CustomToastManager.show(
-                    this@IOPTestActivity, getString(R.string.no_file_chosen), 5000
-                )
+                    CustomToastManager.show(
+                        this@IOPTestActivity,
+                        getString(R.string.no_file_chosen),
+                        5000,
+                    )
+                }
+            }
+
+            override fun onCancelButtonClicked() {
+                otaFileSelectionDialog?.dismiss()
+                otaFileSelectionDialog = null
+                isInAppOTA = false
+                checkIOP3OTA(mIndexRunning, Common.IOP3_TC_STATUS_FAILED)
+                finishItemTest(mIndexRunning, getSiliconLabsTestInfo().listItemTest[mIndexRunning])
             }
         }
-
-        override fun onCancelButtonClicked() {
-            otaFileSelectionDialog?.dismiss()
-            otaFileSelectionDialog = null
-            isInAppOTA = false
-            checkIOP3OTA(mIndexRunning, Common.IOP3_TC_STATUS_FAILED)
-            finishItemTest(mIndexRunning, getSiliconLabsTestInfo().listItemTest[mIndexRunning])
-        }
-    }
 
     private fun startOtaProcess() {
         otaMode = true
@@ -3970,8 +4173,8 @@ class IOPTestActivity : AppCompatActivity() {
         }
     }
 
-    private fun isOtaNameCorrect(deviceName: String): Boolean {
-        return when {
+    private fun isOtaNameCorrect(deviceName: String): Boolean =
+        when {
             otaFileManager?.uploadMode == OtaFileManager.UploadMode.AUTO && mIndexRunning == POSITION_TEST_IOP3_OTA_ACK -> {
                 deviceName.equals(OTA_DEVICE_NAME_AUTO_ACK, ignoreCase = true)
             }
@@ -3988,10 +4191,10 @@ class IOPTestActivity : AppCompatActivity() {
                 deviceName.equals(OTA_DEVICE_NAME_USER_UNACK, ignoreCase = true)
             }
 
-            else -> false
-
+            else -> {
+                false
+            }
         }
-    }
 
     /**
      * OTA STATE MACHINE
@@ -3999,24 +4202,29 @@ class IOPTestActivity : AppCompatActivity() {
     @Synchronized
     private fun dfuMode(step: String) {
         when (step) {
-            "INIT" -> dfuMode(OTA_BEGIN)
-            "OTABEGIN" -> if (ota_mode) {
-                //START OTA PROCESS -> gattCallback -> OnCharacteristicWrite
-                Log.d("OTA_BEGIN", "true")
-                handler?.postDelayed(WRITE_OTA_CONTROL_ZERO, 200)
-            } else {
-                //PUT DEVICE IN DFUMODE -> gattCallback -> OnCharacteristicWrite
-                if (homekit) {
-                    mBluetoothGatt?.readDescriptor(kitDescriptor)
-                } else {
-                    Log.d("DFU_MODE", "true")
+            "INIT" -> {
+                dfuMode(OTA_BEGIN)
+            }
+
+            "OTABEGIN" -> {
+                if (ota_mode) {
+                    // START OTA PROCESS -> gattCallback -> OnCharacteristicWrite
+                    Log.d("OTA_BEGIN", "true")
                     handler?.postDelayed(WRITE_OTA_CONTROL_ZERO, 200)
+                } else {
+                    // PUT DEVICE IN DFUMODE -> gattCallback -> OnCharacteristicWrite
+                    if (homekit) {
+                        mBluetoothGatt?.readDescriptor(kitDescriptor)
+                    } else {
+                        Log.d("DFU_MODE", "true")
+                        handler?.postDelayed(WRITE_OTA_CONTROL_ZERO, 200)
+                    }
                 }
             }
 
             "OTAUPLOAD" -> {
                 Log.d(OTA_UPLOAD, "Called")
-                //Check Services
+                // Check Services
                 val mBluetoothGattService = mBluetoothGatt?.getService(ota_service)
                 if (mBluetoothGattService != null) {
                     val charac =
@@ -4028,22 +4236,23 @@ class IOPTestActivity : AppCompatActivity() {
                         pack = 0
                         logExpertOtaPacketSize(reliable)
 
-                        //Set info into UI OTA Progress
+                        // Set info into UI OTA Progress
                         runOnUiThread {
                             otaProgressDialog?.setProgressInfo(
                                 otaFileManager?.otaFilename,
-                                otaFileManager?.otaFile?.size
+                                otaFileManager?.otaFile?.size,
                             )
                             animateLoading()
                         }
-                        //Start OTA_data Upload in another thread
-                        val otaUpload = Thread {
-                            if (reliable) {
-                                otaWriteDataReliable()
-                            } else {
-                                writeOtaData(otaFileManager?.otaFile)
+                        // Start OTA_data Upload in another thread
+                        val otaUpload =
+                            Thread {
+                                if (reliable) {
+                                    otaWriteDataReliable()
+                                } else {
+                                    writeOtaData(otaFileManager?.otaFile)
+                                }
                             }
-                        }
                         otaUpload.start()
                     }
                 }
@@ -4069,9 +4278,10 @@ class IOPTestActivity : AppCompatActivity() {
         }
     }
 
-    private val DFU_OTA_UPLOAD: Runnable = Runnable {
-        dfuMode(OTA_UPLOAD)
-    }
+    private val DFU_OTA_UPLOAD: Runnable =
+        Runnable {
+            dfuMode(OTA_UPLOAD)
+        }
 
     private fun initOtaProgressDialog() {
         otaProcess = false
@@ -4154,17 +4364,19 @@ class IOPTestActivity : AppCompatActivity() {
         return false
     }
 
-    private val WRITE_OTA_CONTROL_ZERO: Runnable = Runnable {
-        writeOtaControl(0x00.toByte())
-    }
+    private val WRITE_OTA_CONTROL_ZERO: Runnable =
+        Runnable {
+            writeOtaControl(0x00.toByte())
+        }
 
     /**
      * (RUNNABLE) CHECKS OTA BEGIN BOX AND STARTS
      */
-    private val checkBeginRunnable: Runnable = Runnable {
-        otaProgressDialog?.chrono?.base = SystemClock.elapsedRealtime()
-        otaProgressDialog?.chrono?.start()
-    }
+    private val checkBeginRunnable: Runnable =
+        Runnable {
+            otaProgressDialog?.chrono?.base = SystemClock.elapsedRealtime()
+            otaProgressDialog?.chrono?.start()
+        }
 
     fun onceAgain() {
         writeOtaControl(0x00.toByte())
@@ -4201,7 +4413,7 @@ class IOPTestActivity : AppCompatActivity() {
     @Synchronized
     fun otaWriteDataReliable() {
         if (pack == 0) {
-            //SET MTU_divisible by 4
+            // SET MTU_divisible by 4
             var minus = 0
             do {
                 mtuDivisible = mtu - 3 - minus
@@ -4213,7 +4425,7 @@ class IOPTestActivity : AppCompatActivity() {
         val writearray: ByteArray
         val pgss: Float
         if (pack + mtuDivisible > otaFileManager?.otaFile!!.size - 1) {
-            //SET last by 4
+            // SET last by 4
             var plus = 0
             var last = otaFileManager?.otaFile!!.size - pack
             do {
@@ -4232,8 +4444,8 @@ class IOPTestActivity : AppCompatActivity() {
             }
             pgss = ((pack + last).toFloat() / (otaFileManager?.otaFile!!.size - 1)) * 100
             Log.d(
-                "characte",
-                "last: " + pack + " / " + (pack + last) + " : " + Converters.getHexValue(writearray)
+                "character",
+                "last: " + pack + " / " + (pack + last) + " : " + Converters.getHexValue(writearray),
             )
         } else {
             var j = 0
@@ -4244,10 +4456,11 @@ class IOPTestActivity : AppCompatActivity() {
             }
             pgss = ((pack + mtuDivisible).toFloat() / (otaFileManager?.otaFile!!.size - 1)) * 100
             Log.d(
-                "characte",
-                "pack: " + pack + " / " + (pack + mtuDivisible) + " : " + Converters.getHexValue(
-                    writearray
-                )
+                "character",
+                "pack: " + pack + " / " + (pack + mtuDivisible) + " : " +
+                    Converters.getHexValue(
+                        writearray,
+                    ),
             )
         }
         val charac = mBluetoothGatt?.getService(ota_service)?.getCharacteristic(ota_data)
@@ -4299,13 +4512,15 @@ class IOPTestActivity : AppCompatActivity() {
                         System.arraycopy(value, 0, end, 0, j)
                         Log.d(
                             "Progress",
-                            "sent " + (i + 1) + " / " + dataThread.size + " - " + String.format(
-                                "%.1f",
-                                progress
-                            ) + " % - " + String.format(
-                                kBits,
-                                bitrate
-                            ) + " - " + Converters.getHexValue(end)
+                            "sent " + (i + 1) + " / " + dataThread.size + " - " +
+                                String.format(
+                                    "%.1f",
+                                    progress,
+                                ) + " % - " +
+                                String.format(
+                                    kBits,
+                                    bitrate,
+                                ) + " - " + Converters.getHexValue(end),
                         )
                         runOnUiThread {
                             otaProgressDialog?.dataSize?.text =
@@ -4317,13 +4532,15 @@ class IOPTestActivity : AppCompatActivity() {
                         j = 0
                         Log.d(
                             "Progress",
-                            "sent " + (i + 1) + " / " + dataThread.size + " - " + String.format(
-                                "%.1f",
-                                progress
-                            ) + " % - " + String.format(
-                                kBits,
-                                bitrate
-                            ) + " - " + Converters.getHexValue(value)
+                            "sent " + (i + 1) + " / " + dataThread.size + " - " +
+                                String.format(
+                                    "%.1f",
+                                    progress,
+                                ) + " % - " +
+                                String.format(
+                                    kBits,
+                                    bitrate,
+                                ) + " - " + Converters.getHexValue(value),
                         )
                         runOnUiThread {
                             otaProgressDialog?.dataSize?.text =
@@ -4372,21 +4589,22 @@ class IOPTestActivity : AppCompatActivity() {
      * WRITES OTA CONTROL FOR HOMEKIT DEVICES
      */
     private fun homeKitOTAControl(instanceID: ByteArray) {
-        //WRITE CHARACTERISTIC FOR HOMEKIT
-        val value = byteArrayOf(
-            0x00,
-            0x02,
-            0xee.toByte(),
-            instanceID[0],
-            instanceID[1],
-            0x03,
-            0x00,
-            0x01,
-            0x01,
-            0x01
-        )
+        // WRITE CHARACTERISTIC FOR HOMEKIT
+        val value =
+            byteArrayOf(
+                0x00,
+                0x02,
+                0xee.toByte(),
+                instanceID[0],
+                instanceID[1],
+                0x03,
+                0x00,
+                0x01,
+                0x01,
+                0x01,
+            )
         writeGenericCharacteristic(ota_service, ota_control, value)
-        Log.d(TAG, "characteristic writting: " + Converters.getHexValue(value))
+        Log.d(TAG, "characteristic writing: " + Converters.getHexValue(value))
     }
 
     /**
@@ -4395,7 +4613,7 @@ class IOPTestActivity : AppCompatActivity() {
     private fun writeGenericCharacteristic(
         service: UUID?,
         characteristic: UUID?,
-        value: ByteArray?
+        value: ByteArray?,
     ): Boolean {
         if (mBluetoothGatt != null) {
             val bluetoothGattCharacteristic =
@@ -4418,766 +4636,823 @@ class IOPTestActivity : AppCompatActivity() {
         return true
     }
 
-    private val gattCallback: TimeoutGattCallback = object : TimeoutGattCallback() {
-        override fun onTimeout() {
-            super.onTimeout()
-            Log.d(TAG, "updateDataTestFailed onTimeout()")
-            updateDataTestFailed(mIndexRunning)
-        }
-
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            mBluetoothGatt?.let {
-                if (mBluetoothGatt?.device?.address != gatt.device.address) {
-                    return
-                }
+    private val gattCallback: TimeoutGattCallback =
+        object : TimeoutGattCallback() {
+            override fun onTimeout() {
+                super.onTimeout()
+                Log.d(TAG, "updateDataTestFailed onTimeout()")
+                updateDataTestFailed(mIndexRunning)
             }
-            super.onConnectionStateChange(gatt, status, newState)
-            Log.d(TAG, "onConnectionStateChange status $status - newState $newState")
-            when (newState) {
-                BluetoothGatt.STATE_CONNECTED -> {
-                    Log.d(TAG, "onConnectionStateChange connected")
-                    postExpertLog(
-                        category = "LOG",
-                        title = getString(R.string.iop_expert_log_connected, activeExpertTestId()),
-                        tone = "success"
-                    )
-                    mBluetoothGatt = gatt
-                    handler?.removeCallbacks(connectionRunnable)
-                    isConnected = true
-                    if (isTestRunning) {
-                        isTestFinished = false
+
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt,
+                status: Int,
+                newState: Int,
+            ) {
+                mBluetoothGatt?.let {
+                    if (mBluetoothGatt?.device?.address != gatt.device.address) {
+                        return
                     }
-                    if (getSiliconLabsTestInfo().listItemTest[POSITION_TEST_CONNECTION].getStatusTest() == Common.IOP3_TC_STATUS_PROCESSING) {
-                        Log.d(TAG, "onConnectionStateChange POSITION_TEST_CONNECTION")
-                        finishItemTest(
-                            POSITION_TEST_CONNECTION,
-                            getSiliconLabsTestInfo().listItemTest[POSITION_TEST_CONNECTION]
+                }
+                super.onConnectionStateChange(gatt, status, newState)
+                Log.d(TAG, "onConnectionStateChange status $status - newState $newState")
+                when (newState) {
+                    BluetoothGatt.STATE_CONNECTED -> {
+                        Log.d(TAG, "onConnectionStateChange connected")
+                        postExpertLog(
+                            category = "LOG",
+                            title = getString(R.string.iop_expert_log_connected, activeExpertTestId()),
+                            tone = "success",
                         )
-                    } else {
-                        if (!otaProcess) {
-                            Log.d(
-                                TAG,
-                                "onConnectionStateChange connected mIndexRunning $mIndexRunning"
+                        mBluetoothGatt = gatt
+                        handler?.removeCallbacks(connectionRunnable)
+                        isConnected = true
+                        if (isTestRunning) {
+                            isTestFinished = false
+                        }
+                        if (getSiliconLabsTestInfo().listItemTest[POSITION_TEST_CONNECTION].getStatusTest() ==
+                            Common.IOP3_TC_STATUS_PROCESSING
+                        ) {
+                            Log.d(TAG, "onConnectionStateChange POSITION_TEST_CONNECTION")
+                            finishItemTest(
+                                POSITION_TEST_CONNECTION,
+                                getSiliconLabsTestInfo().listItemTest[POSITION_TEST_CONNECTION],
                             )
-                            mBluetoothGatt?.requestMtu(247)
-                            if (securityAwaitingReadAfterBondRemove
-                                && !securityWaitingForFirmwareDisconnect
-                                && mIndexRunning == POSITION_TEST_IOP3_SECURITY
-                                && isTestRunning
-                                && !isTestFinished
-                                && gatt.device.bondState == BluetoothDevice.BOND_BONDED
-                            ) {
-                                handler?.postDelayed({
-                                    if (isTestFinished || !isTestRunning || !securityAwaitingReadAfterBondRemove) {
-                                        return@postDelayed
-                                    }
-                                    Log.d(TAG, "security reconnect: device already bonded, discovering services")
-                                    if (!startGattServiceDiscovery("securityReconnectAlreadyBonded")) {
-                                        scheduleBondedServiceDiscoveryRetry()
-                                    }
-                                }, BOND_COMPLETE_DISCOVERY_DELAY_MS)
-                            }
-                            if (mIndexRunning == POSITION_TEST_IOP3_LE_PRIVACY
-                                && isTestRunning
-                                && !isTestFinished
-                                && !endOfTestCleanupPerformed
-                            ) {
-                                handler?.postDelayed({
-                                    if (!isTestRunning
-                                        || isTestFinished
-                                        || endOfTestCleanupPerformed
-                                        || !isConnected
-                                        || mIndexRunning != POSITION_TEST_IOP3_LE_PRIVACY
-                                    ) {
-                                        return@postDelayed
-                                    }
-                                    Log.d(
-                                        TAG,
-                                        "onConnectionStateChange: LE Privacy test complete"
-                                    )
-                                    isTestRunning = false
-                                    isTestFinished = true
-                                    cancelPendingIopBluetoothWork()
-                                    getItemTestCaseInfo(POSITION_TEST_IOP3_LE_PRIVACY).setStatusTest(
-                                        Common.IOP3_TC_STATUS_PASS
-                                    )
-                                    runOnUiThread { updateUIFooter(isTestRunning) }
-                                    mListener?.updateUi()
-                                }, CONNECTION_PERIOD)
-                            }
-
-                        } else { //After OTA process started
-                            //get information
-                            Log.d(TAG, "Device: " + gatt.device)
-                            Log.d(TAG, "Device Name: " + gatt.device.name)
-                            if (gatt.services.isEmpty()) {
-                                handler?.postDelayed({
-                                    mBluetoothGatt =
-                                        null //It's going to be equal gatt in Discover Services Callback...
-                                    Log.d(
-                                        TAG,
-                                        "onConnected, start Services Discovery: " + gatt.discoverServices()
-                                    )
-                                }, 250)
-
-                                discoverTimeout = true
-                                val timeout = Runnable {
+                        } else {
+                            if (!otaProcess) {
+                                Log.d(
+                                    TAG,
+                                    "onConnectionStateChange connected mIndexRunning $mIndexRunning",
+                                )
+                                mBluetoothGatt?.requestMtu(247)
+                                if (securityAwaitingReadAfterBondRemove &&
+                                    !securityWaitingForFirmwareDisconnect &&
+                                    mIndexRunning == POSITION_TEST_IOP3_SECURITY &&
+                                    isTestRunning &&
+                                    !isTestFinished &&
+                                    gatt.device.bondState == BluetoothDevice.BOND_BONDED
+                                ) {
                                     handler?.postDelayed({
-                                        if (discoverTimeout) {
-                                            disconnectGatt(gatt)
-                                            runOnUiThread {
+                                        if (isTestFinished || !isTestRunning || !securityAwaitingReadAfterBondRemove) {
+                                            return@postDelayed
+                                        }
+                                        Log.d(TAG, "security reconnect: device already bonded, discovering services")
+                                        if (!startGattServiceDiscovery("securityReconnectAlreadyBonded")) {
+                                            scheduleBondedServiceDiscoveryRetry()
+                                        }
+                                    }, BOND_COMPLETE_DISCOVERY_DELAY_MS)
+                                }
+                                if (mIndexRunning == POSITION_TEST_IOP3_LE_PRIVACY &&
+                                    isTestRunning &&
+                                    !isTestFinished &&
+                                    !endOfTestCleanupPerformed
+                                ) {
+                                    handler?.postDelayed({
+                                        if (!isTestRunning ||
+                                            isTestFinished ||
+                                            endOfTestCleanupPerformed ||
+                                            !isConnected ||
+                                            mIndexRunning != POSITION_TEST_IOP3_LE_PRIVACY
+                                        ) {
+                                            return@postDelayed
+                                        }
+                                        Log.d(
+                                            TAG,
+                                            "onConnectionStateChange: LE Privacy test complete",
+                                        )
+                                        isTestRunning = false
+                                        isTestFinished = true
+                                        cancelPendingIopBluetoothWork()
+                                        getItemTestCaseInfo(POSITION_TEST_IOP3_LE_PRIVACY).setStatusTest(
+                                            Common.IOP3_TC_STATUS_PASS,
+                                        )
+                                        runOnUiThread { updateUIFooter(isTestRunning) }
+                                        mListener?.updateUi()
+                                    }, CONNECTION_PERIOD)
+                                }
+                            } else { // After OTA process started
+                                // get information
+                                Log.d(TAG, "Device: " + gatt.device)
+                                Log.d(TAG, "Device Name: " + gatt.device.name)
+                                if (gatt.services.isEmpty()) {
+                                    handler?.postDelayed({
+                                        mBluetoothGatt =
+                                            null // It's going to be equal gatt in Discover Services Callback...
+                                        Log.d(
+                                            TAG,
+                                            "onConnected, start Services Discovery: " + gatt.discoverServices(),
+                                        )
+                                    }, 250)
+
+                                    discoverTimeout = true
+                                    val timeout =
+                                        Runnable {
+                                            handler?.postDelayed({
+                                                if (discoverTimeout) {
+                                                    disconnectGatt(gatt)
+                                                    runOnUiThread {
                                                 /*Toast.makeText(
                                                     baseContext,
                                                     "DISCOVER SERVICES TIMEOUT",
                                                     Toast.LENGTH_LONG
                                                 ).show()*/
-                                                CustomToastManager.show(
-                                                    this@IOPTestActivity,
-                                                    "DISCOVER SERVICES TIMEOUT",
-                                                    5000
-                                                )
-                                            }
+                                                        CustomToastManager.show(
+                                                            this@IOPTestActivity,
+                                                            "DISCOVER SERVICES TIMEOUT",
+                                                            5000,
+                                                        )
+                                                    }
+                                                }
+                                            }, 25000)
                                         }
-                                    }, 25000)
+                                    Thread(timeout).start()
                                 }
-                                Thread(timeout).start()
                             }
                         }
                     }
-                }
 
-                BluetoothGatt.STATE_DISCONNECTED -> {
-                    Log.d(TAG, "Disconnected IOP Test device: " + System.currentTimeMillis())
-                    postExpertLog(
-                        category = "LOG",
-                        title = getString(R.string.iop_expert_log_disconnected, activeExpertTestId()),
-                        tone = "warning"
-                    )
-                    isConnected = false
-                    gattDiscoveryInProgress = false
-                    discoverTimeout = false
+                    BluetoothGatt.STATE_DISCONNECTED -> {
+                        Log.d(TAG, "Disconnected IOP Test device: " + System.currentTimeMillis())
+                        postExpertLog(
+                            category = "LOG",
+                            title = getString(R.string.iop_expert_log_disconnected, activeExpertTestId()),
+                            tone = "warning",
+                        )
+                        isConnected = false
+                        gattDiscoveryInProgress = false
+                        discoverTimeout = false
 
-                    if (securityWaitingForFirmwareDisconnect
-                        && securityAwaitingReadAfterBondRemove
-                        && mIndexRunning == POSITION_TEST_IOP3_SECURITY
-                        && isTestRunning
-                        && !isTestFinished
-                        && !endOfTestCleanupPerformed
-                    ) {
-                        handler?.removeCallbacks(securityFirmwareDisconnectTimeoutRunnable)
-                        securityWaitingForFirmwareDisconnect = false
-                        isConnecting = true
-                        mBluetoothDevice = mBluetoothDevice ?: gatt.device
-                        mDeviceAddress = mBluetoothDevice?.address ?: mDeviceAddress
-                        try {
-                            mBluetoothGatt?.close()
-                        } catch (_: Exception) {
-                        }
-                        mBluetoothGatt = null
-                        mBluetoothService?.clearConnectedGatt()
-                        onSecurityLinkDownProceedWithBondRemove()
-                    } else {
-                        exit(mBluetoothGatt)
-                        if (status != 0 && otaMode) {
-                            if (status == 133) {
-                                //reconnect after 30 seconds
-                                handler?.postDelayed({
-                                    Log.d(TAG, "onConnectionStateChange OTA status $status")
-                                    retryIOP3Failed(mIndexRunning, countReTest++)
-                                }, 30000)
+                        if (securityWaitingForFirmwareDisconnect &&
+                            securityAwaitingReadAfterBondRemove &&
+                            mIndexRunning == POSITION_TEST_IOP3_SECURITY &&
+                            isTestRunning &&
+                            !isTestFinished &&
+                            !endOfTestCleanupPerformed
+                        ) {
+                            handler?.removeCallbacks(securityFirmwareDisconnectTimeoutRunnable)
+                            securityWaitingForFirmwareDisconnect = false
+                            isConnecting = true
+                            mBluetoothDevice = mBluetoothDevice ?: gatt.device
+                            mDeviceAddress = mBluetoothDevice?.address ?: mDeviceAddress
+                            try {
+                                mBluetoothGatt?.close()
+                            } catch (_: Exception) {
                             }
+                            mBluetoothGatt = null
+                            mBluetoothService?.clearConnectedGatt()
+                            onSecurityLinkDownProceedWithBondRemove()
                         } else {
-                            if (!otaProcess && !isTestFinished) {
-                                Log.d(
-                                    TAG,
-                                    "onConnectionStateChange ota_process $otaProcess,isConnecting $isConnecting"
-                                )
-                                if (mIndexRunning > POSITION_TEST_IOP3_OTA_WITHOUT_ACK || mIndexRunning < POSITION_TEST_IOP3_OTA_ACK) {
-                                    if (!isConnecting) {
-                                        isConnecting = true
-                                        handler?.postDelayed({
-                                            Log.d(TAG, "onConnectionStateChange re-connecting")
-                                            retryIOP3Failed(mIndexRunning, countReTest++)
-                                        }, 5000)
-                                    }
-                                } else {
-                                    if (status == 133 || status == 8) {
+                            exit(mBluetoothGatt)
+                            if (status != 0 && otaMode) {
+                                if (status == 133) {
+                                    // reconnect after 30 seconds
+                                    handler?.postDelayed({
+                                        Log.d(TAG, "onConnectionStateChange OTA status $status")
+                                        retryIOP3Failed(mIndexRunning, countReTest++)
+                                    }, 30000)
+                                }
+                            } else {
+                                if (!otaProcess && !isTestFinished) {
+                                    Log.d(
+                                        TAG,
+                                        "onConnectionStateChange ota_process $otaProcess,isConnecting $isConnecting",
+                                    )
+                                    if (mIndexRunning > POSITION_TEST_IOP3_OTA_WITHOUT_ACK || mIndexRunning < POSITION_TEST_IOP3_OTA_ACK) {
                                         if (!isConnecting) {
                                             isConnecting = true
                                             handler?.postDelayed({
-                                                Log.d(TAG, "onConnectionStateChange status: $status")
+                                                Log.d(TAG, "onConnectionStateChange re-connecting")
                                                 retryIOP3Failed(mIndexRunning, countReTest++)
-                                            }, 30000)
+                                            }, 5000)
+                                        }
+                                    } else {
+                                        if (status == 133 || status == 8) {
+                                            if (!isConnecting) {
+                                                isConnecting = true
+                                                handler?.postDelayed({
+                                                    Log.d(TAG, "onConnectionStateChange status: $status")
+                                                    retryIOP3Failed(mIndexRunning, countReTest++)
+                                                }, 30000)
+                                            }
                                         }
                                     }
+                                } else {
+                                    if (status == 133) {
+                                        handler?.postDelayed({
+                                            Log.d(TAG, "onConnectionStateChange OTA status: $status")
+                                            if (!isTestFinished) {
+                                                retryIOP3Failed(mIndexRunning, countReTest++)
+                                            }
+                                        }, 30000)
+                                    }
                                 }
-                            } else {
-                                if (status == 133) {
-                                    handler?.postDelayed({
-                                        Log.d(TAG, "onConnectionStateChange OTA status: $status")
-                                        if (!isTestFinished) {
-                                            retryIOP3Failed(mIndexRunning, countReTest++)
-                                        }
-                                    }, 30000)
+                                if (disconnectGatt) {
+                                    exit(gatt)
                                 }
-                            }
-                            if (disconnectGatt) {
-                                exit(gatt)
-                            }
-                            if (gatt.services.isEmpty()) {
-                                exit(gatt)
-                            }
-                            if (!boolOTAbegin && !otaProcess) {
-                                exit(gatt)
+                                if (gatt.services.isEmpty()) {
+                                    exit(gatt)
+                                }
+                                if (!boolOTAbegin && !otaProcess) {
+                                    exit(gatt)
+                                }
                             }
                         }
                     }
-                }
 
-                BluetoothGatt.STATE_CONNECTING -> Log.d(
-                    TAG,
-                    "onConnectionStateChange Connecting..."
-                )
+                    BluetoothGatt.STATE_CONNECTING -> {
+                        Log.d(
+                            TAG,
+                            "onConnectionStateChange Connecting...",
+                        )
+                    }
 
-                else -> {
+                    else -> {
+                    }
                 }
             }
-        }
 
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            super.onServicesDiscovered(gatt, status)
-            gattDiscoveryInProgress = false
-            gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
-            Log.d(TAG, "onServicesDiscovered(), status " + Integer.toHexString(status))
-            if (mBluetoothGatt != gatt) {
-                mBluetoothGatt = gatt
-                if (securityAwaitingReadAfterBondRemove
-                    && mIndexRunning == POSITION_TEST_IOP3_SECURITY
-                    && status == BluetoothGatt.GATT_SUCCESS
-                    && isTestRunning
-                    && !isTestFinished
-                ) {
-                    discoverTimeout = false
-                    runnable(gatt)
-                } else {
-                    handler?.postDelayed({
-                        refreshServices()
-                        mBluetoothGatt?.readPhy()
-                    }, 2000)
-                }
-            } else {
-                discoverTimeout = false
-                if (status != 0) {
-                    if (securityAwaitingReadAfterBondRemove
-                        && securityPendingControlByte == IOP_SECURITY_CONTROL_BONDING
-                        && isTestRunning
-                        && !isTestFinished
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt,
+                status: Int,
+            ) {
+                super.onServicesDiscovered(gatt, status)
+                gattDiscoveryInProgress = false
+                gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                Log.d(TAG, "onServicesDiscovered(), status " + Integer.toHexString(status))
+                if (mBluetoothGatt != gatt) {
+                    mBluetoothGatt = gatt
+                    if (securityAwaitingReadAfterBondRemove &&
+                        mIndexRunning == POSITION_TEST_IOP3_SECURITY &&
+                        status == BluetoothGatt.GATT_SUCCESS &&
+                        isTestRunning &&
+                        !isTestFinished
                     ) {
-                        Log.w(TAG, "onServicesDiscovered failed after 0x03; reconnecting")
-                        isConnecting = true
-                        reconnect(BOND_REMOVE_DELAY_MS + BOND_RECONNECT_EXTRA_DELAY_MS)
-                        return
+                        discoverTimeout = false
+                        runnable(gatt)
+                    } else {
+                        handler?.postDelayed({
+                            refreshServices()
+                            mBluetoothGatt?.readPhy()
+                        }, 2000)
                     }
-                    runOnUiThread {
+                } else {
+                    discoverTimeout = false
+                    if (status != 0) {
+                        if (securityAwaitingReadAfterBondRemove &&
+                            securityPendingControlByte == IOP_SECURITY_CONTROL_BONDING &&
+                            isTestRunning &&
+                            !isTestFinished
+                        ) {
+                            Log.w(TAG, "onServicesDiscovered failed after 0x03; reconnecting")
+                            isConnecting = true
+                            reconnect(BOND_REMOVE_DELAY_MS + BOND_RECONNECT_EXTRA_DELAY_MS)
+                            return
+                        }
+                        runOnUiThread {
                         /*Toast.makeText(
                             baseContext,
                             ErrorCodes.getErrorName(status),
                             Toast.LENGTH_LONG
                         ).show()*/
-                        CustomToastManager.show(
-                            this@IOPTestActivity, ErrorCodes.getErrorName(status), 5000
-                        )
-                        updateDataTestFailed(mIndexRunning)
-                    }
-                    handler?.postDelayed({
-                        disconnectGatt(gatt)
-                    }, 2000)
-                } else {
-                    runnable(gatt)
+                            CustomToastManager.show(
+                                this@IOPTestActivity,
+                                ErrorCodes.getErrorName(status),
+                                5000,
+                            )
+                            updateDataTestFailed(mIndexRunning)
+                        }
+                        handler?.postDelayed({
+                            disconnectGatt(gatt)
+                        }, 2000)
+                    } else {
+                        runnable(gatt)
 
-                    val otaServiceCheck = gatt.getService(ota_service) != null
-                    if (otaServiceCheck) {
-                        val otaDataCheck =
-                            gatt.getService(ota_service).getCharacteristic(ota_data) != null
-                        if (otaDataCheck) {
-                            val homeKitCheck = gatt.getService(homekit_service) != null
-                            if (!homeKitCheck) {
-                                ota_mode = true
-                                ota_alreadyIn_Progress = true
-                            }
-                        } else {
-                            if (boolOTAbegin) {
-                                onceAgain()
+                        val otaServiceCheck = gatt.getService(ota_service) != null
+                        if (otaServiceCheck) {
+                            val otaDataCheck =
+                                gatt.getService(ota_service).getCharacteristic(ota_data) != null
+                            if (otaDataCheck) {
+                                val homeKitCheck = gatt.getService(homekit_service) != null
+                                if (!homeKitCheck) {
+                                    ota_mode = true
+                                    ota_alreadyIn_Progress = true
+                                }
+                            } else {
+                                if (boolOTAbegin) {
+                                    onceAgain()
+                                }
                             }
                         }
-                    }
-                    try {
-                        val otaDataCheck =
-                            gatt.getService(ota_service).getCharacteristic(ota_data) == null
-                        if (!otaDataCheck) {
+                        try {
+                            val otaDataCheck =
+                                gatt.getService(ota_service).getCharacteristic(ota_data) == null
+                            if (!otaDataCheck) {
+                                ota_alreadyIn_Progress = false
+                            }
+                        } catch (e: Exception) {
                             ota_alreadyIn_Progress = false
                         }
-                    } catch (e: Exception) {
-                        ota_alreadyIn_Progress = false
-                    }
-                    //IF DFU_MODE, LAUNCH OTA SETUP AUTOMATICALLY
-                    if (ota_mode && boolOTAbegin && !ota_alreadyIn_Progress) {
-                        handler?.postDelayed({
-                            runOnUiThread {
-                                if (otaLoadingDialog?.isShowing() == true) {
-                                    otaLoadingDialog?.toggleLoadingSpinner(isVisible = false)
-                                    otaLoadingDialog?.dismiss()
+                        // IF DFU_MODE, LAUNCH OTA SETUP AUTOMATICALLY
+                        if (ota_mode && boolOTAbegin && !ota_alreadyIn_Progress) {
+                            handler?.postDelayed({
+                                runOnUiThread {
+                                    if (otaLoadingDialog?.isShowing() == true) {
+                                        otaLoadingDialog?.toggleLoadingSpinner(isVisible = false)
+                                        otaLoadingDialog?.dismiss()
+                                    }
+                                    showOtaProgressDialog()
                                 }
-                                showOtaProgressDialog()
-                            }
-                        }, 1000)
-                    }
-                }
-            }
-        }
-
-        override fun onCharacteristicRead(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int
-        ) {
-            super.onCharacteristicRead(gatt, characteristic, status)
-            Log.d(
-                TAG,
-                "onCharacteristicRead: " + characteristic.uuid.toString() + " status " + status
-            )
-            if (status == BluetoothGatt.GATT_SUCCESS) {
-                postExpertLog(
-                    category = "LOG",
-                    title = getString(
-                        R.string.iop_expert_log_read_result,
-                        activeExpertTestId(),
-                        characteristic.uuid.toString(),
-                        formatCharacteristicValue(characteristic.value),
-                        packetSizeOf(characteristic.value)
-                    ),
-                    tone = if (status == 0) "success" else "failure"
-                )
-            }
-
-            if (characteristic.uuid == GattCharacteristic.ModelNumberString.uuid) {
-                getSiliconLabsTestInfo().iopBoard =
-                    IopBoard.fromBoardString(characteristic.getStringValue(0))
-            }
-
-            if (characteristic.service.uuid.toString() == CommonUUID.Service.TEST_PARAMETERS.toString()) {
-                if (status == 0) {
-                    when (characteristic.uuid.toString()) {
-                        CommonUUID.Characteristic.FIRMWARE_VERSION.toString() ->
-                            readFirmwareVersion(characteristic.value)
-
-                        CommonUUID.Characteristic.CONNECTION_PARAMETERS.toString() ->
-                            readConnectionParameters(characteristic.value)
-
-                        else -> {}
-                    }
-                } else {
-                    nrTries = 0
-                    retryCommand(characteristic)
-                }
-            } else {
-                if (status == 18) {
-                    if (mIndexRunning == POSITION_TEST_IOP3_CACHING) {
-                        if (isServiceChangedIndication == 0) {
-                            readCharacteristic(characteristicIOPPhase3DatabaseHash)
-                            return
+                            }, 1000)
                         }
                     }
                 }
-                updateDataTest(characteristic, 0, status)
-                checkNextTestCase(characteristic, 1)
-                // type 1: CharacteristicRead, 2:CharacteristicWrite
-                if (mBluetoothGatt?.getService(ota_service) != null) {
-                    if (characteristic === mBluetoothGatt?.getService(ota_service)
-                            ?.getCharacteristic(ota_control)
-                    ) {
-                        val value = characteristic.value
-                        if (value[2] == 0x05.toByte()) {
-                            Log.e("homekit_descriptor", "Insecure Connection")
-                            runOnUiThread {
+            }
+
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicRead(gatt, characteristic, status)
+                Log.d(
+                    TAG,
+                    "onCharacteristicRead: " + characteristic.uuid.toString() + " status " + status,
+                )
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    postExpertLog(
+                        category = "LOG",
+                        title =
+                            getString(
+                                R.string.iop_expert_log_read_result,
+                                activeExpertTestId(),
+                                characteristic.uuid.toString(),
+                                formatCharacteristicValue(characteristic.value),
+                                packetSizeOf(characteristic.value),
+                            ),
+                        tone = if (status == 0) "success" else "failure",
+                    )
+                }
+
+                if (characteristic.uuid == GattCharacteristic.ModelNumberString.uuid) {
+                    getSiliconLabsTestInfo().iopBoard =
+                        IopBoard.fromBoardString(characteristic.getStringValue(0))
+                }
+
+                if (characteristic.service.uuid.toString() == CommonUUID.Service.TEST_PARAMETERS.toString()) {
+                    if (status == 0) {
+                        when (characteristic.uuid.toString()) {
+                            CommonUUID.Characteristic.FIRMWARE_VERSION.toString() -> {
+                                readFirmwareVersion(characteristic.value)
+                            }
+
+                            CommonUUID.Characteristic.CONNECTION_PARAMETERS.toString() -> {
+                                readConnectionParameters(characteristic.value)
+                            }
+
+                            else -> {}
+                        }
+                    } else {
+                        nrTries = 0
+                        retryCommand(characteristic)
+                    }
+                } else {
+                    if (status == 18) {
+                        if (mIndexRunning == POSITION_TEST_IOP3_CACHING) {
+                            if (isServiceChangedIndication == 0) {
+                                readCharacteristic(characteristicIOPPhase3DatabaseHash)
+                                return
+                            }
+                        }
+                    }
+                    updateDataTest(characteristic, 0, status)
+                    checkNextTestCase(characteristic, 1)
+                    // type 1: CharacteristicRead, 2:CharacteristicWrite
+                    if (mBluetoothGatt?.getService(ota_service) != null) {
+                        if (characteristic ===
+                            mBluetoothGatt
+                                ?.getService(ota_service)
+                                ?.getCharacteristic(ota_control)
+                        ) {
+                            val value = characteristic.value
+                            if (value[2] == 0x05.toByte()) {
+                                Log.e("homekit_descriptor", "Insecure Connection")
+                                runOnUiThread {
                                 /*Toast.makeText(
                                     this@IOPTestActivity,
                                     "Error: Not a Homekit Secure Connection",
                                     Toast.LENGTH_SHORT
                                 ).show()*/
-                                CustomToastManager.show(
-                                    this@IOPTestActivity,
-                                    "Error: Not a Homekit Secure Connection",
-                                    5000
-                                )
-                            }
-                        } else if (value[2] == 0x04.toByte()) {
-                            Log.e("homekit_descriptor", "Wrong Address")
-                        } else if (value[2] == 0x00.toByte()) {
-                            Log.e("homekit_descriptor", "Entering in DFU_Mode...")
-                            if (ota_mode && otaProcess) {
-                                Log.e(OTA_UPLOAD, "Sent")
-                                handler?.removeCallbacks(DFU_OTA_UPLOAD)
-                                handler?.postDelayed(DFU_OTA_UPLOAD, 500)
-                            } else if (!ota_mode && otaProcess) {
-                                runOnUiThread { showOtaLoadingDialog() }
-                                handler?.postDelayed({
-                                    reconnect(4000)
-                                }, 200)
+                                    CustomToastManager.show(
+                                        this@IOPTestActivity,
+                                        "Error: Not a Homekit Secure Connection",
+                                        5000,
+                                    )
+                                }
+                            } else if (value[2] == 0x04.toByte()) {
+                                Log.e("homekit_descriptor", "Wrong Address")
+                            } else if (value[2] == 0x00.toByte()) {
+                                Log.e("homekit_descriptor", "Entering in DFU_Mode...")
+                                if (ota_mode && otaProcess) {
+                                    Log.e(OTA_UPLOAD, "Sent")
+                                    handler?.removeCallbacks(DFU_OTA_UPLOAD)
+                                    handler?.postDelayed(DFU_OTA_UPLOAD, 500)
+                                } else if (!ota_mode && otaProcess) {
+                                    runOnUiThread { showOtaLoadingDialog() }
+                                    handler?.postDelayed({
+                                        reconnect(4000)
+                                    }, 200)
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        override fun onCharacteristicWrite(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int
-        ) {
-            super.onCharacteristicWrite(gatt, characteristic, status)
-            Log.d(TAG, "onCharacteristicWrite: " + characteristic.uuid.toString())
-            Log.d(TAG, "onCharacteristicWrite: $status")
-            if (!otaProcess && status == BluetoothGatt.GATT_SUCCESS) {
-                postExpertLog(
-                    category = "LOG",
-                    title = getString(
-                        R.string.iop_expert_log_write_result,
-                        activeExpertTestId(),
-                        characteristic.uuid.toString(),
-                        packetSizeOf(characteristic.value)
-                    ),
-                    tone = "success"
-                )
-            }
-            if (!otaProcess) {
-                updateDataTest(characteristic, 1, status)
-                checkNextTestCase(characteristic, 2)
-            } else {
-                if (characteristic.uuid == ota_control) { //OTA Control Callback Handling
-                    if (characteristic.value.size == 1) {
-                        if (characteristic.value[0] == 0x00.toByte()) {
-                            Log.e(
-                                "Callback",
-                                "Control " + Converters.getHexValue(characteristic.value) + "status: " + status
-                            )
-                            if (ota_mode && otaProcess) {
-                                Log.e(OTA_UPLOAD, "Sent")
-                                runOnUiThread(checkBeginRunnable)
-                                handler?.removeCallbacks(DFU_OTA_UPLOAD)
-                                handler?.postDelayed(DFU_OTA_UPLOAD, 500)
-                            } else if (!ota_mode && otaProcess) {
-                                runOnUiThread { showOtaLoadingDialog() }
-                                if (mBluetoothGatt?.getService(ota_service)
-                                        ?.getCharacteristic(ota_data) == null
-                                ) {
-                                    handler?.post {
-                                        reconnect(4000)
-                                    }
-                                } else {
-                                    if (!ota_alreadyIn_Progress) {
-                                        ota_alreadyIn_Progress = true
-                                        runOnUiThread(checkBeginRunnable)
-                                        handler?.removeCallbacks(DFU_OTA_UPLOAD)
-                                        handler?.postDelayed(DFU_OTA_UPLOAD, 500)
-                                        handler?.postDelayed({
-                                            runOnUiThread {
-                                                otaLoadingDialog?.toggleLoadingSpinner(isVisible = false)
-                                                otaLoadingDialog?.dismiss()
-                                                if (!otaProgressDialog!!.isShowing) {
-                                                    showOtaProgressDialogForRainier()
+            override fun onCharacteristicWrite(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicWrite(gatt, characteristic, status)
+                Log.d(TAG, "onCharacteristicWrite: " + characteristic.uuid.toString())
+                Log.d(TAG, "onCharacteristicWrite: $status")
+                if (!otaProcess && status == BluetoothGatt.GATT_SUCCESS) {
+                    postExpertLog(
+                        category = "LOG",
+                        title =
+                            getString(
+                                R.string.iop_expert_log_write_result,
+                                activeExpertTestId(),
+                                characteristic.uuid.toString(),
+                                packetSizeOf(characteristic.value),
+                            ),
+                        tone = "success",
+                    )
+                }
+                if (!otaProcess) {
+                    updateDataTest(characteristic, 1, status)
+                    checkNextTestCase(characteristic, 2)
+                } else {
+                    if (characteristic.uuid == ota_control) { // OTA Control Callback Handling
+                        if (characteristic.value.size == 1) {
+                            if (characteristic.value[0] == 0x00.toByte()) {
+                                Log.e(
+                                    "Callback",
+                                    "Control " + Converters.getHexValue(characteristic.value) + "status: " + status,
+                                )
+                                if (ota_mode && otaProcess) {
+                                    Log.e(OTA_UPLOAD, "Sent")
+                                    runOnUiThread(checkBeginRunnable)
+                                    handler?.removeCallbacks(DFU_OTA_UPLOAD)
+                                    handler?.postDelayed(DFU_OTA_UPLOAD, 500)
+                                } else if (!ota_mode && otaProcess) {
+                                    runOnUiThread { showOtaLoadingDialog() }
+                                    if (mBluetoothGatt
+                                            ?.getService(ota_service)
+                                            ?.getCharacteristic(ota_data) == null
+                                    ) {
+                                        handler?.post {
+                                            reconnect(4000)
+                                        }
+                                    } else {
+                                        if (!ota_alreadyIn_Progress) {
+                                            ota_alreadyIn_Progress = true
+                                            runOnUiThread(checkBeginRunnable)
+                                            handler?.removeCallbacks(DFU_OTA_UPLOAD)
+                                            handler?.postDelayed(DFU_OTA_UPLOAD, 500)
+                                            handler?.postDelayed({
+                                                runOnUiThread {
+                                                    otaLoadingDialog?.toggleLoadingSpinner(isVisible = false)
+                                                    otaLoadingDialog?.dismiss()
+                                                    if (!otaProgressDialog!!.isShowing) {
+                                                        showOtaProgressDialogForRainier()
+                                                    }
                                                 }
-                                            }
-                                        }, 1000)
+                                            }, 1000)
+                                        }
                                     }
                                 }
                             }
+                            if (characteristic.value[0] == 0x03.toByte()) {
+                                if (otaProcess) {
+                                    Log.e(
+                                        "Callback",
+                                        "Control " + Converters.getHexValue(characteristic.value) + "status: " + status,
+                                    )
+                                    runOnUiThread { otaProgressDialog?.btnOtaEnd?.isEnabled = true }
+                                    boolOTAbegin = false
+                                }
+                            }
+                        } else {
+                            Log.i(
+                                "OTA_Control",
+                                "Received: " + Converters.getHexValue(characteristic.value),
+                            )
+                            if (characteristic.value[0].toInt() == 0x00 && characteristic.value[1].toInt() == 0x02) {
+                                Log.i("HomeKit", "Reading OTA_Control...")
+                                mBluetoothGatt?.readCharacteristic(characteristic)
+                            }
                         }
-                        if (characteristic.value[0] == 0x03.toByte()) {
-                            if (otaProcess) {
-                                Log.e(
-                                    "Callback",
-                                    "Control " + Converters.getHexValue(characteristic.value) + "status: " + status
-                                )
-                                runOnUiThread { otaProgressDialog?.btnOtaEnd?.isEnabled = true }
-                                boolOTAbegin = false
+                    }
+                    if (characteristic.uuid == ota_data) { // OTA Data Callback Handling
+                        if (reliable) {
+                            if (otaProgressDialog?.isShowing!!) {
+                                pack += mtuDivisible
+                                if (pack <= otaFileManager?.otaFile?.size!! - 1) {
+                                    otaWriteDataReliable()
+                                } else if (pack > otaFileManager?.otaFile?.size!! - 1) {
+                                    handler?.post {
+                                        runOnUiThread {
+                                            otaProgressDialog?.chrono?.stop()
+                                            otaProgressDialog?.uploadImage?.clearAnimation()
+                                            otaProgressDialog?.uploadImage?.visibility = View.INVISIBLE
+                                        }
+                                    }
+                                    handler?.postDelayed({
+                                        dfuMode(OTA_END)
+                                    }, 5000)
+                                }
+                            } else {
+                                pack += mtuDivisible
+                                if (pack <= otaFileManager?.otaFile?.size!! - 1) {
+                                    otaWriteDataReliable()
+                                } else if (pack > otaFileManager?.otaFile?.size!! - 1) {
+                                    handler?.post {
+                                        runOnUiThread {
+                                            otaProgressDialog?.chrono?.stop()
+                                            otaProgressDialog?.uploadImage?.clearAnimation()
+                                            otaProgressDialog?.uploadImage?.visibility = View.INVISIBLE
+                                        }
+                                    }
+                                    handler?.postDelayed({
+                                        dfuMode(OTA_END)
+                                    }, 5000)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                super.onCharacteristicChanged(gatt, characteristic)
+                Log.d(
+                    TAG,
+                    "onCharacteristicChanged: " + characteristic.uuid.toString() + " len:" + characteristic.value.size,
+                )
+                postExpertLog(
+                    category = "LOG",
+                    title =
+                        getString(
+                            R.string.iop_expert_log_notification_received,
+                            activeExpertTestId(),
+                            characteristic.uuid.toString(),
+                            formatCharacteristicValue(characteristic.value),
+                            packetSizeOf(characteristic.value),
+                        ),
+                    tone = "info",
+                )
+                updateDataTest(characteristic, -1, -1)
+                checkNextTestCase(characteristic, 0)
+                // type 1: CharacteristicRead, 2:CharacteristicWrite, 0:Notify
+            }
+
+            override fun onDescriptorRead(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                super.onDescriptorRead(gatt, descriptor, status)
+                Log.d(TAG, "onDescriptorRead mIndexStartChildrenTest: $mIndexStartChildrenTest")
+                if (descriptor.uuid.toString() == homekit_descriptor.toString()) {
+                    val value = ByteArray(2)
+                    value[0] = 0xF2.toByte()
+                    value[1] = 0xFF.toByte()
+                    if (descriptor.value[0] == value[0] && descriptor.value[1] == value[1]) {
+                        Log.i("descriptor", "getValue " + Converters.getHexValue(descriptor.value))
+                    }
+                }
+                if (iopPhase3ExtraDescriptor != null) {
+                    if (descriptor.uuid.toString() == iopPhase3ExtraDescriptor!!.uuid.toString()) {
+                        Log.d(
+                            "iopPhase3RunTestCaseBonding",
+                            "Descriptor getValue " + Converters.getHexValue(descriptor.value),
+                        )
+                        if (iopPhase3BondingStep < 8) {
+                            iopPhase3RunTestCaseBonding(iopPhase3BondingStep + 1)
+                        }
+                    }
+                }
+            }
+
+            override fun onDescriptorWrite(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                super.onDescriptorWrite(gatt, descriptor, status)
+                Log.d(TAG, "onDescriptorWrite status $status")
+                if (mIndexStartChildrenTest <= 17 && isDisabled) {
+                    Log.e(TAG, "onDescriptorWrite mIndexStartChildrenTest: $mIndexStartChildrenTest")
+                    runChildrenTestCase(mIndexStartChildrenTest)
+                } else if (mEndThroughputNotification) {
+                    mEndThroughputNotification = false
+                    if (throughputSpeedDialog != null) {
+                        pendingThroughputDescriptorStatus = status
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                throughputDialogDoneButton?.isEnabled = true
+                                startThroughputDialogAutoDismissTimer()
+                            } else {
+                                pendingThroughputDescriptorStatus = null
+                                continueIopTestAfterThroughputDescriptorWrite(status)
                             }
                         }
                     } else {
-                        Log.i(
-                            "OTA_Control",
-                            "Received: " + Converters.getHexValue(characteristic.value)
-                        )
-                        if (characteristic.value[0].toInt() == 0x00 && characteristic.value[1].toInt() == 0x02) {
-                            Log.i("HomeKit", "Reading OTA_Control...")
-                            mBluetoothGatt?.readCharacteristic(characteristic)
-                        }
+                        runOnUiThread { continueIopTestAfterThroughputDescriptorWrite(status) }
                     }
-                }
-                if (characteristic.uuid == ota_data) {   //OTA Data Callback Handling
-                    if (reliable) {
-                        if (otaProgressDialog?.isShowing!!) {
-                            pack += mtuDivisible
-                            if (pack <= otaFileManager?.otaFile?.size!! - 1) {
-                                otaWriteDataReliable()
-                            } else if (pack > otaFileManager?.otaFile?.size!! - 1) {
-                                handler?.post {
-                                    runOnUiThread {
-                                        otaProgressDialog?.chrono?.stop()
-                                        otaProgressDialog?.uploadImage?.clearAnimation()
-                                        otaProgressDialog?.uploadImage?.visibility = View.INVISIBLE
-                                    }
-                                }
-                                handler?.postDelayed({
-                                    dfuMode(OTA_END)
-                                }, 5000)
-                            }
-                        } else {
-                            pack += mtuDivisible
-                            if (pack <= otaFileManager?.otaFile?.size!! - 1) {
-                                otaWriteDataReliable()
-                            } else if (pack > otaFileManager?.otaFile?.size!! - 1) {
-                                handler?.post {
-                                    runOnUiThread {
-                                        otaProgressDialog?.chrono?.stop()
-                                        otaProgressDialog?.uploadImage?.clearAnimation()
-                                        otaProgressDialog?.uploadImage?.visibility = View.INVISIBLE
-                                    }
-                                }
-                                handler?.postDelayed({
-                                    dfuMode(OTA_END)
-                                }, 5000)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic
-        ) {
-            super.onCharacteristicChanged(gatt, characteristic)
-            Log.d(
-                TAG,
-                "onCharacteristicChanged: " + characteristic.uuid.toString() + " len:" + characteristic.value.size
-            )
-            postExpertLog(
-                category = "LOG",
-                title = getString(
-                    R.string.iop_expert_log_notification_received,
-                    activeExpertTestId(),
-                    characteristic.uuid.toString(),
-                    formatCharacteristicValue(characteristic.value),
-                    packetSizeOf(characteristic.value)
-                ),
-                tone = "info"
-            )
-            updateDataTest(characteristic, -1, -1)
-            checkNextTestCase(characteristic, 0)
-            // type 1: CharacteristicRead, 2:CharacteristicWrite, 0:Notify
-        }
-
-        override fun onDescriptorRead(
-            gatt: BluetoothGatt,
-            descriptor: BluetoothGattDescriptor,
-            status: Int
-        ) {
-            super.onDescriptorRead(gatt, descriptor, status)
-            Log.d(TAG, "onDescriptorRead mIndexStartChildrenTest: $mIndexStartChildrenTest")
-            if (descriptor.uuid.toString() == homekit_descriptor.toString()) {
-                val value = ByteArray(2)
-                value[0] = 0xF2.toByte()
-                value[1] = 0xFF.toByte()
-                if (descriptor.value[0] == value[0] && descriptor.value[1] == value[1]) {
-                    Log.i("descriptor", "getValue " + Converters.getHexValue(descriptor.value))
-                }
-            }
-            if (iopPhase3ExtraDescriptor != null) {
-                if (descriptor.uuid.toString() == iopPhase3ExtraDescriptor!!.uuid.toString()) {
-                    Log.d(
-                        "iopPhase3RunTestCaseBonding",
-                        "Descriptor getValue " + Converters.getHexValue(descriptor.value)
-                    )
-                    if (iopPhase3BondingStep < 8) {
-                        iopPhase3RunTestCaseBonding(iopPhase3BondingStep + 1)
-                    }
-                }
-            }
-        }
-
-        override fun onDescriptorWrite(
-            gatt: BluetoothGatt,
-            descriptor: BluetoothGattDescriptor,
-            status: Int
-        ) {
-            super.onDescriptorWrite(gatt, descriptor, status)
-            Log.d(TAG, "onDescriptorWrite status $status")
-            if (mIndexStartChildrenTest <= 17 && isDisabled) {
-                Log.e(TAG, "onDescriptorWrite mIndexStartChildrenTest: $mIndexStartChildrenTest")
-                runChildrenTestCase(mIndexStartChildrenTest)
-            } else if (mEndThroughputNotification) {
-                mEndThroughputNotification = false
-                if (throughputSpeedDialog != null) {
-                    pendingThroughputDescriptorStatus = status
-                    runOnUiThread {
-                        if (!isFinishing && !isDestroyed) {
-                            throughputDialogDoneButton?.isEnabled = true
-                            startThroughputDialogAutoDismissTimer()
-                        } else {
-                            pendingThroughputDescriptorStatus = null
-                            continueIopTestAfterThroughputDescriptorWrite(status)
-                        }
-                    }
-                } else {
-                    runOnUiThread { continueIopTestAfterThroughputDescriptorWrite(status) }
-                }
                 /*} else if (getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_CACHING]
                 .getStatusTest() == Common.IOP3_TC_STATUS_PROCESSING) {
                     iopPhase3RunTestCaseCaching(1) */
-            } else if (getSiliconLabsTestInfo().listItemTest[POSITION_TEST_IOP3_LE_PRIVACY]
-                    .getStatusTest() == Common.IOP3_TC_STATUS_PROCESSING
-            ) {
-                iopPhase3RunTestCaseLEPrivacy(1)
-            } else if (iopPhase3ExtraDescriptor != null) {
-                if (descriptor.uuid.toString() == iopPhase3ExtraDescriptor!!.uuid.toString()) {
-                    if (iopPhase3BondingStep < 8) {
-                        iopPhase3RunTestCaseBonding(iopPhase3BondingStep + 1)
+                } else if (getSiliconLabsTestInfo()
+                        .listItemTest[POSITION_TEST_IOP3_LE_PRIVACY]
+                        .getStatusTest() == Common.IOP3_TC_STATUS_PROCESSING
+                ) {
+                    iopPhase3RunTestCaseLEPrivacy(1)
+                } else if (iopPhase3ExtraDescriptor != null) {
+                    if (descriptor.uuid.toString() == iopPhase3ExtraDescriptor!!.uuid.toString()) {
+                        if (iopPhase3BondingStep < 8) {
+                            iopPhase3RunTestCaseBonding(iopPhase3BondingStep + 1)
+                        }
                     }
+                } else {
+                    Log.d(TAG, "do nothing")
                 }
-            } else {
-                Log.d(TAG, "do nothing")
             }
-        }
 
-        override fun onReliableWriteCompleted(gatt: BluetoothGatt, status: Int) {
-            super.onReliableWriteCompleted(gatt, status)
-            Log.d(TAG, "onReliableWriteCompleted: ")
-        }
-
-        override fun onPhyUpdate(gatt: BluetoothGatt?, txPhy: Int, rxPhy: Int, status: Int) {
-            super.onPhyUpdate(gatt, txPhy, rxPhy, status)
-            currentRxPhy = rxPhy
-        }
-
-        override fun onPhyRead(gatt: BluetoothGatt?, txPhy: Int, rxPhy: Int, status: Int) {
-            super.onPhyRead(gatt, txPhy, rxPhy, status) // TODO read PHY before starting throughput?
-            Log.d(TAG, "read PHY before starting throughput")
-            currentRxPhy = rxPhy
-            Log.d(TAG, "phy : " + currentRxPhy.toString())
-        }
-
-        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
-            super.onMtuChanged(gatt, mtu, status)
-            Log.d(TAG, "onMtuChanged: $mtu")
-            this@IOPTestActivity.mtu = mtu
-            mStartTimeDiscover = System.currentTimeMillis()
-            Log.d(TAG, "setPreferredPhy 1M")
-            mBluetoothGatt?.setPreferredPhy(
-                BluetoothDevice.PHY_LE_1M_MASK,
-                BluetoothDevice.PHY_LE_1M_MASK,
-                BluetoothDevice.PHY_OPTION_NO_PREFERRED
-            )
-            val skipServiceRefreshDuringThroughput =
-                mIndexRunning == POSITION_TEST_IOP3_THROUGHPUT &&
-                    (isThroughputMeterActive || throughputSpeedDialog != null)
-            if (skipServiceRefreshDuringThroughput) {
-                Log.d(TAG, "onMtuChanged during throughput measurement, skipping service refresh")
-            } else if (mIndexRunning == POSITION_TEST_DISCOVER_SERVICE || mIndexRunning == POSITION_TEST_IOP3_THROUGHPUT || mIndexRunning == POSITION_TEST_IOP3_LE_PRIVACY || (mIndexRunning == POSITION_TEST_IOP3_SECURITY && iopPhase3BondingStep > 2)) {
-                mListCharacteristics.clear()
-                characteristicsPhase3Security.clear()
-                characteristicIOPPhase3Control = null
-                refreshServices()
-            } else if ((mIndexRunning == POSITION_TEST_IOP3_OTA_WITHOUT_ACK
-                        || mIndexRunning == POSITION_TEST_IOP3_OTA_ACK)
-                && !otaProcess
+            override fun onReliableWriteCompleted(
+                gatt: BluetoothGatt,
+                status: Int,
             ) {
-                Log.d(TAG, "rediscover OTA")
-                handler?.postDelayed({
+                super.onReliableWriteCompleted(gatt, status)
+                Log.d(TAG, "onReliableWriteCompleted: ")
+            }
+
+            override fun onPhyUpdate(
+                gatt: BluetoothGatt?,
+                txPhy: Int,
+                rxPhy: Int,
+                status: Int,
+            ) {
+                super.onPhyUpdate(gatt, txPhy, rxPhy, status)
+                currentRxPhy = rxPhy
+            }
+
+            override fun onPhyRead(
+                gatt: BluetoothGatt?,
+                txPhy: Int,
+                rxPhy: Int,
+                status: Int,
+            ) {
+                super.onPhyRead(gatt, txPhy, rxPhy, status) // TODO read PHY before starting throughput?
+                Log.d(TAG, "read PHY before starting throughput")
+                currentRxPhy = rxPhy
+                Log.d(TAG, "phy : " + currentRxPhy.toString())
+            }
+
+            override fun onMtuChanged(
+                gatt: BluetoothGatt,
+                mtu: Int,
+                status: Int,
+            ) {
+                super.onMtuChanged(gatt, mtu, status)
+                Log.d(TAG, "onMtuChanged: $mtu")
+                this@IOPTestActivity.mtu = mtu
+                mStartTimeDiscover = System.currentTimeMillis()
+                Log.d(TAG, "setPreferredPhy 1M")
+                mBluetoothGatt?.setPreferredPhy(
+                    BluetoothDevice.PHY_LE_1M_MASK,
+                    BluetoothDevice.PHY_LE_1M_MASK,
+                    BluetoothDevice.PHY_OPTION_NO_PREFERRED,
+                )
+                val skipServiceRefreshDuringThroughput =
+                    mIndexRunning == POSITION_TEST_IOP3_THROUGHPUT &&
+                        (isThroughputMeterActive || throughputSpeedDialog != null)
+                if (skipServiceRefreshDuringThroughput) {
+                    Log.d(TAG, "onMtuChanged during throughput measurement, skipping service refresh")
+                } else if (mIndexRunning == POSITION_TEST_DISCOVER_SERVICE || mIndexRunning == POSITION_TEST_IOP3_THROUGHPUT ||
+                    mIndexRunning == POSITION_TEST_IOP3_LE_PRIVACY ||
+                    (mIndexRunning == POSITION_TEST_IOP3_SECURITY && iopPhase3BondingStep > 2)
+                ) {
                     mListCharacteristics.clear()
                     characteristicsPhase3Security.clear()
                     characteristicIOPPhase3Control = null
                     refreshServices()
-                }, 20000)
-            }
-            if (otaProcess) {
-                mBluetoothGatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                } else if ((
+                        mIndexRunning == POSITION_TEST_IOP3_OTA_WITHOUT_ACK ||
+                            mIndexRunning == POSITION_TEST_IOP3_OTA_ACK
+                    ) &&
+                    !otaProcess
+                ) {
+                    Log.d(TAG, "rediscover OTA")
+                    handler?.postDelayed({
+                        mListCharacteristics.clear()
+                        characteristicsPhase3Security.clear()
+                        characteristicIOPPhase3Control = null
+                        refreshServices()
+                    }, 20000)
+                }
+                if (otaProcess) {
+                    mBluetoothGatt?.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                }
             }
         }
 
-    }
+    private val scanCallback: ScanCallback =
+        object : ScanCallback() {
+            override fun onScanResult(
+                callbackType: Int,
+                result: ScanResult,
+            ) {
+                super.onScanResult(callbackType, result)
+                val device = result.device
+                Timber.d("Device scanned. Name = ${device.name}, address = ${device.address}")
 
-
-    private val scanCallback: ScanCallback = object : ScanCallback() {
-        override fun onScanResult(callbackType: Int, result: ScanResult) {
-            super.onScanResult(callbackType, result)
-            val device = result.device
-            Timber.d("Device scanned. Name = ${device.name}, address = ${device.address}")
-
-            synchronized(lock) {
-                if (readScannerStartTime as Boolean) {
-                    readScannerStartTime = false
-                    mStartTimeScanner = System.currentTimeMillis()
-                    Log.d("scanLeDevice", "startTime: $mStartTimeScanner")
+                synchronized(lock) {
+                    if (readScannerStartTime as Boolean) {
+                        readScannerStartTime = false
+                        mStartTimeScanner = System.currentTimeMillis()
+                        Log.d("scanLeDevice", "startTime: $mStartTimeScanner")
+                    }
                 }
-            }
 
-            when (mIndexRunning) {
-                POSITION_TEST_SCANNER -> {
-                    if (device.name.equals(getSiliconLabsTestInfo().fwName, ignoreCase = true)
-                        && device.address.equals(getSiliconLabsTestInfo().deviceMacAddress,ignoreCase = true)) {
-                        mBluetoothDevice = device
-                        mDeviceAddress = device.address
-                        scanLeDevice(false)
-                        if (device.bondState == BluetoothDevice.BOND_BONDED) {
-                            removeBond(device)
-                            handler?.postDelayed(
-                                {
-                                    finishItemTest(
-                                        POSITION_TEST_SCANNER,
-                                        getSiliconLabsTestInfo().listItemTest[POSITION_TEST_SCANNER]
-                                    )
-                                },
-                                BOND_REMOVE_DELAY_MS
-                            )
+                when (mIndexRunning) {
+                    POSITION_TEST_SCANNER -> {
+                        if (device.name.equals(getSiliconLabsTestInfo().fwName, ignoreCase = true) &&
+                            device.address.equals(getSiliconLabsTestInfo().deviceMacAddress, ignoreCase = true)
+                        ) {
+                            mBluetoothDevice = device
+                            mDeviceAddress = device.address
+                            scanLeDevice(false)
+                            if (device.bondState == BluetoothDevice.BOND_BONDED) {
+                                removeBond(device)
+                                handler?.postDelayed(
+                                    {
+                                        finishItemTest(
+                                            POSITION_TEST_SCANNER,
+                                            getSiliconLabsTestInfo().listItemTest[POSITION_TEST_SCANNER],
+                                        )
+                                    },
+                                    BOND_REMOVE_DELAY_MS,
+                                )
+                            } else {
+                                finishItemTest(
+                                    POSITION_TEST_SCANNER,
+                                    getSiliconLabsTestInfo().listItemTest[POSITION_TEST_SCANNER],
+                                )
+                            }
                         } else {
-                            finishItemTest(
-                                POSITION_TEST_SCANNER,
-                                getSiliconLabsTestInfo().listItemTest[POSITION_TEST_SCANNER]
-                            )
+                            return
                         }
-                    } else return
-                }
+                    }
 
-                POSITION_TEST_IOP3_OTA_ACK,
-                POSITION_TEST_IOP3_OTA_WITHOUT_ACK -> {
-                    if (device.address == mDeviceAddress) {
-                        mBluetoothDevice = device
-                        scanLeDevice(false)
-                        handler?.postDelayed({
+                    POSITION_TEST_IOP3_OTA_ACK,
+                    POSITION_TEST_IOP3_OTA_WITHOUT_ACK,
+                    -> {
+                        if (device.address == mDeviceAddress) {
+                            mBluetoothDevice = device
+                            scanLeDevice(false)
+                            handler?.postDelayed({
+                                connectToDevice(mBluetoothDevice)
+                            }, 15000)
+                        } else {
+                            return
+                        }
+                    }
+
+                    POSITION_TEST_IOP3_LE_PRIVACY,
+                    POSITION_TEST_IOP3_SECURITY,
+                    POSITION_TEST_IOP3_CACHING,
+                    -> {
+                        if (device.address == mDeviceAddress) {
+                            Timber.d("Manufacturer: ${Build.MANUFACTURER}")
+                            mBluetoothDevice = device
+                            scanLeDevice(false)
                             connectToDevice(mBluetoothDevice)
-                        }, 15000)
-                    } else return
-                }
-
-                POSITION_TEST_IOP3_LE_PRIVACY,
-                POSITION_TEST_IOP3_SECURITY,
-                POSITION_TEST_IOP3_CACHING -> {
-                    if (device.address == mDeviceAddress) {
-                        Timber.d("Manufacturer: ${Build.MANUFACTURER}")
-                        mBluetoothDevice = device
-                        scanLeDevice(false)
-                        connectToDevice(mBluetoothDevice)
-                    } else return
+                        } else {
+                            return
+                        }
+                    }
                 }
             }
         }
-    }
 
     interface Listener {
         fun updateUi()
+
         fun scrollViewToPosition(position: Int)
     }
 
@@ -5210,7 +5485,7 @@ class IOPTestActivity : AppCompatActivity() {
         private const val POSITION_TEST_DISCOVER_SERVICE = 2
         private const val POSITION_TEST_SERVICE = 3
 
-        /* Add IoP Test for P3 */
+        // Add IoP Test for P3
         private const val POSITION_TEST_IOP3_THROUGHPUT = 6
         private const val POSITION_TEST_IOP3_SECURITY = 7
         private const val POSITION_TEST_IOP3_CACHING = 9
@@ -5219,18 +5494,25 @@ class IOPTestActivity : AppCompatActivity() {
         private const val POSITION_TEST_IOP3_OTA_WITHOUT_ACK = 5
 
         private const val SCAN_PERIOD: Long = 20000
+
         /** Delay after [BluetoothDevice.removeBond] before continuing the test so bond clears. */
         private const val BOND_REMOVE_DELAY_MS = 3000L
+
         /** Wait for the GATT link to stabilize after pairing before starting service discovery. */
         private const val BOND_COMPLETE_DISCOVERY_DELAY_MS = 3500L
+
         /** Back-off between bonded service-discovery retries when the link is not ready yet. */
         private const val BOND_DISCOVERY_RETRY_STEP_MS = 800L
+
         /** Extra delay before reconnecting after bond removal. */
         private const val BOND_RECONNECT_EXTRA_DELAY_MS = 1000L
+
         /** Max wait for firmware to disconnect after security control 0x02/0x03 before forcing it. */
         private const val SECURITY_FIRMWARE_DISCONNECT_TIMEOUT_MS = 8000L
+
         /** IOP Phase-3 control characteristic security byte for authentication sub-test. */
         private const val IOP_SECURITY_CONTROL_AUTHENTICATION = 2
+
         /** IOP Phase-3 control characteristic security byte for bonding sub-test. */
         private const val IOP_SECURITY_CONTROL_BONDING = 3
         private const val CONNECTION_PERIOD: Long = 10000

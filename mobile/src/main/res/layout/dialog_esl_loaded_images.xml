@@ -47,7 +47,7 @@
             android:layout_marginHorizontal="@dimen/dialog_margin_horizontal"
             android:fontFamily="@font/stolzl_regular"
             android:textColor="#939393"
-            android:textSize="12sp"
+            android:textSize="@dimen/text_size_S"
             tools:text="@string/dialog_loaded_images_note" />
 
         <TextView
@@ -74,7 +74,7 @@
 
         <androidx.appcompat.widget.AppCompatCheckBox
             android:fontFamily="@font/stolzl_regular"
-            android:textSize="12sp"
+            android:textSize="@dimen/text_size_S"
             android:textColor="@color/silabs_primary_text"
             android:id="@+id/cb_display_after_upload"
             android:layout_width="match_parent"
@@ -89,22 +89,215 @@
             tools:visibility="visible" />
 
         <LinearLayout
+            android:id="@+id/esl_timed_display_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/dialog_margin_horizontal"
+            android:layout_marginTop="@dimen/space_SM"
+            android:orientation="vertical"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/esl_display_schedule_toggle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/esl_display_schedule_toggle_bg"
+                android:padding="4dp"
+                app:checkedButton="@+id/btn_esl_display_schedule_now"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_esl_display_schedule_now"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/stolzl_regular"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/esl_schedule_led_now"
+                    android:textAllCaps="false"
+                    android:textColor="@color/silabs_primary_text"
+                    android:textSize="@dimen/text_size_S"
+                    app:backgroundTint="@color/esl_display_schedule_segment_tint"
+                    app:cornerRadius="8dp"
+                    app:rippleColor="@android:color/transparent" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_esl_display_schedule_delay"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/stolzl_regular"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/esl_display_schedule_delay"
+                    android:textAllCaps="false"
+                    android:textColor="@color/silabs_primary_text"
+                    android:textSize="@dimen/text_size_S"
+                    app:backgroundTint="@color/esl_display_schedule_segment_tint"
+                    app:cornerRadius="8dp"
+                    app:rippleColor="@android:color/transparent" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_esl_display_schedule_at_time"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/stolzl_regular"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/esl_display_schedule_at_time"
+                    android:textAllCaps="false"
+                    android:textColor="@color/silabs_primary_text"
+                    android:textSize="@dimen/text_size_S"
+                    app:backgroundTint="@color/esl_display_schedule_segment_tint"
+                    app:cornerRadius="8dp"
+                    app:rippleColor="@android:color/transparent" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/esl_display_delay_chips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:visibility="gone"
+                app:checkedButton="@+id/btn_esl_display_delay_10s"
+                app:selectionRequired="true"
+                app:singleSelection="true"
+                tools:visibility="visible">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_esl_display_delay_5s"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/stolzl_regular"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/esl_led_delay_5s"
+                    android:textAllCaps="false"
+                    android:textSize="@dimen/text_size_S" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_esl_display_delay_10s"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/stolzl_regular"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/esl_led_delay_10s"
+                    android:textAllCaps="false"
+                    android:textSize="@dimen/text_size_S" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_esl_display_delay_30s"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/stolzl_regular"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/esl_led_delay_30s"
+                    android:textAllCaps="false"
+                    android:textSize="@dimen/text_size_S" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_esl_display_delay_1m"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/stolzl_regular"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/esl_led_delay_1m"
+                    android:textAllCaps="false"
+                    android:textSize="@dimen/text_size_S" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_esl_display_delay_5m"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/stolzl_regular"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:text="@string/esl_led_delay_5m"
+                    android:textAllCaps="false"
+                    android:textSize="@dimen/text_size_S" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/tv_esl_display_at_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/matter_oven_unbind_outline"
+                android:fontFamily="@font/stolzl_regular"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="8dp"
+                android:textColor="@color/silabs_redtheme_primary_color"
+                android:textSize="@dimen/text_size_S"
+                android:visibility="gone"
+                tools:text="12:32"
+                tools:visibility="visible" />
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/tv_esl_timed_display_hint"
+                style="@style/dialog_text_note"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/esl_display_schedule_help"
+                android:textColor="#939393" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="@dimen/dialog_margin_horizontal"
             android:layout_marginTop="@dimen/dialog_button_margin_top"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_cancel"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginEnd="@dimen/dialog_margin_between_buttons"
                 android:layout_weight="1"
                 android:fontFamily="@font/stolzl_medium"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minHeight="48dp"
                 android:paddingStart="8dp"
                 android:paddingEnd="8dp"
                 android:text="@string/button_cancel"
@@ -121,13 +314,15 @@
                 android:id="@+id/btn_positive_action"
                 style="@style/Widget.MaterialComponents.Button"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:fontFamily="@font/stolzl_medium"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
+                android:maxLines="1"
+                android:minHeight="48dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
                 android:textAllCaps="false"
                 android:textColor="@color/white"
                 android:textSize="@dimen/dialog_button_text_size"

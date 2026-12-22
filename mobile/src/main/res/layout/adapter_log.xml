@@ -14,20 +14,43 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fontFamily="@font/stolzl_medium"
-        android:layout_gravity="center"
+        android:layout_gravity="top"
         android:layout_marginEnd="16dp"
+        android:minWidth="88dp"
         android:textStyle="bold"
         android:text="@string/log_example_time"
         android:textColor="@color/silabs_primary_text"
         android:textSize="@dimen/text_size_SM" />
 
-    <TextView
-        android:id="@+id/tv_log_info"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:fontFamily="@font/stolzl_regular"
-        android:text="@string/log_example_text"
-        android:textColor="@color/silabs_primary_text"
-        android:textSize="@dimen/log_info_text_size" />
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/tv_log_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/stolzl_medium"
+            android:textStyle="bold"
+            android:text="@string/log_example_text"
+            android:textColor="@color/silabs_primary_text"
+            android:textSize="@dimen/log_info_text_size" />
+
+        <TextView
+            android:id="@+id/tv_log_details"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="@font/stolzl_regular"
+            android:lineSpacingExtra="2dp"
+            android:textColor="@color/silabs_dark_gray_text"
+            android:textSize="@dimen/log_info_text_size"
+            android:visibility="gone"
+            tools:text="Triggered by: App"
+            tools:visibility="visible" />
+
+    </LinearLayout>
 
 </LinearLayout>

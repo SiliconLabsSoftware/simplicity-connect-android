@@ -14,22 +14,25 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.provider.Settings
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
+import androidx.activity.OnBackPressedCallback
 import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresPermission
+import androidx.appcompat.app.AlertDialog
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.asFlow
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.github.mikephil.charting.components.XAxis
@@ -37,10 +40,18 @@ import com.github.mikephil.charting.data.Entry
 import com.github.mikephil.charting.data.LineData
 import com.github.mikephil.charting.data.LineDataSet
 import com.github.mikephil.charting.formatter.IAxisValueFormatter
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.base.activities.BaseDemoActivity
 import com.siliconlabs.bledemo.bluetooth.ble.TimeoutGattCallback
 import com.siliconlabs.bledemo.databinding.ActivityChannelSoundMainLayoutBinding
+import com.siliconlabs.bledemo.databinding.DialogInfoOkCancelBinding
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogDemoTypes
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogGattRequestLogger
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogCoordinator
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogHost
+import com.siliconlabs.bledemo.features.activity_log.ui.LogFragment
 import com.siliconlabs.bledemo.features.demo.channel_sounding.fragments.ChannelSoundingConfigureFragment
 import com.siliconlabs.bledemo.features.demo.channel_sounding.models.KalmanFilterConfig
 import com.siliconlabs.bledemo.features.demo.channel_sounding.utils.ChannelSoundingConfigureParameters
@@ -50,24 +61,31 @@ import com.siliconlabs.bledemo.features.demo.channel_sounding.viewmodels.Channel
 import com.siliconlabs.bledemo.features.demo.channel_sounding.viewmodels.SharedViewModel
 import com.siliconlabs.bledemo.features.demo.channel_sounding.views.DistanceChartMarkerView
 import com.siliconlabs.bledemo.features.demo.matter_demo.utils.CustomProgressDialog
+import com.siliconlabs.bledemo.home_screen.activities.MainActivity
 import com.siliconlabs.bledemo.utils.AppUtil
 import com.siliconlabs.bledemo.utils.CustomToastManager
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
-import androidx.lifecycle.asFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import java.text.DecimalFormat
 import java.util.Locale
+import java.util.UUID
+import javax.inject.Inject
 
+@AndroidEntryPoint
 @RequiresApi(Build.VERSION_CODES.BAKLAVA)
-class ChannelSoundingActivity : BaseDemoActivity(),
-    ChannelSoundingConfigureFragment.CallBackHandler {
+class ChannelSoundingActivity :
+    BaseDemoActivity(),
+    ChannelSoundingConfigureFragment.CallBackHandler,
+    ActivityLogHost {
     private lateinit var binding: ActivityChannelSoundMainLayoutBinding
     private val processor = GattProcessor()
     private lateinit var viewModelBle: ChannelSoundingBleConnectViewModel
@@ -95,10 +113,57 @@ class ChannelSoundingActivity : BaseDemoActivity(),
     private var stoppedDueToStallMaxRetries = false // Avoid duplicate toast when stall dialog shown
 
     // Add this with other state variables (around line 91-96)
-    private var stallDialogCount = 0  // Track how many times stall dialog shown
+    private var stallDialogCount = 0 // Track how many times stall dialog shown
     private val MAX_STALL_RETRIES = 2 // Show reconnect dialog twice, then give up
+
     // Marker view for showing spike/smoothing annotations on the distance chart
     private var distanceChartMarkerView: DistanceChartMarkerView? = null
+
+    @Inject lateinit var activityLogRepository: ActivityLogRepository
+
+    @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+
+    @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
+
+    private var currentSessionId: String? = null
+    private var sessionStartTime: Long = 0L
+    private var sessionArchived = false
+    private var isLogVisible = false
+    private var pendingArchiveEndReason: String? = null
+    private var exitingToDemos = false
+    private var serviceHasBeenSet = false
+    private var lastDistanceLogAtMs = 0L
+    private var lastLoggedKalmanEnabled: Boolean? = null
+    private var hasLoggedBondingStarted = false
+
+    private val gattExitHelper by lazy {
+        demoGattExitHelper(
+            scope = lifecycleScope,
+            isExitingOrFinishing = { exitingToDemos || isFinishing },
+            onExitToDemos = { onDisconnectedExitToDemos() },
+            onPrepareForDisconnect = { disconnectGatt ->
+                if (::viewModelDM.isInitialized) {
+                    viewModelDM.channelSoundingStop()
+                }
+                stallMonitorJob?.cancel()
+                stallMonitorJob = null
+                highConfidenceGraceWindowJob?.cancel()
+                highConfidenceGraceWindowJob = null
+                poorSignalJob?.cancel()
+                poorSignalJob = null
+                try {
+                    disconnectGatt
+                        .getService(ChannelSoundingConstant.OOB_SERVICE)
+                        ?.getCharacteristic(ChannelSoundingConstant.OOB_PSM_CHARACTERISTICS)
+                        ?.let { characteristic ->
+                            disconnectGatt.setCharacteristicNotification(characteristic, false)
+                        }
+                } catch (_: Exception) {
+                    // Best-effort.
+                }
+            },
+        )
+    }
 
     // Chart display options (controlled by checkboxes, both disabled by default)
     private var showRawDistance = false
@@ -130,6 +195,235 @@ class ChannelSoundingActivity : BaseDemoActivity(),
             title = getString(R.string.channel_sounding_screen_name)
         }
         initViews()
+        setupBackNavigation()
+        findViewById<View>(R.id.showLogs).setOnClickListener { showActivityLog() }
+        refreshLogsButtonVisibility()
+    }
+
+    private fun refreshLogsButtonVisibility() {
+        findViewById<View>(R.id.showLogs).visibility = if (isLogVisible) View.GONE else View.VISIBLE
+        invalidateOptionsMenu()
+    }
+
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isLogVisible) {
+                        activityLogCoordinator.hideLogFragment(
+                            this@ChannelSoundingActivity,
+                            binding.logFragmentContainer,
+                            this@ChannelSoundingActivity,
+                        )
+                        return
+                    }
+                    if (supportFragmentManager.backStackEntryCount > 0) {
+                        supportFragmentManager.popBackStack()
+                        binding.configureContainer.visibility = View.GONE
+                        binding.channelSoundingActivityContainer.visibility = View.VISIBLE
+                        showConfigureIcon()
+                    } else {
+                        exitDemo()
+                    }
+                }
+            },
+        )
+    }
+
+    private fun exitDemo() {
+        gattExitHelper.beginUserExit(sessionArchived) {
+            finish()
+        }
+    }
+
+    private fun resolveLogDeviceAddress(): String? = connectionAddress ?: targetedDevice?.address ?: gatt?.device?.address
+
+    private fun showActivityLog() {
+        activityLogCoordinator.showLogFragment(
+            activity = this,
+            containerId = R.id.log_fragment_container,
+            containerView = binding.logFragmentContainer,
+            deviceAddress = resolveLogDeviceAddress(),
+            host = this,
+        )
+    }
+
+    override fun onLogFragmentShown() {
+        isLogVisible = true
+        binding.demoContentContainer.visibility = View.GONE
+        binding.logFragmentContainer.visibility = View.VISIBLE
+        supportActionBar?.title = getString(R.string.activity_log)
+        refreshLogsButtonVisibility()
+    }
+
+    override fun onLogFragmentHidden() {
+        isLogVisible = false
+        binding.logFragmentContainer.visibility = View.GONE
+        binding.demoContentContainer.visibility = View.VISIBLE
+        supportActionBar?.title = getString(R.string.channel_sounding_screen_name)
+        refreshLogsButtonVisibility()
+        (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+            ?.refreshConnectionState()
+    }
+
+    override fun getLiveLogDeviceAddress(): String? = resolveLogDeviceAddress()
+
+    override fun isLogHostDeviceConnected(): Boolean =
+        service?.isGattConnected(resolveLogDeviceAddress()) == true || checkBleConnectionState()
+
+    override fun onDisconnectedExitToDemos() {
+        exitToDemosAfterDisconnect()
+    }
+
+    override fun onLiveActivityLogCleared() {
+        if (!isLogVisible) return
+        val address = resolveLogDeviceAddress() ?: return
+        if (isLogHostDeviceConnected()) {
+            val now = System.currentTimeMillis()
+            activityLogRepository.addDemoStartedEntry(address, now)
+            activityLogRepository.addConnectedEntry(
+                address,
+                now + CONNECTED_LOG_OFFSET_MS,
+                gatt?.device?.name ?: targetedDevice?.name ?: getString(R.string.unknown),
+            )
+        } else {
+            activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
+        }
+        (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+            ?.refreshConnectionState()
+    }
+
+    private fun exitToDemosAfterDisconnect() {
+        if (exitingToDemos || isFinishing) return
+        exitingToDemos = true
+        lifecycleScope.launch {
+            archiveSessionIfNeeded(String.format(END_REASON_DISCONNECT, 0))
+            gattExitHelper.releaseGatt()
+            navigateToMainActivityDemos()
+        }
+    }
+
+    private fun navigateToMainActivityDemos() {
+        if (isFinishing) return
+        val intent = Intent(this, MainActivity::class.java)
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        startActivity(intent)
+        finish()
+    }
+
+    private suspend fun archiveSessionIfNeeded(endReason: String) {
+        if (sessionArchived) return
+        val sessionId = currentSessionId ?: return
+        val address = resolveLogDeviceAddress() ?: return
+        activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
+        val session =
+            activityLogRepository.buildArchiveSession(
+                id = sessionId,
+                demoType = ActivityLogDemoTypes.CHANNEL_SOUNDING_INITIATOR,
+                demoName = getString(R.string.activity_log_channel_sounding_archive_name_initiator),
+                deviceName = gatt?.device?.name ?: targetedDevice?.name ?: getString(R.string.unknown),
+                deviceAddress = address,
+                startedAt = sessionStartTime,
+                endedAt = System.currentTimeMillis(),
+                endReason = endReason,
+                lifecycleStopInfo = getString(R.string.activity_log_session_ended, endReason),
+            )
+        activityLogCoordinator.finalizeDemoSession(session)
+        sessionArchived = true
+    }
+
+    private fun demoStoppedDescription(): String {
+        val deviceLabel =
+            gatt?.device?.name ?: targetedDevice?.name
+                ?: getString(R.string.activity_log_channel_sounding_archive_name_initiator)
+        return getString(R.string.activity_log_demo_stopped_description, deviceLabel)
+    }
+
+    private fun onDemoDisconnected(status: Int) {
+        if (sessionArchived || isFinishing || exitingToDemos) return
+
+        if (gattExitHelper.onConnectionDisconnected()) return
+
+        resolveLogDeviceAddress()?.let { address ->
+            activityLogRepository.addDemoStoppedEntry(address, demoStoppedDescription())
+        }
+
+        val endReason = pendingArchiveEndReason
+        if (endReason != null) {
+            pendingArchiveEndReason = null
+            lifecycleScope.launch {
+                archiveSessionIfNeeded(endReason)
+                gattExitHelper.releaseGatt()
+                finish()
+            }
+            return
+        }
+
+        handleUnexpectedDisconnect(status)
+    }
+
+    private fun handleUnexpectedDisconnect(status: Int) {
+        if (sessionArchived || isFinishing || exitingToDemos) return
+        if (isLogVisible) {
+            (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+                ?.refreshConnectionState()
+        } else {
+            showConnectionLostDialogWithLogOption(status)
+        }
+    }
+
+    private fun showConnectionLostDialogWithLogOption(status: Int) {
+        runOnUiThread {
+            if (isFinishing) return@runOnUiThread
+
+            val deviceLabel = gatt?.device?.name ?: targetedDevice?.name ?: getString(R.string.unknown)
+            val dialogBinding = DialogInfoOkCancelBinding.inflate(layoutInflater)
+            dialogBinding.tvDialogTitle.setText(R.string.status_connection_lost)
+            dialogBinding.tvDialogContent.text =
+                getString(R.string.status_connection_lost_long, deviceLabel)
+            dialogBinding.cbDontShowAgain.visibility = View.GONE
+            dialogBinding.btnOk.visibility = View.GONE
+            dialogBinding.btnCancel.setText(R.string.return_to_demos)
+            dialogBinding.btnOk.setText(R.string.view_activity_log)
+
+            val dialog =
+                AlertDialog
+                    .Builder(this)
+                    .setView(dialogBinding.root)
+                    .setCancelable(false)
+                    .create()
+
+            dialogBinding.btnOk.setOnClickListener {
+                dialog.dismiss()
+                showActivityLog()
+                (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+                    ?.refreshConnectionState()
+            }
+            dialogBinding.btnCancel.setOnClickListener {
+                dialog.dismiss()
+                exitingToDemos = true
+                lifecycleScope.launch {
+                    archiveSessionIfNeeded(String.format(END_REASON_DISCONNECT, status))
+                    gattExitHelper.releaseGatt()
+                    navigateToMainActivityDemos()
+                }
+            }
+
+            dialog.show()
+            dialog.window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setLayout(
+                    (resources.displayMetrics.widthPixels * 0.85f).toInt(),
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                setDimAmount(0.55f)
+            }
+        }
+    }
+
+    private fun logIfAddressAvailable(block: (String) -> Unit) {
+        resolveLogDeviceAddress()?.let(block)
     }
 
     private fun openConfigureScreen() {
@@ -161,41 +455,36 @@ class ChannelSoundingActivity : BaseDemoActivity(),
     }
 
     private fun showFragment(
-        fragment: Fragment, tag: String? = null,
+        fragment: Fragment,
+        tag: String? = null,
     ) {
         val fManager = supportFragmentManager
         val fTransaction = fManager.beginTransaction()
 
-        fTransaction.replace(binding.configureContainer.id, fragment, tag)
+        fTransaction
+            .replace(binding.configureContainer.id, fragment, tag)
             .addToBackStack(null)
             .commit()
-
     }
 
-
-
-
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
+        if (isLogVisible) {
+            this.menu = null
+            return false
+        }
         menuInflater.inflate(R.menu.menu_channel_sounding, menu)
         this.menu = menu
         menu?.findItem(R.id.menu_configure)?.icon?.mutate()?.setTint(
-            ContextCompat.getColor(this, R.color.silabs_white)
+            ContextCompat.getColor(this, R.color.silabs_white),
         )
         updateMenuTitle()
         return true
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
+    override fun onOptionsItemSelected(item: MenuItem): Boolean =
+        when (item.itemId) {
             android.R.id.home -> {
-                if (this.supportFragmentManager.backStackEntryCount > 0) {
-                    this.supportFragmentManager.popBackStack()
-                    binding.configureContainer.visibility = android.view.View.GONE
-                    binding.channelSoundingActivityContainer.visibility = android.view.View.VISIBLE
-                    return true
-                } else {
-                    this.finish()
-                }
+                onBackPressedDispatcher.onBackPressed()
                 true
             }
 
@@ -209,19 +498,21 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                 true
             }
 
-            else -> super.onOptionsItemSelected(item)
+            else -> {
+                super.onOptionsItemSelected(item)
+            }
         }
-    }
 
     @SuppressLint("NewApi")
     private fun handleStartStopMenuClick() {
         val currentSessionState = viewModelDM.getSessionState().value
         val currentMeasurementState = viewModelDM.getMeasurementState().value
         Timber.tag(TAG).d("CS handleStartStopMenuClick: sessionState=$currentSessionState, measurementState=$currentMeasurementState")
-        
+
         // Prevent action if already in transition state
         if (currentSessionState == ChannelSoundingConstant.RangeSessionState.STARTING ||
-            currentSessionState == ChannelSoundingConstant.RangeSessionState.STOPPING) {
+            currentSessionState == ChannelSoundingConstant.RangeSessionState.STOPPING
+        ) {
             Timber.tag(TAG).w("CS Ignoring start/stop click - already transitioning: $currentSessionState")
             CustomToastManager.show(this, "Please wait...", 1000)
             return
@@ -230,28 +521,23 @@ class ChannelSoundingActivity : BaseDemoActivity(),
         // === SIMPLE PAUSE/RESUME LOGIC ===
         // Click START (when paused/idle) -> measurements start/resume, menu shows "Stop"
         // Click STOP (when running) -> measurements pause, menu shows "Start"
-        
+
         when (currentMeasurementState) {
             // Currently RUNNING -> PAUSE measurements
             ChannelSoundingConstant.MeasurementState.RUNNING -> {
                 Timber.tag(TAG).d("CS User clicked STOP - pausing measurements, session stays alive")
-                
-                // Pause measurements instead of stopping the session
-                // Session remains active, only callback processing is paused
-                // Kalman filter state is preserved for seamless resume
                 viewModelDM.pauseMeasurements()
+                logIfAddressAvailable { activityLogRepository.addChannelSoundingMeasurementsPausedEntry(it) }
                 updateMenuTitle()
             }
-            
-            // Currently PAUSED -> RESUME measurements
+
             ChannelSoundingConstant.MeasurementState.PAUSED -> {
                 Timber.tag(TAG).d("CS User clicked START - resuming measurements, session stays alive")
-                
-                // Resume measurements without reinitializing session or Kalman filter
                 viewModelDM.resumeMeasurements()
+                logIfAddressAvailable { activityLogRepository.addChannelSoundingMeasurementsResumedEntry(it) }
                 updateMenuTitle()
             }
-            
+
             // Currently IDLE (session stopped) -> START fresh
             ChannelSoundingConstant.MeasurementState.IDLE -> {
                 Timber.tag(TAG).d("CS User clicked START - starting fresh measurement session")
@@ -269,7 +555,7 @@ class ChannelSoundingActivity : BaseDemoActivity(),
             val measurementState = viewModelDM.getMeasurementState().value
             val menuItem = menu?.findItem(R.id.menu_start_stop)
             Timber.tag(TAG).d("CS updateMenuTitle: measurementState=$measurementState")
-            
+
             // Menu title logic based on measurement state:
             // - Measurements RUNNING -> Show "Stop"
             // - Measurements PAUSED or IDLE -> Show "Start"
@@ -278,8 +564,10 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                     // Measurements active - show "Stop"
                     setMenuItemTitleWithWhiteColor(menuItem, getString(R.string.channel_sounding_menu_stop))
                 }
+
                 ChannelSoundingConstant.MeasurementState.PAUSED,
-                ChannelSoundingConstant.MeasurementState.IDLE -> {
+                ChannelSoundingConstant.MeasurementState.IDLE,
+                -> {
                     // Measurements paused or not started - show "Start"
                     setMenuItemTitleWithWhiteColor(menuItem, getString(R.string.channel_sounding_menu_start))
                 }
@@ -287,42 +575,59 @@ class ChannelSoundingActivity : BaseDemoActivity(),
         }
     }
 
-    private fun setMenuItemTitleWithWhiteColor(menuItem: MenuItem?, title: String) {
+    private fun setMenuItemTitleWithWhiteColor(
+        menuItem: MenuItem?,
+        title: String,
+    ) {
         menuItem?.let {
             val spannableString = android.text.SpannableString(title)
             spannableString.setSpan(
                 android.text.style.ForegroundColorSpan(
-                    ContextCompat.getColor(this, R.color.silabs_white)
+                    ContextCompat.getColor(this, R.color.silabs_white),
                 ),
                 0,
                 spannableString.length,
-                android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+                android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
             )
             it.title = spannableString
         }
     }
 
-
     @RequiresPermission(permission.BLUETOOTH_CONNECT)
     override fun onBluetoothServiceBound() {
+        serviceHasBeenSet = true
+        currentSessionId = UUID.randomUUID().toString()
+        sessionStartTime = System.currentTimeMillis()
+        sessionArchived = false
+        pendingArchiveEndReason = null
+        exitingToDemos = false
+        gattExitHelper.reset()
+        activityLogCoordinator.attachBluetoothService(service)
 
         service?.registerGattCallback(processor)
         service?.getActiveConnections()?.let { connDev ->
             if (connDev.isNotEmpty()) {
-                val dev = connDev[0].connection.gatt
-
-                deviceInfo(gatt)
-                gatt = dev
+                val devGatt = connDev[0].connection.gatt ?: return@let
+                connectionAddress = devGatt.device.address
+                deviceInfo(devGatt)
+                gatt = devGatt
+                resolveLogDeviceAddress()?.let { address ->
+                    activityLogRepository.clearLiveLogs(address)
+                    activityLogRepository.addDemoStartedEntry(address, sessionStartTime)
+                    activityLogRepository.addConnectedEntry(
+                        address,
+                        sessionStartTime + CONNECTED_LOG_OFFSET_MS,
+                        devGatt.device.name ?: getString(R.string.unknown),
+                    )
+                }
                 lifecycleScope.launch {
                     gatt?.discoverServices()
                 }
                 service?.refreshGattServices(service?.connectedGatt)
-
             } else {
                 Timber.tag(TAG).e("No active connections found.")
             }
         } ?: Timber.tag(TAG).e("Service is null or has no active connections.")
-
     }
 
     @SuppressLint("SetTextI18n")
@@ -334,7 +639,7 @@ class ChannelSoundingActivity : BaseDemoActivity(),
         registerReceiver()
         ChannelSoundingConfigureParameters.resetInstance(
             this,
-            false
+            false,
         )
         // Reset frequency and duration to default values
         ChannelSoundingConfigureFragment.saveFrequency(this, HIGH_FREQUENCY)
@@ -346,7 +651,7 @@ class ChannelSoundingActivity : BaseDemoActivity(),
         viewModelBle =
             ViewModelProvider(
                 this,
-                ChannelSoundingBleConnectViewModel.Factory(application)
+                ChannelSoundingBleConnectViewModel.Factory(application),
             )[ChannelSoundingBleConnectViewModel::class.java]
 
         viewModelBle.getGattState().observe(this) { gattSate ->
@@ -355,7 +660,7 @@ class ChannelSoundingActivity : BaseDemoActivity(),
         viewModelDM =
             ViewModelProvider(
                 this,
-                ChannelSoundingDistanceMeasurementViewModel.Factory(this, viewModelBle)
+                ChannelSoundingDistanceMeasurementViewModel.Factory(this, viewModelBle),
             )[ChannelSoundingDistanceMeasurementViewModel::class.java]
 
         // Initialize Kalman filter state from saved preferences (KalmanFilterConfig is the single source of truth)
@@ -398,12 +703,12 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                 viewModelDM.setTargetDevice(device)
                 targetedDevice = device
 
-
                 // Only auto-start if not already starting/started and device is not null
                 if (device != null) {
                     val currentState = viewModelDM.getSessionState().value
                     if (currentState == ChannelSoundingConstant.RangeSessionState.STOPPED ||
-                        currentState == ChannelSoundingConstant.RangeSessionState.STOPPING) {
+                        currentState == ChannelSoundingConstant.RangeSessionState.STOPPING
+                    ) {
                         freqInfo =
                             ChannelSoundingConfigureFragment.getFrequency(this@ChannelSoundingActivity)
                                 ?: HIGH_FREQUENCY
@@ -431,10 +736,11 @@ class ChannelSoundingActivity : BaseDemoActivity(),
             viewModelShared.message.value = null
 
             // Get new frequency and duration from saved preferences
-            val newFrequency = ChannelSoundingConfigureFragment.getFrequency(this@ChannelSoundingActivity)
-                ?: HIGH_FREQUENCY
+            val newFrequency =
+                ChannelSoundingConfigureFragment.getFrequency(this@ChannelSoundingActivity)
+                    ?: HIGH_FREQUENCY
             val newDuration = ChannelSoundingConfigureFragment.getDuration(this)?.toInt() ?: 0
-            
+
             showConfigureIcon()
             binding.configureContainer.visibility = android.view.View.GONE
             binding.channelSoundingActivityContainer.visibility = android.view.View.VISIBLE
@@ -448,20 +754,34 @@ class ChannelSoundingActivity : BaseDemoActivity(),
             if (isFilterOnlyChange) {
                 // Filter-only change: Kalman filter is already applied in ConfigureFragment
                 // No session restart needed - measurements will immediately use new filter settings
-                Timber.tag(TAG).d("CS Filter-only change detected - no session restart needed, filter applied immediately (freq=$newFrequency, duration=$newDuration)")
+                Timber
+                    .tag(
+                        TAG,
+                    ).d(
+                        "CS Filter-only change detected - no session restart needed, filter applied immediately (freq=$newFrequency, duration=$newDuration)",
+                    )
                 // No action needed - filter is already active, session continues uninterrupted
                 return@observe
             }
 
             // Frequency or duration changed - session restart is required
-            Timber.tag(TAG).d("CS Frequency/duration changed (freq: $lastAppliedFrequency->$newFrequency, duration: $lastAppliedDuration->$newDuration) - session restart required")
+            Timber
+                .tag(
+                    TAG,
+                ).d(
+                    "CS Frequency/duration changed (freq: $lastAppliedFrequency->$newFrequency, duration: $lastAppliedDuration->$newDuration) - session restart required",
+                )
             freqInfo = newFrequency
             durationInfo = newDuration
+            logIfAddressAvailable {
+                activityLogRepository.addChannelSoundingConfigUpdatedEntry(it, newFrequency, newDuration)
+            }
 
             // Check if session is currently running
             val currentState = viewModelDM.getSessionState().value
             if (currentState == ChannelSoundingConstant.RangeSessionState.STARTED ||
-                currentState == ChannelSoundingConstant.RangeSessionState.STARTING) {
+                currentState == ChannelSoundingConstant.RangeSessionState.STARTING
+            ) {
                 // Session is running, stop it and mark for pending restart
                 Timber.tag(TAG).d("CS Session running, stopping and scheduling restart")
                 isManualStop = true // Stop triggered by config change
@@ -477,7 +797,6 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                     viewModelDM.channelSoundingStart(TECHNOLOGY, freqInfo, durationInfo)
                 }
             }
-
         }
 
         // Observe measurement state changes to update menu (RUNNING <-> PAUSED)
@@ -498,15 +817,23 @@ class ChannelSoundingActivity : BaseDemoActivity(),
             if (state == ChannelSoundingConstant.RangeSessionState.STARTED) {
                 measurementStartTime = System.currentTimeMillis()
                 lastMeasurementTime = measurementStartTime
-                pendingRestart = false // Clear pending restart since session started
+                pendingRestart = false
                 lastHighConfidenceTimestamp = 0L
                 showedWaitingToastInCurrentWindow = false
-                
+                logIfAddressAvailable {
+                    activityLogRepository.addChannelSoundingSessionStartedEntry(
+                        it,
+                        TECHNOLOGY,
+                        freqInfo,
+                        durationInfo,
+                    )
+                }
+
                 // Track applied frequency/duration for filter-only change detection
                 lastAppliedFrequency = freqInfo
                 lastAppliedDuration = durationInfo
                 Timber.tag(TAG).d("CS Session started - tracking freq=$lastAppliedFrequency, duration=$lastAppliedDuration")
-                
+
                 // Cancel any existing stall monitor before starting a new one
                 stallMonitorJob?.cancel()
                 // Start monitoring for measurement stall
@@ -514,6 +841,9 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                 // Start HIGH-confidence grace window monitor (10s without HIGH → dialog + restart)
                 startHighConfidenceGraceWindowMonitor()
             } else if (state == ChannelSoundingConstant.RangeSessionState.STOPPED) {
+                logIfAddressAvailable {
+                    activityLogRepository.addChannelSoundingSessionStoppedEntry(it, isManualStop)
+                }
                 // Cancel stall monitor and poor-signal timer when session stops
                 stallMonitorJob?.cancel()
                 stallMonitorJob = null
@@ -549,7 +879,7 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                     CustomToastManager.show(
                         this@ChannelSoundingActivity,
                         getString(R.string.channel_sounding_stopped_collecting),
-                        3000
+                        3000,
                     )
                 }
                 stoppedDueToStallMaxRetries = false
@@ -573,20 +903,27 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                         lastHighConfidenceTimestamp = currentTime
                         showedWaitingToastInCurrentWindow = false
                     }
-                    Timber.tag(TAG).v("CS Heartbeat: confidence=%s, distance=%.3f m",
-                        when(heartbeat.confidence) { 0 -> "LOW"; 1 -> "MEDIUM"; 2 -> "HIGH"; else -> "UNKNOWN" },
-                        heartbeat.rawDistance)
+                    Timber.tag(TAG).v(
+                        "CS Heartbeat: confidence=%s, distance=%.3f m",
+                        when (heartbeat.confidence) {
+                            0 -> "LOW"
+                            1 -> "MEDIUM"
+                            2 -> "HIGH"
+                            else -> "UNKNOWN"
+                        },
+                        heartbeat.rawDistance,
+                    )
                 }
             }
         }
-        
+
         // Observe HIGH confidence distance results for UI updates
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModelDM.getDistanceResult().collect { distance ->
                     val confidence = distance.confidence
 
-                    if(confidence > 0){
+                    if (confidence > 0) {
                         // Track last HIGH confidence for grace-window; clear waiting-toast flag on recovery
                         if (confidence == CONFIDENCE_VALUE_HIGH) {
                             lastHighConfidenceTimestamp = System.currentTimeMillis()
@@ -604,12 +941,12 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                         binding.distanceResult.setTextColor(
                             ContextCompat.getColor(
                                 this@ChannelSoundingActivity,
-                                R.color.silabs_white
-                            )
+                                R.color.silabs_white,
+                            ),
                         )
                         binding.distanceResult.text =
                             DISTANCE_DECIMAL_FMT.format(
-                                distance.distanceMeter
+                                distance.distanceMeter,
                             ) + " m"
                         binding.confidenceScore.visibility = View.GONE
 
@@ -619,27 +956,38 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                         binding.filteredDistanceValue.text =
                             DISTANCE_DECIMAL_FMT.format(distance.distanceMeter) + " m"
 
+                        maybeLogDistanceMeasurement(distance)
+
                         Timber.tag(TAG).d("CS Distance result changed to $distance")
 
-
                         // Schedule "poor signal" message if no further HIGH-confidence measurement for 3s
-                        if(distance.distanceMeter > 5.0){
-                            poorSignalJob = lifecycleScope.launch {
-                                delay(3000)
-                                if (viewModelDM.getSessionState().value == ChannelSoundingConstant.RangeSessionState.STARTED && !isTooClose) {
-                                    binding.poorSignalMessage.text = getString(R.string.channel_sounding_poor_signal)
-                                    binding.poorSignalMessage.visibility = View.VISIBLE
-                                    CustomToastManager.showError(
-                                        this@ChannelSoundingActivity,
-                                        getString(R.string.channel_sounding_poor_signal),
-                                        3000
-                                    )
+                        if (distance.distanceMeter > 5.0) {
+                            poorSignalJob =
+                                lifecycleScope.launch {
+                                    delay(3000)
+                                    if (viewModelDM.getSessionState().value == ChannelSoundingConstant.RangeSessionState.STARTED &&
+                                        !isTooClose
+                                    ) {
+                                        binding.poorSignalMessage.text = getString(R.string.channel_sounding_poor_signal)
+                                        binding.poorSignalMessage.visibility = View.VISIBLE
+                                        logIfAddressAvailable {
+                                            activityLogRepository.addChannelSoundingPoorSignalEntry(it)
+                                        }
+                                        CustomToastManager.showError(
+                                            this@ChannelSoundingActivity,
+                                            getString(R.string.channel_sounding_poor_signal),
+                                            3000,
+                                        )
+                                    }
                                 }
-                            }
                         }
                         if (distance.rawDistanceMeter == 0.0) {
                             isTooClose = true
-                            CustomToastManager.showError(this@ChannelSoundingActivity,getString(R.string.channel_sounding_measurements_near_range),2000)
+                            CustomToastManager.showError(
+                                this@ChannelSoundingActivity,
+                                getString(R.string.channel_sounding_measurements_near_range),
+                                2000,
+                            )
                         }
                     }
                 }
@@ -654,16 +1002,15 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                         is ChannelSoundingDistanceMeasurementViewModel.OutlierEvent.OutlierDetected -> {
                             Timber.tag(TAG).w(
                                 "CS Outlier detected: raw=%.3f m, filtered=%.3f m"
-                                    .format(event.rawDistance, event.filteredDistance)
+                                    .format(event.rawDistance, event.filteredDistance),
                             )
-                            val message = getString(R.string.channel_sounding_outlier_detected) +
-                                    ": raw=%.3f m, filtered=%.3f m".format(event.rawDistance, event.filteredDistance)
-                            Timber.tag(TAG).d(message)
-                            /*CustomToastManager.show(
-                                this@ChannelSoundingActivity,
-                                message,
-                                1500
-                            )*/
+                            logIfAddressAvailable {
+                                activityLogRepository.addChannelSoundingOutlierEntry(
+                                    it,
+                                    event.rawDistance.toDouble(),
+                                    event.filteredDistance.toDouble(),
+                                )
+                            }
                         }
                     }
                 }
@@ -675,7 +1022,12 @@ class ChannelSoundingActivity : BaseDemoActivity(),
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 viewModelDM.kalmanFilterEnabled.collect { isEnabled ->
                     Timber.tag(TAG).d("CS Kalman filter enabled state changed to: $isEnabled")
-                    // Update distanceValuesContainer visibility based on Kalman filter state
+                    if (lastLoggedKalmanEnabled != isEnabled) {
+                        lastLoggedKalmanEnabled = isEnabled
+                        logIfAddressAvailable {
+                            activityLogRepository.addChannelSoundingKalmanFilterEntry(it, isEnabled)
+                        }
+                    }
                     binding.distanceValuesContainer.visibility = if (isEnabled) View.VISIBLE else View.GONE
                     // Chart is hidden - kept GONE regardless of filter state
                     binding.distanceChart.visibility = View.GONE
@@ -693,7 +1045,20 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                 }
             }
         }
+    }
 
+    private fun maybeLogDistanceMeasurement(distance: ChannelSoundingDistanceMeasurementViewModel.DistanceResult) {
+        val now = System.currentTimeMillis()
+        if (now - lastDistanceLogAtMs < DISTANCE_LOG_THROTTLE_MS) return
+        lastDistanceLogAtMs = now
+        logIfAddressAvailable {
+            activityLogRepository.addChannelSoundingDistanceEntry(
+                it,
+                distance.rawDistanceMeter,
+                distance.distanceMeter,
+                distance.confidence,
+            )
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.BAKLAVA)
@@ -706,7 +1071,7 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                 permission.BLUETOOTH_CONNECT,
                 permission.BLUETOOTH_SCAN,
                 permission.UWB_RANGING,
-                permission.RANGING
+                permission.RANGING,
             )
         val permissionsToRequest: MutableList<String?> = ArrayList()
 
@@ -721,7 +1086,7 @@ class ChannelSoundingActivity : BaseDemoActivity(),
             ActivityCompat.requestPermissions(
                 this@ChannelSoundingActivity,
                 permissionsToRequest.toTypedArray<String?>(),
-                REQUEST_CODE_PERMISSIONS
+                REQUEST_CODE_PERMISSIONS,
             )
         }
     }
@@ -730,7 +1095,7 @@ class ChannelSoundingActivity : BaseDemoActivity(),
         requestCode: Int,
         permissions: Array<out String?>,
         grantResults: IntArray,
-        deviceId: Int
+        deviceId: Int,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults, deviceId)
         if (requestCode == REQUEST_CODE_PERMISSIONS) {
@@ -739,7 +1104,7 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                 if (r != PackageManager.PERMISSION_GRANTED) {
                     CustomToastManager.show(
                         this@ChannelSoundingActivity,
-                        "All permissions are required"
+                        "All permissions are required",
                     )
                     allGranted = false
                     break
@@ -764,27 +1129,30 @@ class ChannelSoundingActivity : BaseDemoActivity(),
         gatt.setPreferredPhy(
             BluetoothDevice.PHY_LE_1M_MASK,
             BluetoothDevice.PHY_LE_1M_MASK,
-            BluetoothDevice.PHY_OPTION_NO_PREFERRED
+            BluetoothDevice.PHY_OPTION_NO_PREFERRED,
         )
         gatt.requestMtu(GATT_MTU_SIZE)
         viewModelBle.connectedDevices.add(device)
         viewModelBle.connectedGatts.add(gatt)
         viewModelBle.setGattState(
-            ChannelSoundingConstant.GattState.CONNECTED
+            ChannelSoundingConstant.GattState.CONNECTED,
         )
         viewModelBle.setTargetDevice(device)
-
     }
-
 
     @RequiresPermission(permission.BLUETOOTH_CONNECT)
     override fun onDestroy() {
+        if (!sessionArchived) {
+            runBlocking {
+                archiveSessionIfNeeded(END_REASON_DESTROY)
+            }
+        }
         stallDialogCount = 0
         stallMonitorJob?.cancel()
         highConfidenceGraceWindowJob?.cancel()
         poorSignalJob?.cancel()
         isTooClose = false
-        super.onDestroy()
+        gattExitHelper.releaseGatt()
         // Dismiss progress dialog if still showing
         if (pairingProgressDialog != null && pairingProgressDialog!!.isShowing) {
             pairingProgressDialog!!.dismiss()
@@ -794,117 +1162,152 @@ class ChannelSoundingActivity : BaseDemoActivity(),
         if (targetedDevice != null) {
             removeBond(targetedDevice!!)
         }
-        service?.unregisterGattCallback()
-        gatt?.close()
+        super.onDestroy()
     }
 
-    private val bluetoothReceiver: BroadcastReceiver = object : BroadcastReceiver() {
-        @RequiresApi(Build.VERSION_CODES.BAKLAVA)
-        override fun onReceive(context: Context, intent: Intent?) {
-            Timber.tag("BroadcastReceiver").d("CS BluetoothReceiver action: ${intent?.action}")
-            if (intent == null || intent.action == null) return
-            val action = intent.action
-            when (action) {
-
-                BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
-
-                    val device: BluetoothDevice? = intent.getParcelableExtra(
-                        BluetoothDevice.EXTRA_DEVICE,
-                        BluetoothDevice::class.java
-                    )
-                    device?.let {
-                        try {
-                            Timber.tag(TAG)
-                                .d("CS Bluetooth Device Name:${it.name} - Device Address: ${it.address}")
-                        } catch (exe: SecurityException) {
-                            Timber.tag(TAG).e("CS Security Exception: ${exe.message}")
-                        }
-                    }
-
-                    val bondState = intent.getIntExtra(
-                        BluetoothDevice.EXTRA_BOND_STATE,
-                        BluetoothDevice.BOND_NONE
-                    )
-                    val prevBondState = intent.getIntExtra(
-                        BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE,
-                        BluetoothDevice.BOND_NONE
-                    )
-                    when (bondState) {
-                        BluetoothDevice.BOND_BONDING -> {
-                            Timber.tag(TAG).d("CS Bonding in progress...")
-                            runOnUiThread {
-                                // Show progress dialog when pairing starts
-                                if (pairingProgressDialog == null || !pairingProgressDialog!!.isShowing) {
-                                    pairingProgressDialog =
-                                        CustomProgressDialog(this@ChannelSoundingActivity)
-                                    pairingProgressDialog!!.window?.setBackgroundDrawable(
-                                        ColorDrawable(Color.TRANSPARENT)
-                                    )
-                                    pairingProgressDialog!!.setMessage(getString(R.string.channel_sounding_waiting_for_pairing))
-                                    pairingProgressDialog!!.setCanceledOnTouchOutside(false)
-                                    pairingProgressDialog!!.show()
-                                }
-                            }
-                        }
-
-                        BluetoothDevice.BOND_BONDED -> {
-                            Timber.tag(TAG).d("CS Bonded successfully")
-                            isDeviceBonded = true
-
-                            runOnUiThread {
-                                // Dismiss progress dialog when pairing is successful
-                                if (pairingProgressDialog != null && pairingProgressDialog!!.isShowing) {
-                                    pairingProgressDialog!!.dismiss()
-                                    pairingProgressDialog = null
-                                }
-                            }
-
-                            CustomToastManager.showSuccess(
-                                this@ChannelSoundingActivity,
-                                "CS Bonded successfully"
-                            )
-
-                            // Auto-start if session is stopped
-                            val currentState = viewModelDM.getSessionState().value
-                            if (currentState == ChannelSoundingConstant.RangeSessionState.STOPPED ||
-                                currentState == ChannelSoundingConstant.RangeSessionState.STOPPING) {
-                                isManualStop = false
-                                freqInfo = ChannelSoundingConfigureFragment.getFrequency(this@ChannelSoundingActivity) ?: HIGH_FREQUENCY
-                                durationInfo = ChannelSoundingConfigureFragment.getDuration(this@ChannelSoundingActivity)?.toInt() ?: 0
-                                viewModelDM.channelSoundingStart(TECHNOLOGY, freqInfo, durationInfo)
-                                lifecycleScope.launch {
-                                    withContext(Dispatchers.Main) {
-                                        binding.rippleAnimation.startRippleAnimation()
-                                    }
-                                }
-                            } else {
-                                Timber.tag(TAG).d("CS Skipping auto-start after bonding - session already in progress: $currentState")
-                            }
-                        }
-
-                        BluetoothDevice.BOND_NONE -> {
-                            Timber.tag(TAG).d("CS Bonding failed or broken")
-                            isDeviceBonded = false
-
-                            runOnUiThread {
-                                // Dismiss progress dialog if bonding fails
-                                if (pairingProgressDialog != null && pairingProgressDialog!!.isShowing) {
-                                    pairingProgressDialog!!.dismiss()
-                                    pairingProgressDialog = null
-                                }
-                            }
-                            // Show connection lost dialog
-                            Timber.tag(TAG).e("CS_DBG_001 BOND_NONE -> showConnectionLostDialog (ChannelSoundingActivity bond state)")
-                            showConnectionLostDialog()
-                        }
-                    }
-                    Timber.tag("BroadcastReceiver")
-                        .d("CS Bond state changed for device ${device?.address} from $prevBondState to $bondState")
-                }
-            }
-
+    override fun onResume() {
+        super.onResume()
+        if (sessionArchived || isFinishing || exitingToDemos ||
+            gattExitHelper.isPendingExitAfterDisconnect || gatt != null
+        ) {
+            return
+        }
+        if (serviceHasBeenSet &&
+            service?.isGattConnected(resolveLogDeviceAddress()) != true &&
+            !checkBleConnectionState()
+        ) {
+            onDemoDisconnected(0)
         }
     }
+
+    private val bluetoothReceiver: BroadcastReceiver =
+        object : BroadcastReceiver() {
+            @RequiresApi(Build.VERSION_CODES.BAKLAVA)
+            override fun onReceive(
+                context: Context,
+                intent: Intent?,
+            ) {
+                Timber.tag("BroadcastReceiver").d("CS BluetoothReceiver action: ${intent?.action}")
+                if (intent == null || intent.action == null) return
+                val action = intent.action
+                when (action) {
+                    BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                        val device: BluetoothDevice? =
+                            intent.getParcelableExtra(
+                                BluetoothDevice.EXTRA_DEVICE,
+                                BluetoothDevice::class.java,
+                            )
+                        device?.let {
+                            try {
+                                Timber
+                                    .tag(TAG)
+                                    .d("CS Bluetooth Device Name:${it.name} - Device Address: ${it.address}")
+                            } catch (exe: SecurityException) {
+                                Timber.tag(TAG).e("CS Security Exception: ${exe.message}")
+                            }
+                        }
+
+                        val bondState =
+                            intent.getIntExtra(
+                                BluetoothDevice.EXTRA_BOND_STATE,
+                                BluetoothDevice.BOND_NONE,
+                            )
+                        val prevBondState =
+                            intent.getIntExtra(
+                                BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE,
+                                BluetoothDevice.BOND_NONE,
+                            )
+                        when (bondState) {
+                            BluetoothDevice.BOND_BONDING -> {
+                                Timber.tag(TAG).d("CS Bonding in progress...")
+                                if (!hasLoggedBondingStarted) {
+                                    hasLoggedBondingStarted = true
+                                    logIfAddressAvailable {
+                                        activityLogRepository.addChannelSoundingBondingStartedEntry(it)
+                                    }
+                                }
+                                runOnUiThread {
+                                    // Show progress dialog when pairing starts
+                                    if (pairingProgressDialog == null || !pairingProgressDialog!!.isShowing) {
+                                        pairingProgressDialog =
+                                            CustomProgressDialog(this@ChannelSoundingActivity)
+                                        pairingProgressDialog!!.window?.setBackgroundDrawable(
+                                            ColorDrawable(Color.TRANSPARENT),
+                                        )
+                                        pairingProgressDialog!!.setMessage(getString(R.string.channel_sounding_waiting_for_pairing))
+                                        pairingProgressDialog!!.setCanceledOnTouchOutside(false)
+                                        pairingProgressDialog!!.show()
+                                    }
+                                }
+                            }
+
+                            BluetoothDevice.BOND_BONDED -> {
+                                Timber.tag(TAG).d("CS Bonded successfully")
+                                isDeviceBonded = true
+                                hasLoggedBondingStarted = false
+                                logIfAddressAvailable {
+                                    activityLogRepository.addChannelSoundingBondedEntry(it)
+                                }
+
+                                runOnUiThread {
+                                    // Dismiss progress dialog when pairing is successful
+                                    if (pairingProgressDialog != null && pairingProgressDialog!!.isShowing) {
+                                        pairingProgressDialog!!.dismiss()
+                                        pairingProgressDialog = null
+                                    }
+                                }
+
+                                CustomToastManager.showSuccess(
+                                    this@ChannelSoundingActivity,
+                                    "CS Bonded successfully",
+                                )
+
+                                // Auto-start if session is stopped
+                                val currentState = viewModelDM.getSessionState().value
+                                if (currentState == ChannelSoundingConstant.RangeSessionState.STOPPED ||
+                                    currentState == ChannelSoundingConstant.RangeSessionState.STOPPING
+                                ) {
+                                    isManualStop = false
+                                    freqInfo = ChannelSoundingConfigureFragment.getFrequency(this@ChannelSoundingActivity) ?: HIGH_FREQUENCY
+                                    durationInfo = ChannelSoundingConfigureFragment.getDuration(this@ChannelSoundingActivity)?.toInt() ?: 0
+                                    viewModelDM.channelSoundingStart(TECHNOLOGY, freqInfo, durationInfo)
+                                    lifecycleScope.launch {
+                                        withContext(Dispatchers.Main) {
+                                            binding.rippleAnimation.startRippleAnimation()
+                                        }
+                                    }
+                                } else {
+                                    Timber.tag(TAG).d("CS Skipping auto-start after bonding - session already in progress: $currentState")
+                                }
+                            }
+
+                            BluetoothDevice.BOND_NONE -> {
+                                Timber.tag(TAG).d("CS Bonding failed or broken")
+                                isDeviceBonded = false
+                                hasLoggedBondingStarted = false
+                                logIfAddressAvailable {
+                                    activityLogRepository.addChannelSoundingBondFailedEntry(it)
+                                }
+
+                                runOnUiThread {
+                                    // Dismiss progress dialog if bonding fails
+                                    if (pairingProgressDialog != null && pairingProgressDialog!!.isShowing) {
+                                        pairingProgressDialog!!.dismiss()
+                                        pairingProgressDialog = null
+                                    }
+                                }
+                                // Show connection lost dialog
+                                Timber.tag(TAG).e("CS_DBG_001 BOND_NONE -> showConnectionLostDialog (ChannelSoundingActivity bond state)")
+                                showConnectionLostDialog()
+                            }
+                        }
+                        Timber
+                            .tag("BroadcastReceiver")
+                            .d("CS Bond state changed for device ${device?.address} from $prevBondState to $bondState")
+                    }
+                }
+            }
+        }
 
     private fun showReconnectionMessage() {
         showMessages(R.string.connection_failed_reconnecting)
@@ -922,7 +1325,11 @@ class ChannelSoundingActivity : BaseDemoActivity(),
 
     private inner class GattProcessor : TimeoutGattCallback() {
         @RequiresPermission(permission.BLUETOOTH_CONNECT)
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+        override fun onConnectionStateChange(
+            gatt: BluetoothGatt,
+            status: Int,
+            newState: Int,
+        ) {
             Timber.tag(TAG).d("onConnectionStateChange status:$status, newState:$newState")
 
             val device = gatt.device
@@ -931,21 +1338,24 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                 Timber.tag(TAG).e("CS_DBG_002 GATT_DISCONNECTED -> handling BLE disconnection")
                 isDeviceBonded = false
                 viewModelBle.setGattState(
-                    ChannelSoundingConstant.GattState.DISCONNECTED
+                    ChannelSoundingConstant.GattState.DISCONNECTED,
                 )
                 viewModelBle.connectedDevices.remove(device)
                 viewModelBle.connectedGatts.remove(gatt)
-                
-                // Show connection lost dialog for actual BLE disconnection
+
                 Timber.tag(TAG).e("CS Device disconnected - showing connection lost dialog")
-                showConnectionLostDialog()
+                if (gattExitHelper.onConnectionDisconnected()) return
+                onDemoDisconnected(status)
 
                 gatt.close()
             }
-
         }
 
-        override fun onMtuChanged(gatt: BluetoothGatt?, mtu: Int, status: Int) {
+        override fun onMtuChanged(
+            gatt: BluetoothGatt?,
+            mtu: Int,
+            status: Int,
+        ) {
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 Timber.tag(TAG).d("CS MTU changed to: $mtu")
             } else {
@@ -954,7 +1364,10 @@ class ChannelSoundingActivity : BaseDemoActivity(),
         }
 
         @RequiresPermission(permission.BLUETOOTH_CONNECT)
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+        override fun onServicesDiscovered(
+            gatt: BluetoothGatt,
+            status: Int,
+        ) {
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 for (service: BluetoothGattService in gatt.services) {
                     if (service.uuid == ChannelSoundingConstant.OOB_SERVICE) {
@@ -965,6 +1378,11 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                             Timber.tag(TAG).e("CS Failed to get PSM characteristic")
                             return
                         }
+                        activityLogGattRequestLogger.logEnableNotificationsRequest(
+                            resolveLogDeviceAddress(),
+                            gatt,
+                            characteristic,
+                        )
                         gatt.setCharacteristicNotification(characteristic, true)
                     }
                 }
@@ -972,8 +1390,6 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                 Timber.tag(TAG).e("CS Service discovery failed: $status")
             }
         }
-
-
     }
 
     private fun removeBond(device: BluetoothDevice): Boolean {
@@ -992,10 +1408,11 @@ class ChannelSoundingActivity : BaseDemoActivity(),
      */
     private fun setupDistanceChart() {
         // Initialize the marker view for spike/smoothing annotations
-        distanceChartMarkerView = DistanceChartMarkerView(this).apply {
-            chartView = binding.distanceChart
-            setSpikeThreshold(0.3f) // 0.3 meter threshold for spike detection
-        }
+        distanceChartMarkerView =
+            DistanceChartMarkerView(this).apply {
+                chartView = binding.distanceChart
+                setSpikeThreshold(0.3f) // 0.3 meter threshold for spike detection
+            }
 
         binding.distanceChart.apply {
             description.isEnabled = false
@@ -1048,7 +1465,9 @@ class ChannelSoundingActivity : BaseDemoActivity(),
             // Enable description for axis labels explanation
             description.apply {
                 isEnabled = true
-                text = getString(R.string.channel_sounding_chart_x_axis_label) + " vs " + getString(R.string.channel_sounding_chart_y_axis_label)
+                text =
+                    getString(R.string.channel_sounding_chart_x_axis_label) + " vs " +
+                    getString(R.string.channel_sounding_chart_y_axis_label)
                 textColor = Color.DKGRAY
                 textSize = 10f
             }
@@ -1076,9 +1495,9 @@ class ChannelSoundingActivity : BaseDemoActivity(),
                 DistanceChartMarkerView.ChartDataPointInfo(
                     timestamp = it.timestamp,
                     rawDistance = it.rawDistance,
-                    filteredDistance = it.filteredDistance
+                    filteredDistance = it.filteredDistance,
                 )
-            }
+            },
         )
 
         // Create entries for raw distance (green line)
@@ -1099,48 +1518,51 @@ class ChannelSoundingActivity : BaseDemoActivity(),
 
         // Create raw distance dataset (red, thinner line) - label includes unit for clarity
         // Only visible when showRawDistance checkbox is enabled
-        val rawDataSet = LineDataSet(rawEntries, "Raw (m)").apply {
-            color = Color.parseColor("#F44336")  // Red color
-            lineWidth = 1.5f
-            setDrawCircles(false)
-            setDrawValues(false)
-            mode = LineDataSet.Mode.CUBIC_BEZIER  // Smooth line
-            cubicIntensity = 0.2f
-            isHighlightEnabled = true
-            highLightColor = Color.parseColor("#FF9800")  // Orange highlight
-            isVisible = showRawDistance  // Controlled by checkbox
-        }
+        val rawDataSet =
+            LineDataSet(rawEntries, "Raw (m)").apply {
+                color = Color.parseColor("#F44336") // Red color
+                lineWidth = 1.5f
+                setDrawCircles(false)
+                setDrawValues(false)
+                mode = LineDataSet.Mode.CUBIC_BEZIER // Smooth line
+                cubicIntensity = 0.2f
+                isHighlightEnabled = true
+                highLightColor = Color.parseColor("#FF9800") // Orange highlight
+                isVisible = showRawDistance // Controlled by checkbox
+            }
 
         // Create Kalman filtered dataset (green, thicker line) - label includes unit for clarity
-        val filteredDataSet = LineDataSet(filteredEntries, "Filtered (m)").apply {
-            color = Color.parseColor("#4CAF50")  // Green color
-            lineWidth = 2f
-            setDrawCircles(false)
-            setDrawValues(false)
-            mode = LineDataSet.Mode.CUBIC_BEZIER  // Smooth line
-            cubicIntensity = 0.2f
-            isHighlightEnabled = true
-            highLightColor = Color.parseColor("#FF9800")  // Orange highlight
-        }
+        val filteredDataSet =
+            LineDataSet(filteredEntries, "Filtered (m)").apply {
+                color = Color.parseColor("#4CAF50") // Green color
+                lineWidth = 2f
+                setDrawCircles(false)
+                setDrawValues(false)
+                mode = LineDataSet.Mode.CUBIC_BEZIER // Smooth line
+                cubicIntensity = 0.2f
+                isHighlightEnabled = true
+                highLightColor = Color.parseColor("#FF9800") // Orange highlight
+            }
 
         // Create spike points dataset (dotted red) - only shown if checkbox is enabled and there are spikes
         val dataSets = mutableListOf<LineDataSet>(rawDataSet, filteredDataSet)
         if (spikeEntries.isNotEmpty() && showSpikes) {
-            val spikeDataSet = LineDataSet(spikeEntries, "⚠️ Spikes").apply {
-                color = Color.parseColor("#F44336")  // Red color
-                lineWidth = 0f  // No line, only circles
-                setDrawCircles(true)
-                circleRadius = 5f
-                setCircleColor(Color.parseColor("#F44336"))  // Red circles
-                circleHoleRadius = 2f
-                setCircleColorHole(Color.WHITE)
-                setDrawValues(false)
-                isHighlightEnabled = true
-                highLightColor = Color.parseColor("#FF9800")
-                // Enable dashed line effect for spike markers
-                enableDashedLine(10f, 5f, 0f)
-                enableDashedHighlightLine(10f, 5f, 0f)
-            }
+            val spikeDataSet =
+                LineDataSet(spikeEntries, "⚠️ Spikes").apply {
+                    color = Color.parseColor("#F44336") // Red color
+                    lineWidth = 0f // No line, only circles
+                    setDrawCircles(true)
+                    circleRadius = 5f
+                    setCircleColor(Color.parseColor("#F44336")) // Red circles
+                    circleHoleRadius = 2f
+                    setCircleColorHole(Color.WHITE)
+                    setDrawValues(false)
+                    isHighlightEnabled = true
+                    highLightColor = Color.parseColor("#FF9800")
+                    // Enable dashed line effect for spike markers
+                    enableDashedLine(10f, 5f, 0f)
+                    enableDashedHighlightLine(10f, 5f, 0f)
+                }
             dataSets.add(spikeDataSet)
         }
 
@@ -1151,11 +1573,12 @@ class ChannelSoundingActivity : BaseDemoActivity(),
 
             // Auto-scale Y axis based on visible data to prevent outliers from distorting chart
             // Only include raw distance in scaling if it's visible
-            val visibleDistances = if (showRawDistance) {
-                dataPoints.flatMap { listOf(it.rawDistance, it.filteredDistance) }
-            } else {
-                dataPoints.map { it.filteredDistance }
-            }
+            val visibleDistances =
+                if (showRawDistance) {
+                    dataPoints.flatMap { listOf(it.rawDistance, it.filteredDistance) }
+                } else {
+                    dataPoints.map { it.filteredDistance }
+                }
             val maxDistance = visibleDistances.maxOrNull() ?: 10f
             val minDistance = visibleDistances.minOrNull() ?: 0f
             axisLeft.axisMaximum = (maxDistance * 1.1f).coerceAtLeast(1f)
@@ -1181,24 +1604,33 @@ class ChannelSoundingActivity : BaseDemoActivity(),
      * @param confidence The confidence value (0 = LOW, 1 = MEDIUM, 2 = HIGH)
      * @return String representation of the confidence level
      */
-    private fun getConfidenceScore(confidence: Int): String {
-        return when (confidence) {
-            0 -> CONFIDENCE_LOW
-            1 -> CONFIDENCE_MEDIUM
-            2 -> CONFIDENCE_HIGH
+    private fun getConfidenceScore(confidence: Int): String =
+        when (confidence) {
+            0 -> {
+                CONFIDENCE_LOW
+            }
+
+            1 -> {
+                CONFIDENCE_MEDIUM
+            }
+
+            2 -> {
+                CONFIDENCE_HIGH
+            }
+
             else -> {
                 Timber.tag(TAG).w("Unknown confidence value: $confidence")
                 CONFIDENCE_LOW // Default to LOW for unknown values
             }
         }
-    }
 
     private fun updateRippleColor(distance: Double) {
-        val color = when (distance) {
-            in rangeLow -> ContextCompat.getColor(this, R.color.silabs_rebranding_2373_fly_bar_gradient)
-            in rangeMid -> ContextCompat.getColor(this, R.color.ch_medium_color)
-            else -> ContextCompat.getColor(this, R.color.silabs_rebranding_2373_fly_bar_gradient)
-        }
+        val color =
+            when (distance) {
+                in rangeLow -> ContextCompat.getColor(this, R.color.silabs_rebranding_2373_fly_bar_gradient)
+                in rangeMid -> ContextCompat.getColor(this, R.color.ch_medium_color)
+                else -> ContextCompat.getColor(this, R.color.silabs_rebranding_2373_fly_bar_gradient)
+            }
 
         binding.rippleAnimation.setRippleColor(color)
     }
@@ -1210,24 +1642,52 @@ class ChannelSoundingActivity : BaseDemoActivity(),
     private fun showConnectionLostDialog() {
         runOnUiThread {
             Timber.tag(TAG).e("CS_DBG_003 showConnectionLostDialog entered (ChannelSoundingActivity)")
-            // Don't show if activity is finishing or already showing
             if (isFinishing || isDestroyed || connectionLostDialog?.isShowing == true) {
                 Timber.tag(TAG).w("CS_DBG_003 showConnectionLostDialog skipped (finishing/destroyed/already showing)")
                 return@runOnUiThread
             }
 
-            // Stop any ongoing session
             viewModelDM.channelSoundingStop()
 
-            connectionLostDialog = MaterialAlertDialogBuilder(this@ChannelSoundingActivity)
-                .setTitle(R.string.channel_sounding_connection_lost_title)
-                .setMessage(R.string.channel_sounding_connection_lost_message)
-                .setCancelable(false)
-                .setPositiveButton(R.string.channel_sounding_go_to_demo) { dialog, _ ->
-                    dialog.dismiss()
-                    finish()
+            val dialogBinding = DialogInfoOkCancelBinding.inflate(layoutInflater)
+            dialogBinding.tvDialogTitle.setText(R.string.channel_sounding_connection_lost_title)
+            dialogBinding.tvDialogContent.setText(R.string.channel_sounding_connection_lost_message)
+            dialogBinding.cbDontShowAgain.visibility = View.GONE
+            dialogBinding.btnCancel.setText(R.string.return_to_demos)
+            dialogBinding.btnOk.setText(R.string.view_activity_log)
+
+            connectionLostDialog =
+                AlertDialog
+                    .Builder(this@ChannelSoundingActivity)
+                    .setView(dialogBinding.root)
+                    .setCancelable(false)
+                    .create()
+
+            dialogBinding.btnOk.setOnClickListener {
+                connectionLostDialog?.dismiss()
+                showActivityLog()
+                (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+                    ?.refreshConnectionState()
+            }
+            dialogBinding.btnCancel.setOnClickListener {
+                connectionLostDialog?.dismiss()
+                exitingToDemos = true
+                lifecycleScope.launch {
+                    archiveSessionIfNeeded(String.format(END_REASON_DISCONNECT, 0))
+                    gattExitHelper.releaseGatt()
+                    navigateToMainActivityDemos()
                 }
-                .show()
+            }
+
+            connectionLostDialog?.show()
+            connectionLostDialog?.window?.apply {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                setLayout(
+                    (resources.displayMetrics.widthPixels * 0.85f).toInt(),
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+                setDimAmount(0.55f)
+            }
         }
     }
 
@@ -1243,7 +1703,10 @@ class ChannelSoundingActivity : BaseDemoActivity(),
             val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
             val connectionState = bluetoothManager.getConnectionState(device, BluetoothProfile.GATT)
             val isConnected = connectionState == BluetoothProfile.STATE_CONNECTED
-            Timber.tag(TAG).d("CS_DBG_028 BLE connection state check: device=${device.address}, state=$connectionState, isConnected=$isConnected")
+            Timber
+                .tag(
+                    TAG,
+                ).d("CS_DBG_028 BLE connection state check: device=${device.address}, state=$connectionState, isConnected=$isConnected")
             isConnected
         } catch (e: Exception) {
             Timber.tag(TAG).e("CS_DBG_028 BLE connection state check failed: ${e.message}")
@@ -1256,89 +1719,94 @@ class ChannelSoundingActivity : BaseDemoActivity(),
      * After 10s shows "Out of Measurements" (no-high-confidence) dialog; on OK restarts CS session (no retries).
      */
     private fun startHighConfidenceGraceWindowMonitor() {
-        highConfidenceGraceWindowJob = lifecycleScope.launch {
-            Timber.tag(TAG).d("CS HIGH-confidence grace window monitor started")
-            while (viewModelDM.getSessionState().value == ChannelSoundingConstant.RangeSessionState.STARTED) {
-                delay(2000) // Check every 2 seconds
-                val currentState = viewModelDM.getSessionState().value
-                if (currentState != ChannelSoundingConstant.RangeSessionState.STARTED) break
-                if (lastHighConfidenceTimestamp == 0L) continue // No HIGH received yet, skip
-                val now = System.currentTimeMillis()
-                val timeSinceLastHigh = now - lastHighConfidenceTimestamp
-                when {
-                    timeSinceLastHigh >= HIGH_CONFIDENCE_GRACE_WINDOW_MS -> {
-                        Timber.tag(TAG).e("CS No HIGH confidence for 10s - showing Out of Measurements dialog")
-                        isManualStop = false
-                        pendingRestart = false
-                        stoppedDueToStallMaxRetries = true
-                        viewModelDM.channelSoundingStop()
-                        showNoHighConfidenceDialog()
-                        break
-                    }
-                    timeSinceLastHigh >= HIGH_CONFIDENCE_WAITING_TOAST_THRESHOLD_MS && !showedWaitingToastInCurrentWindow -> {
-                        showedWaitingToastInCurrentWindow = true
-                        runOnUiThread {
-                            CustomToastManager.show(
-                                this@ChannelSoundingActivity,
-                                getString(R.string.channel_sounding_waiting_for_high_confidence),
-                                3000
-                            )
+        highConfidenceGraceWindowJob =
+            lifecycleScope.launch {
+                Timber.tag(TAG).d("CS HIGH-confidence grace window monitor started")
+                while (viewModelDM.getSessionState().value == ChannelSoundingConstant.RangeSessionState.STARTED) {
+                    delay(2000) // Check every 2 seconds
+                    val currentState = viewModelDM.getSessionState().value
+                    if (currentState != ChannelSoundingConstant.RangeSessionState.STARTED) break
+                    if (lastHighConfidenceTimestamp == 0L) continue // No HIGH received yet, skip
+                    val now = System.currentTimeMillis()
+                    val timeSinceLastHigh = now - lastHighConfidenceTimestamp
+                    when {
+                        timeSinceLastHigh >= HIGH_CONFIDENCE_GRACE_WINDOW_MS -> {
+                            Timber.tag(TAG).e("CS No HIGH confidence for 10s - showing Out of Measurements dialog")
+                            isManualStop = false
+                            pendingRestart = false
+                            stoppedDueToStallMaxRetries = true
+                            viewModelDM.channelSoundingStop()
+                            showNoHighConfidenceDialog()
+                            break
+                        }
+
+                        timeSinceLastHigh >= HIGH_CONFIDENCE_WAITING_TOAST_THRESHOLD_MS && !showedWaitingToastInCurrentWindow -> {
+                            showedWaitingToastInCurrentWindow = true
+                            runOnUiThread {
+                                CustomToastManager.show(
+                                    this@ChannelSoundingActivity,
+                                    getString(R.string.channel_sounding_waiting_for_high_confidence),
+                                    3000,
+                                )
+                            }
                         }
                     }
                 }
+                Timber.tag(TAG).d("CS HIGH-confidence grace window monitor exited")
             }
-            Timber.tag(TAG).d("CS HIGH-confidence grace window monitor exited")
-        }
     }
 
     private fun startMeasurementStallMonitor() {
-        stallMonitorJob = lifecycleScope.launch {
-            Timber.tag(TAG).d("CS Stall monitor started")
-            while (viewModelDM.getSessionState().value == ChannelSoundingConstant.RangeSessionState.STARTED) {
-                delay(3000) // Check every 3 seconds
+        stallMonitorJob =
+            lifecycleScope.launch {
+                Timber.tag(TAG).d("CS Stall monitor started")
+                while (viewModelDM.getSessionState().value == ChannelSoundingConstant.RangeSessionState.STARTED) {
+                    delay(3000) // Check every 3 seconds
 
-                val currentState = viewModelDM.getSessionState().value
-                if (currentState == ChannelSoundingConstant.RangeSessionState.STARTED) {
-                    val currentTime = System.currentTimeMillis()
-                    val timeSinceLastMeasurement = currentTime - lastMeasurementTime
-                    val sessionUptimeMs = currentTime - measurementStartTime
+                    val currentState = viewModelDM.getSessionState().value
+                    if (currentState == ChannelSoundingConstant.RangeSessionState.STARTED) {
+                        val currentTime = System.currentTimeMillis()
+                        val timeSinceLastMeasurement = currentTime - lastMeasurementTime
+                        val sessionUptimeMs = currentTime - measurementStartTime
 
-                    Timber.tag(TAG).d("CS Stall monitor: time since last measurement = ${timeSinceLastMeasurement}ms")
+                        Timber.tag(TAG).d("CS Stall monitor: time since last measurement = ${timeSinceLastMeasurement}ms")
 
-                    // If no measurements received for 8 seconds, show restart dialog
-                    // Skip during grace period after session start
-                    if (timeSinceLastMeasurement > 8000 && measurementStartTime > 0L &&
-                        sessionUptimeMs > STALL_GRACE_PERIOD_MS) {
-                        Timber.tag(TAG).e("CS Measurement stall detected - no data for 8+ seconds")
-                        
-                        // Stop session and show dialog asking user to restart
-                        isManualStop = false
-                        pendingRestart = false
-                        stoppedDueToStallMaxRetries = true
-                        viewModelDM.channelSoundingStop()
-                        
-                        // Show dialog informing user to restart the session
-                        // Increment counter and show appropriate dialog
-                        stallDialogCount++
-                        showSessionStallDialog()
-                        break
+                        // If no measurements received for 8 seconds, show restart dialog
+                        // Skip during grace period after session start
+                        if (timeSinceLastMeasurement > 8000 && measurementStartTime > 0L &&
+                            sessionUptimeMs > STALL_GRACE_PERIOD_MS
+                        ) {
+                            Timber.tag(TAG).e("CS Measurement stall detected - no data for 8+ seconds")
+
+                            // Stop session and show dialog asking user to restart
+                            isManualStop = false
+                            pendingRestart = false
+                            stoppedDueToStallMaxRetries = true
+                            viewModelDM.channelSoundingStop()
+                            logIfAddressAvailable {
+                                activityLogRepository.addChannelSoundingSessionStallEntry(it)
+                            }
+
+                            stallDialogCount++
+                            showSessionStallDialog()
+                            break
+                        }
                     }
                 }
+                Timber.tag(TAG).d("CS Stall monitor exited")
             }
-            Timber.tag(TAG).d("CS Stall monitor exited")
-        }
     }
-    
+
     /**
      * Shows a dialog when measurements are stuck.
      * RECONNECT button restarts the CS session to get fresh measurements.
      */
     private var sessionStallDialog: androidx.appcompat.app.AlertDialog? = null
-    
+
     private fun showSessionStallDialog() {
         runOnUiThread {
             Timber.tag(TAG).d("CS Showing session stall dialog")
-            
+
             // Don't show if activity is finishing or already showing
             if (isFinishing || isDestroyed || sessionStallDialog?.isShowing == true) {
                 return@runOnUiThread
@@ -1346,28 +1814,27 @@ class ChannelSoundingActivity : BaseDemoActivity(),
             if (stallDialogCount >= MAX_STALL_RETRIES) {
                 // Third time - show "no HIGH confidence" dialog
                 showNoHighConfidenceDialog()
-            }else{
+            } else {
                 Timber.tag(TAG).d("CS Showing stall dialog (attempt $stallDialogCount)")
 
-                sessionStallDialog = MaterialAlertDialogBuilder(this@ChannelSoundingActivity)
-                    .setTitle(R.string.channel_sounding_session_stall_title)
-                    .setMessage(R.string.channel_sounding_session_stall_message)
-                    .setCancelable(false)
-                    .setPositiveButton(R.string.channel_sounding_reconnect) { dialog, _ ->
-                        dialog.dismiss()
-                        // Restart CS session to get fresh measurements
-                        reconnectAndStartSession()
-                    }
-                    .show()
+                sessionStallDialog =
+                    MaterialAlertDialogBuilder(this@ChannelSoundingActivity)
+                        .setTitle(R.string.channel_sounding_session_stall_title)
+                        .setMessage(R.string.channel_sounding_session_stall_message)
+                        .setCancelable(false)
+                        .setPositiveButton(R.string.channel_sounding_reconnect) { dialog, _ ->
+                            dialog.dismiss()
+                            // Restart CS session to get fresh measurements
+                            reconnectAndStartSession()
+                        }.show()
             }
-
         }
     }
+
     private var noHighConfidenceDialog: androidx.appcompat.app.AlertDialog? = null
 
     private fun showNoHighConfidenceDialog() {
         runOnUiThread {
-
             if (isFinishing || isDestroyed || noHighConfidenceDialog?.isShowing == true) {
                 return@runOnUiThread
             }
@@ -1375,25 +1842,27 @@ class ChannelSoundingActivity : BaseDemoActivity(),
             // Stop session
             viewModelDM.channelSoundingStop()
 
-            noHighConfidenceDialog = MaterialAlertDialogBuilder(this@ChannelSoundingActivity)
-                .setTitle(R.string.channel_sounding_no_high_confidence_title)
-                .setMessage(R.string.channel_sounding_no_high_confidence_message)
-                .setCancelable(false)
-                .setPositiveButton(R.string.channel_sounding_go_to_demo) { dialog, _ ->
-                    dialog.dismiss()
-                    stallDialogCount = 0  // Reset counter
-                    finish()  // Go back to demo screen
-                }
-                .show()
+            noHighConfidenceDialog =
+                MaterialAlertDialogBuilder(this@ChannelSoundingActivity)
+                    .setTitle(R.string.channel_sounding_no_high_confidence_title)
+                    .setMessage(R.string.channel_sounding_no_high_confidence_message)
+                    .setCancelable(false)
+                    .setPositiveButton(R.string.channel_sounding_go_to_demo) { dialog, _ ->
+                        dialog.dismiss()
+                        stallDialogCount = 0 // Reset counter
+                        finish() // Go back to demo screen
+                    }.show()
         }
     }
+
     /**
      * Reconnects and starts a fresh CS session after stall.
      * Resets timing state and starts measurements.
      */
     private fun reconnectAndStartSession() {
         Timber.tag(TAG).d("CS Reconnecting and starting fresh session")
-        
+        logIfAddressAvailable { activityLogRepository.addChannelSoundingReconnectEntry(it) }
+
         // Reset timing state for fresh session
         isManualStop = false
         pendingRestart = false
@@ -1410,11 +1879,10 @@ class ChannelSoundingActivity : BaseDemoActivity(),
             }
         }
 
-
         CustomToastManager.show(
             this@ChannelSoundingActivity,
             getString(R.string.channel_sounding_waiting_for_high_confidence),
-            3000
+            3000,
         )
     }
 
@@ -1423,6 +1891,7 @@ class ChannelSoundingActivity : BaseDemoActivity(),
         private const val GATT_MTU_SIZE = 512
         private const val TECHNOLOGY = "BLE_CS"
         private const val REQUEST_CODE_PERMISSIONS = 100
+
         /** Grace period after session start before stall monitor can trigger (e.g. after config return). */
         private const val STALL_GRACE_PERIOD_MS = 12_000L
         const val MEDIUM_FREQUENCY = "MEDIUM"
@@ -1431,14 +1900,20 @@ class ChannelSoundingActivity : BaseDemoActivity(),
         const val CONFIDENCE_HIGH = "HIGH"
         const val CONFIDENCE_MEDIUM = "MEDIUM"
         const val CONFIDENCE_LOW = "LOW"
+
         /** Confidence value for HIGH (0=LOW, 1=MEDIUM, 2=HIGH). */
         private const val CONFIDENCE_VALUE_HIGH = 2
+
         /** Grace window: if no HIGH confidence for this many ms, show "Out of Measurements" and restart. */
         private const val HIGH_CONFIDENCE_GRACE_WINDOW_MS = 10_000L
+
         /** After this many ms without HIGH, show "Waiting for high-confidence…" toast once. */
         private const val HIGH_CONFIDENCE_WAITING_TOAST_THRESHOLD_MS = 2_000L
         private const val REMOVE_BONDING = "removeBond"
+        private const val END_REASON_USER_EXIT = "user_exit"
+        private const val END_REASON_DESTROY = "activity_destroyed"
+        private const val END_REASON_DISCONNECT = "disconnect_status_%d"
+        private const val CONNECTED_LOG_OFFSET_MS = 10L
+        private const val DISTANCE_LOG_THROTTLE_MS = 500L
     }
-
-
 }

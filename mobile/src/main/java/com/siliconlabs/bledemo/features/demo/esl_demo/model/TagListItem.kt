@@ -7,9 +7,17 @@ data class TagListItem(
     companion object {
         fun parse(characteristicData: ByteArray): TagListItem {
             val isLast = characteristicData[0].toInt() == LAST_ITEM
-            val tagInfo = characteristicData.takeUnless { it.size == EMPTY_LIST_RESPONSE_LEN
-                    && it[1].toInt() == EMPTY_TAG_INFO }
-                ?.let { TagInfo.parse(it.copyOfRange(1, it.size)) }
+            val payload =
+                characteristicData
+                    .takeUnless {
+                        it.size == EMPTY_LIST_RESPONSE_LEN && it[1].toInt() == EMPTY_TAG_INFO
+                    }?.copyOfRange(1, characteristicData.size)
+
+            // Prefer list-item layout (includes group ID); fall back to configure layout.
+            val tagInfo =
+                payload?.let { data ->
+                    TagInfo.parseListItem(data) ?: runCatching { TagInfo.parse(data) }.getOrNull()
+                }
 
             return TagListItem(
                 isLast,

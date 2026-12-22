@@ -41,33 +41,60 @@ import androidx.core.view.children
 import androidx.core.widget.ImageViewCompat
 import androidx.fragment.app.Fragment
 import by.kirich1409.viewbindingdelegate.viewBinding
+import com.siliconlabs.bledemo.R
 import com.siliconlabs.bledemo.base.activities.BaseActivity
+import com.siliconlabs.bledemo.bluetooth.ble.BluetoothDeviceInfo
 import com.siliconlabs.bledemo.bluetooth.ble.ErrorCodes
 import com.siliconlabs.bledemo.bluetooth.ble.TimeoutGattCallback
 import com.siliconlabs.bledemo.bluetooth.services.BluetoothService
-import com.siliconlabs.bledemo.features.scan.browser.dialogs.*
-import com.siliconlabs.bledemo.features.scan.browser.dialogs.ErrorDialog.OtaErrorCallback
-import com.siliconlabs.bledemo.features.scan.browser.fragments.*
-import com.siliconlabs.bledemo.features.scan.browser.models.OtaFileType
-import com.siliconlabs.bledemo.R
-import com.siliconlabs.bledemo.bluetooth.ble.BluetoothDeviceInfo
 import com.siliconlabs.bledemo.common.views.FlyInBar
 import com.siliconlabs.bledemo.databinding.ActivityDeviceServicesBinding
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogGattRequestLogger
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogMessageFormatter
+import com.siliconlabs.bledemo.features.activity_log.data.ActivityLogRepository
+import com.siliconlabs.bledemo.features.activity_log.data.BrowserActivityLogSessionManager
+import com.siliconlabs.bledemo.features.activity_log.data.model.ActivityLogEntry
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogCoordinator
+import com.siliconlabs.bledemo.features.activity_log.host.ActivityLogHost
+import com.siliconlabs.bledemo.features.activity_log.ui.LogFragment
+import com.siliconlabs.bledemo.features.scan.browser.dialogs.*
+import com.siliconlabs.bledemo.features.scan.browser.dialogs.ErrorDialog.OtaErrorCallback
 import com.siliconlabs.bledemo.features.scan.browser.fragments.BrowserFragment.Companion.ORIGIN
 import com.siliconlabs.bledemo.features.scan.browser.fragments.BrowserFragment.Companion.RECYCLERVIEW_POSITION
+import com.siliconlabs.bledemo.features.scan.browser.fragments.LocalServicesFragment
+import com.siliconlabs.bledemo.features.scan.browser.fragments.RemoteServicesFragment
+import com.siliconlabs.bledemo.features.scan.browser.models.OtaFileType
 import com.siliconlabs.bledemo.home_screen.viewmodels.ScanFragmentViewModel
 import com.siliconlabs.bledemo.utils.*
+import dagger.hilt.android.AndroidEntryPoint
 import timber.log.Timber
 import java.io.*
 import java.util.*
+import javax.inject.Inject
 
 @SuppressWarnings("LogNotTimber")
 @SuppressLint("MissingPermission")
-class DeviceServicesActivity : BaseActivity() {
+@AndroidEntryPoint
+class DeviceServicesActivity :
+    BaseActivity(),
+    ActivityLogHost {
+    @Inject lateinit var activityLogCoordinator: ActivityLogCoordinator
+
+    @Inject lateinit var activityLogGattRequestLogger: ActivityLogGattRequestLogger
+
+    @Inject lateinit var activityLogRepository: ActivityLogRepository
+
+    @Inject lateinit var activityLogMessageFormatter: ActivityLogMessageFormatter
+
+    @Inject lateinit var browserActivityLogSessionManager: BrowserActivityLogSessionManager
 
     private lateinit var handler: Handler
 
     private var viewState = ViewState.IDLE
+        set(value) {
+            field = value
+            updateBrowserLogArchiveSuppression()
+        }
     private var mtuReadType = MtuReadType.VIEW_INITIALIZATION
     private var isLogFragmentOn = false
 
@@ -93,7 +120,6 @@ class DeviceServicesActivity : BaseActivity() {
     private var pack = 0
     private var otafile: ByteArray? = null
 
-
     private var delayNoResponse = 1
     private var currentOtaFileType: OtaFileType = OtaFileType.APPLICATION
 
@@ -106,12 +132,22 @@ class DeviceServicesActivity : BaseActivity() {
         private set
 
     private var bluetoothDevice: BluetoothDevice? = null
-    private var devicesAdapterRecyclerViewItemPos :Int = -1
+    private var devicesAdapterRecyclerViewItemPos: Int = -1
     var bluetoothGatt: BluetoothGatt? = null
 
     private var retryAttempts = 0
+    private var awaitingPostOtaDisconnect = false
+    private var postOtaReconnectInProgress = false
+    private var postOtaReconnectAttempts = 0
+    private var postOtaRequestRssiUpdates = false
 
-    private lateinit var binding:ActivityDeviceServicesBinding
+    private var otaLogFileName: String = ""
+    private var otaLogFileSize: Int = 0
+    private var lastLoggedOtaProgressMilestone = 0
+    private var otaTotalPackets = 0
+    private var otaPacketsSent = 0
+
+    private lateinit var binding: ActivityDeviceServicesBinding
 
     lateinit var scanFragmentViewModel: ScanFragmentViewModel
 
@@ -124,272 +160,359 @@ class DeviceServicesActivity : BaseActivity() {
             }
         }
 
-    private val remoteServicesFragment = RemoteServicesFragment(hideFabOnScrollChangeListener)
-    private val localServicesFragment = LocalServicesFragment()
-    private var activeFragment: Fragment = remoteServicesFragment
+    private lateinit var remoteServicesFragment: RemoteServicesFragment
+    private lateinit var localServicesFragment: LocalServicesFragment
+    private lateinit var activeFragment: Fragment
 
-    private val bondStateChangeListener = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == BluetoothDevice.ACTION_BOND_STATE_CHANGED) {
-                val newState =
-                    intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
-                displayBondState(newState)
-                if (newState == BluetoothDevice.BOND_BONDED) {
-                    showMessage(getString(R.string.device_bonded_successfully))
-                }
-            }
-        }
-    }
+    /** True while Local (Server) tab is visible. */
+    private var isLocalServerTabSelected = false
 
-    private val bluetoothReceiver: BroadcastReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val action = intent.action
-            if (action == BluetoothAdapter.ACTION_STATE_CHANGED) {
-                val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
-                when (state) {
-                    BluetoothAdapter.STATE_OFF -> finish()
-                }
-            }
-        }
-    }
-
-    private val gattCallback: TimeoutGattCallback = object : TimeoutGattCallback() {
-        override fun onReadRemoteRssi(gatt: BluetoothGatt, rssi: Int, status: Int) {
-            if (viewState == ViewState.IDLE) {
-                super.onReadRemoteRssi(gatt, rssi, status)
-                runOnUiThread { binding.tvRssi.text = resources.getString(R.string.n_dBm, rssi) }
-            }
-        }
-
-        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
-            super.onMtuChanged(gatt, mtu, status)
-
-            when (mtuReadType) {
-                MtuReadType.VIEW_INITIALIZATION -> {
-                    MTU = if (status == BluetoothGatt.GATT_SUCCESS) mtu
-                    else DEFAULT_MTU_VALUE
-                    //gatt.requestConnectionPriority(connectionPriority)
-                }
-
-                MtuReadType.UPLOAD_INITIALIZATION -> {
-                    MTU = if (status == BluetoothGatt.GATT_SUCCESS) mtu
-                    else DEFAULT_MTU_VALUE
-                    gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) // optimize upload speed
-                    writeOtaControl(OTA_CONTROL_START_COMMAND)
-                }
-
-                MtuReadType.USER_REQUESTED -> {
-                    if (status == BluetoothGatt.GATT_SUCCESS) {
-                        MTU = mtu
-                        showMessage(getString(R.string.MTU_colon_n, MTU))
-                    } else {
-                        showMessage(getString(R.string.error_requesting_mtu, status))
-                    }
-                    mtuRequestDialog?.dismiss()
-                    mtuRequestDialog = null
-                }
-            }
-        }
-
-        //CALLBACK ON CONNECTION STATUS CHANGES
-        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-            super.onConnectionStateChange(gatt, status, newState)
-            if (bluetoothGatt?.device?.address != gatt.device.address) {
-                /* Some other device changed its state - do not react */
-                return
-            }
-
-            when (newState) {
-                BluetoothGatt.STATE_CONNECTED -> {
-                    if (viewState == ViewState.REBOOTING ||
-                        viewState == ViewState.REBOOTING_NEW_FIRMWARE
-                    ) {
-                        handler.postDelayed({
-                            bluetoothGatt = null
-                            gatt.discoverServices()
-                        }, 250)
-                    }
-                }
-
-                BluetoothGatt.STATE_DISCONNECTED -> {
-                    when (viewState) {
-                        ViewState.IDLE -> when (status) {
-                            0 -> finish()
-                            else -> {
-                                showLongMessage(
-                                    ErrorCodes.getDeviceDisconnectedMessage(
-                                        getDeviceName(),
-                                        status
-                                    )
-                                )
-                                finish()
-                            }
+    private val bondStateChangeListener =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                if (intent.action == BluetoothDevice.ACTION_BOND_STATE_CHANGED) {
+                    val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+                    if (device?.address != bluetoothDevice?.address) return
+                    val newState =
+                        intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
+                    val previousState =
+                        intent.getIntExtra(
+                            BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE,
+                            BluetoothDevice.BOND_NONE,
+                        )
+                    displayBondState(newState)
+                    when (newState) {
+                        BluetoothDevice.BOND_BONDED -> {
+                            logBrowserActivityEvent(activityLogMessageFormatter.createDeviceBondedEntry())
+                            showMessage(getString(R.string.device_bonded_successfully))
                         }
 
-                        ViewState.REBOOTING -> when (status) {
-                            19 -> {
-                                /* Device is reconnecting into ota mode */
-                                showInitializationInfo()
-                            }
+                        BluetoothDevice.BOND_NONE -> {
+                            when (previousState) {
+                                BluetoothDevice.BOND_BONDING -> {
+                                    logBrowserActivityEvent(activityLogMessageFormatter.createBondFailedEntry())
+                                }
 
-                            0 -> {} /* Device reconnecting for another file upload, let it be */
-                            else -> showErrorDialog(status)
-                        }
-
-                        ViewState.UPLOADING -> showErrorDialog(status)
-                        ViewState.REBOOTING_NEW_FIRMWARE -> { /* Do nothing */
-                            Log.d("BLE_DEBUG","reboot completed")
-                            BLEUtils.IS_FIRMWARE_REBOOTED = true
-                            BLEUtils.REBOOTED_FIRMWARE_GATT_ADDRESS = gatt.device.address
-                        }
-
-                        else -> {
-                            finish()
-                        }
-                    }
-                }
-            }
-        }
-
-        //CALLBACK ON CHARACTERISTIC READ
-        override fun onCharacteristicRead(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int
-        ) {
-            super.onCharacteristicRead(gatt, characteristic, status)
-            remoteServicesFragment.updateCurrentCharacteristicView(characteristic.uuid)
-
-            if (viewState == ViewState.REBOOTING_NEW_FIRMWARE) {
-                runOnUiThread { supportActionBar?.title = characteristic.getStringValue(0) }
-                viewState = ViewState.IDLE
-                bluetoothService?.isNotificationEnabled = true
-
-                handler.postDelayed({
-                    initServicesFragments(bluetoothGatt?.services.orEmpty())
-                    mtuReadType = MtuReadType.VIEW_INITIALIZATION
-                    gatt.requestMtu(INITIALIZATION_MTU_VALUE)
-                }, GATT_FETCH_ON_SERVICE_DISCOVERED_DELAY)
-            }
-        }
-
-        //CALLBACK ON CHARACTERISTIC WRITE (PROPERTY: WHITE)
-        override fun onCharacteristicWrite(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic,
-            status: Int
-        ) {
-            super.onCharacteristicWrite(gatt, characteristic, status)
-            remoteServicesFragment.updateCurrentCharacteristicView(characteristic.uuid, status)
-
-            if (status != BluetoothGatt.GATT_SUCCESS) {
-                showErrorDialog(status)
-                if (viewState == ViewState.UPLOADING) viewState = ViewState.IDLE
-            } else {
-                when (characteristic.uuid) {
-                    UuidConsts.OTA_CONTROL -> {
-                        when (characteristic.value[0]) {
-                            0x00.toByte() -> {
-                                if (viewState == ViewState.REBOOTING) {
-                                    reloadDeviceIntoOtaMode()
-                                } else if (viewState == ViewState.INITIALIZING_UPLOAD) {
-                                    viewState = ViewState.UPLOADING
-                                    startOtaUpload()
+                                BluetoothDevice.BOND_BONDED -> {
+                                    logBrowserActivityEvent(activityLogMessageFormatter.createBondRemovedEntry())
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
 
-                            0x03.toByte() -> {
-                                if (viewState == ViewState.UPLOADING) {
-                                    viewState = ViewState.IDLE
-                                    if (boolFullOTA) {
-                                        prepareForNextUpload()
-                                    } else {
-                                        runOnUiThread { otaProgressDialog?.toggleEndButton(isEnabled = true) }
+    private val bluetoothReceiver: BroadcastReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) {
+                val action = intent.action
+                if (action == BluetoothAdapter.ACTION_STATE_CHANGED) {
+                    val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+                    when (state) {
+                        BluetoothAdapter.STATE_OFF -> finish()
+                    }
+                }
+            }
+        }
+
+    private val gattCallback: TimeoutGattCallback =
+        object : TimeoutGattCallback() {
+            override fun onReadRemoteRssi(
+                gatt: BluetoothGatt,
+                rssi: Int,
+                status: Int,
+            ) {
+                if (viewState == ViewState.IDLE) {
+                    super.onReadRemoteRssi(gatt, rssi, status)
+                    runOnUiThread { binding.tvRssi.text = resources.getString(R.string.n_dBm, rssi) }
+                }
+            }
+
+            override fun onMtuChanged(
+                gatt: BluetoothGatt,
+                mtu: Int,
+                status: Int,
+            ) {
+                super.onMtuChanged(gatt, mtu, status)
+
+                when (mtuReadType) {
+                    MtuReadType.VIEW_INITIALIZATION -> {
+                        MTU =
+                            if (status == BluetoothGatt.GATT_SUCCESS) {
+                                mtu
+                            } else {
+                                DEFAULT_MTU_VALUE
+                            }
+                        // gatt.requestConnectionPriority(connectionPriority)
+                    }
+
+                    MtuReadType.UPLOAD_INITIALIZATION -> {
+                        if (status == BluetoothGatt.GATT_SUCCESS) {
+                            MTU = mtu
+                            gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                            writeOtaControl(OTA_CONTROL_START_COMMAND)
+                        } else {
+                            logOtaAttFailure("MTU Negotiation", status)
+                        }
+                    }
+
+                    MtuReadType.USER_REQUESTED -> {
+                        if (status == BluetoothGatt.GATT_SUCCESS) {
+                            MTU = mtu
+                            showMessage(getString(R.string.MTU_colon_n, MTU))
+                        } else {
+                            showMessage(getString(R.string.error_requesting_mtu, status))
+                        }
+                        mtuRequestDialog?.dismiss()
+                        mtuRequestDialog = null
+                    }
+                }
+            }
+
+            // CALLBACK ON CONNECTION STATUS CHANGES
+            override fun onConnectionStateChange(
+                gatt: BluetoothGatt,
+                status: Int,
+                newState: Int,
+            ) {
+                super.onConnectionStateChange(gatt, status, newState)
+                if (!isCallbackForCurrentDevice(gatt)) {
+                    // Some other device changed its state - do not react
+                    return
+                }
+
+                when (newState) {
+                    BluetoothGatt.STATE_CONNECTED -> {
+                        if (viewState == ViewState.REBOOTING) {
+                            bluetoothGatt = gatt
+                            handler.postDelayed({ gatt.discoverServices() }, GATT_CONNECT_STABILIZE_DELAY)
+                        } else if (viewState == ViewState.REBOOTING_NEW_FIRMWARE) {
+                            bluetoothGatt = gatt
+                            postOtaReconnectAttempts = 0
+                            discoverServicesAfterFirmwareReboot(gatt)
+                        }
+                    }
+
+                    BluetoothGatt.STATE_DISCONNECTED -> {
+                        when (viewState) {
+                            ViewState.IDLE -> {
+                                when (status) {
+                                    0 -> {
+                                        finish()
+                                    }
+
+                                    else -> {
+                                        showLongMessage(
+                                            ErrorCodes.getDeviceDisconnectedMessage(
+                                                getDeviceName(),
+                                                status,
+                                            ),
+                                        )
+                                        finish()
                                     }
                                 }
                             }
 
-                            else -> {}
+                            ViewState.REBOOTING -> {
+                                when (status) {
+                                    19 -> {
+                                        // Device is reconnecting into ota mode
+                                        showInitializationInfo()
+                                    }
+
+                                    0 -> {}
+
+                                    // Device reconnecting for another file upload, let it be
+                                    else -> {
+                                        showErrorDialog(status)
+                                    }
+                                }
+                            }
+
+                            ViewState.UPLOADING -> {
+                                showErrorDialog(status)
+                            }
+
+                            ViewState.REBOOTING_NEW_FIRMWARE -> {
+                                handlePostOtaDisconnect(gatt, status)
+                            }
+
+                            else -> {
+                                finish()
+                            }
                         }
                     }
-
-                    UuidConsts.OTA_DATA -> handleReliableUploadResponse()
                 }
             }
-            bluetoothGatt?.readCharacteristic(characteristic)
-        }
 
-        //CALLBACK ON DESCRIPTOR WRITE
-        override fun onDescriptorWrite(
-            gatt: BluetoothGatt,
-            descriptor: BluetoothGattDescriptor,
-            status: Int
-        ) {
-            super.onDescriptorWrite(gatt, descriptor, status)
-            remoteServicesFragment.updateDescriptorView(descriptor)
-        }
+            // CALLBACK ON CHARACTERISTIC READ
+            override fun onCharacteristicRead(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicRead(gatt, characteristic, status)
+                remoteServicesFragment.updateCurrentCharacteristicView(characteristic.uuid)
 
-        //CALLBACK ON DESCRIPTOR READ
-        override fun onDescriptorRead(
-            gatt: BluetoothGatt,
-            descriptor: BluetoothGattDescriptor,
-            status: Int
-        ) {
-            super.onDescriptorRead(gatt, descriptor, status)
-            remoteServicesFragment.updateDescriptorView(descriptor)
-        }
+                if (viewState == ViewState.REBOOTING_NEW_FIRMWARE) {
+                    val updatedDeviceName =
+                        if (status == BluetoothGatt.GATT_SUCCESS) {
+                            characteristic.getStringValue(0)
+                        } else {
+                            logOtaAttFailure("Firmware Verification", status)
+                            gatt.device.name
+                        }
+                    completePostOtaFirmwareReboot(gatt, updatedDeviceName)
+                }
+            }
 
-        //CALLBACK ON CHARACTERISTIC CHANGED VALUE (READ - CHARACTERISTIC NOTIFICATION)
-        override fun onCharacteristicChanged(
-            gatt: BluetoothGatt,
-            characteristic: BluetoothGattCharacteristic
-        ) {
-            super.onCharacteristicChanged(gatt, characteristic)
-            remoteServicesFragment.updateCharacteristicView(characteristic)
-        }
+            // CALLBACK ON CHARACTERISTIC WRITE (PROPERTY: WHITE)
+            override fun onCharacteristicWrite(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+                status: Int,
+            ) {
+                super.onCharacteristicWrite(gatt, characteristic, status)
+                remoteServicesFragment.updateCurrentCharacteristicView(characteristic.uuid, status)
 
-        //CALLBACK ON SERVICES DISCOVERED
-        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            super.onServicesDiscovered(gatt, status)
-            bluetoothGatt = gatt
-
-            if (status != BluetoothGatt.GATT_SUCCESS) showErrorDialog(status)
-            else {
-                printServicesInfo(gatt)
-                otaDataCharPresent = (gatt.getService(UuidConsts.OTA_SERVICE)
-                    ?.getCharacteristic(UuidConsts.OTA_DATA) != null)
-
-                when (viewState) {
-                    ViewState.REFRESHING_SERVICES -> {
-                        handler.postDelayed({
-                            runOnUiThread { initServicesFragments(bluetoothGatt?.services.orEmpty()) }
-                        }, GATT_FETCH_ON_SERVICE_DISCOVERED_DELAY)
-                        viewState = ViewState.IDLE
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    if (isOtaFlowActive()) {
+                        logOtaAttFailure(currentOtaFailureStage("Characteristic Write"), status)
                     }
+                    showErrorDialog(status)
+                    if (viewState == ViewState.UPLOADING) viewState = ViewState.IDLE
+                } else {
+                    when (characteristic.uuid) {
+                        UuidConsts.OTA_CONTROL -> {
+                            when (characteristic.value[0]) {
+                                0x00.toByte() -> {
+                                    if (viewState == ViewState.REBOOTING) {
+                                        reloadDeviceIntoOtaMode()
+                                    } else if (viewState == ViewState.INITIALIZING_UPLOAD) {
+                                        viewState = ViewState.UPLOADING
+                                        startOtaUpload()
+                                    }
+                                }
 
-                    ViewState.IDLE -> {
-                        handler.postDelayed({
-                            initServicesFragments(bluetoothGatt?.services.orEmpty())
-                            mtuReadType = MtuReadType.VIEW_INITIALIZATION
-                            gatt.requestMtu(INITIALIZATION_MTU_VALUE)
-                        }, GATT_FETCH_ON_SERVICE_DISCOVERED_DELAY)
+                                0x03.toByte() -> {
+                                    if (viewState == ViewState.UPLOADING) {
+                                        viewState = ViewState.IDLE
+                                        if (boolFullOTA) {
+                                            prepareForNextUpload()
+                                        } else {
+                                            runOnUiThread { otaProgressDialog?.toggleEndButton(isEnabled = true) }
+                                        }
+                                    }
+                                }
+
+                                else -> {}
+                            }
+                        }
+
+                        UuidConsts.OTA_DATA -> {
+                            handleReliableUploadResponse()
+                        }
                     }
+                }
+            }
 
-                    ViewState.REBOOTING -> {
-                        viewState = ViewState.INITIALIZING_UPLOAD
-                        mtuReadType = MtuReadType.UPLOAD_INITIALIZATION
-                        bluetoothGatt?.requestMtu(INITIALIZATION_MTU_VALUE)
+            // CALLBACK ON DESCRIPTOR WRITE
+            override fun onDescriptorWrite(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                super.onDescriptorWrite(gatt, descriptor, status)
+                remoteServicesFragment.updateDescriptorView(descriptor)
+            }
+
+            // CALLBACK ON DESCRIPTOR READ
+            override fun onDescriptorRead(
+                gatt: BluetoothGatt,
+                descriptor: BluetoothGattDescriptor,
+                status: Int,
+            ) {
+                super.onDescriptorRead(gatt, descriptor, status)
+                remoteServicesFragment.updateDescriptorView(descriptor)
+            }
+
+            // CALLBACK ON CHARACTERISTIC CHANGED VALUE (READ - CHARACTERISTIC NOTIFICATION)
+            override fun onCharacteristicChanged(
+                gatt: BluetoothGatt,
+                characteristic: BluetoothGattCharacteristic,
+            ) {
+                super.onCharacteristicChanged(gatt, characteristic)
+                remoteServicesFragment.updateCharacteristicView(characteristic)
+            }
+
+            // CALLBACK ON SERVICES DISCOVERED
+            override fun onServicesDiscovered(
+                gatt: BluetoothGatt,
+                status: Int,
+            ) {
+                super.onServicesDiscovered(gatt, status)
+                bluetoothGatt = gatt
+
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    if (viewState == ViewState.REBOOTING_NEW_FIRMWARE) {
+                        retryPostOtaReconnectIfNeeded()
+                    } else {
+                        showErrorDialog(status)
                     }
+                } else {
+                    printServicesInfo(gatt)
+                    otaDataCharPresent = (
+                        gatt
+                            .getService(UuidConsts.OTA_SERVICE)
+                            ?.getCharacteristic(UuidConsts.OTA_DATA) != null
+                    )
 
-                    ViewState.REBOOTING_NEW_FIRMWARE -> {
-                        bluetoothGatt?.readCharacteristic(getDeviceNameCharacteristic())
+                    when (viewState) {
+                        ViewState.REFRESHING_SERVICES -> {
+                            handler.postDelayed({
+                                runOnUiThread { initServicesFragments(bluetoothGatt?.services.orEmpty()) }
+                            }, GATT_FETCH_ON_SERVICE_DISCOVERED_DELAY)
+                            viewState = ViewState.IDLE
+                        }
+
+                        ViewState.IDLE -> {
+                            handler.postDelayed({
+                                initServicesFragments(bluetoothGatt?.services.orEmpty())
+                                mtuReadType = MtuReadType.VIEW_INITIALIZATION
+                                gatt.requestMtu(INITIALIZATION_MTU_VALUE)
+                                bluetoothDevice?.address?.let(browserActivityLogSessionManager::recordDiscoverServices)
+                            }, GATT_FETCH_ON_SERVICE_DISCOVERED_DELAY)
+                        }
+
+                        ViewState.REBOOTING -> {
+                            viewState = ViewState.INITIALIZING_UPLOAD
+                            mtuReadType = MtuReadType.UPLOAD_INITIALIZATION
+                            bluetoothGatt?.requestMtu(INITIALIZATION_MTU_VALUE)
+                        }
+
+                        ViewState.REBOOTING_NEW_FIRMWARE -> {
+                            postOtaReconnectInProgress = false
+                            val deviceNameCharacteristic = getDeviceNameCharacteristic()
+                            if (deviceNameCharacteristic != null) {
+                                logActivityLogReadRequest(deviceNameCharacteristic)
+                                bluetoothGatt?.readCharacteristic(deviceNameCharacteristic)
+                            } else {
+                                completePostOtaFirmwareReboot(gatt, gatt.device.name)
+                            }
+                        }
+
+                        else -> {}
                     }
-
-                    else -> {}
                 }
             }
         }
-    }
 
     private fun showInitializationInfo() {
         runOnUiThread { otaLoadingDialog?.updateMessage(getString(R.string.ota_rebooting_text)) }
@@ -400,11 +523,19 @@ class DeviceServicesActivity : BaseActivity() {
 
     private fun startOtaUpload() {
         hideOtaLoadingDialog()
+        updateOtaLogFileMetadata()
+        resetOtaProgressLogging()
         otafile = readChosenFile()
+        if (otafile == null) {
+            logOtaFailure("File Read", "Unable to read the selected GBL firmware file")
+            viewState = ViewState.IDLE
+            return
+        }
         pack = 0
         if (reliable) {
             setupMtuDivisible()
         }
+        prepareOtaProgressTracking(otafile?.size ?: 0)
 
         hideOtaProgressDialog()
         showOtaProgressDialog(
@@ -413,14 +544,27 @@ class DeviceServicesActivity : BaseActivity() {
                 otafile?.size,
                 if (reliable) mtuDivisible else MTU,
                 doubleStepUpload,
-                if (doubleStepUpload) stackPath != "" else true
-            )
+                if (doubleStepUpload) stackPath != "" else true,
+            ),
+        )
+        logBrowserActivityEvent(
+            activityLogMessageFormatter.createBleBrowserOtaUploadStartedEntry(
+                deviceName = getDeviceName(),
+                deviceAddress = bluetoothDevice?.address.orEmpty(),
+                fileName = otaLogFileName,
+                fileSize = otafile?.size ?: otaLogFileSize,
+                reliableMode = reliable,
+                fileType = currentOtaFileType.name,
+            ),
         )
 
         Thread {
             Thread.sleep(DIALOG_DELAY)
-            if (reliable) otaWriteDataReliable()
-            else writeOtaData(otafile)
+            if (reliable) {
+                otaWriteDataReliable()
+            } else {
+                writeOtaData(otafile)
+            }
         }.start()
     }
 
@@ -449,6 +593,14 @@ class DeviceServicesActivity : BaseActivity() {
                     }
                 }
                 retryAttempts = 0
+                logBrowserActivityEvent(
+                    activityLogMessageFormatter.createBleBrowserOtaUploadCompletedEntry(
+                        getDeviceName(),
+                        bluetoothDevice?.address.orEmpty(),
+                        otaLogFileName.ifBlank { resolveCurrentOtaFileName() },
+                    ),
+                )
+                logOtaProgressIfNeeded(100)
                 writeOtaControl(OTA_CONTROL_END_COMMAND)
             }
         }
@@ -465,13 +617,21 @@ class DeviceServicesActivity : BaseActivity() {
     }
 
     private fun showErrorDialog(status: Int) {
+        if (isOtaFlowActive()) {
+            logOtaFailure(currentOtaFailureStage("Connection"), formatOtaError(status))
+        }
         runOnUiThread {
-            errorDialog = ErrorDialog(status, object : OtaErrorCallback {
-                override fun onDismiss() {
-                    bluetoothGatt?.disconnect() ?: finish()
-                    errorDialog = null
-                }
-            })
+            errorDialog =
+                ErrorDialog(
+                    status,
+                    object : OtaErrorCallback {
+                        override fun onDismiss() {
+                            viewState = ViewState.IDLE
+                            bluetoothGatt?.disconnect() ?: finish()
+                            errorDialog = null
+                        }
+                    },
+                )
             errorDialog?.show(supportFragmentManager, "ota_error_dialog")
         }
     }
@@ -480,12 +640,18 @@ class DeviceServicesActivity : BaseActivity() {
      * ACTIVITY STATES MACHINE
      */
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Dialogs hosted here (OTA, write, MTU, unbond, etc.) take constructor
+        // arguments and have no public empty constructor. Fragment 1.3+ restores
+        // via SavedStateRegistry even when super.onCreate(null) is used, which
+        // throws Fragment.InstantiationException / NoSuchMethodException.
+        // GATT UI cannot be restored from saved state anyway — drop fragment state.
+        discardUnrestorableFragmentState(savedInstanceState)
         super.onCreate(savedInstanceState)
         binding = ActivityDeviceServicesBinding.inflate(LayoutInflater.from(this))
         setContentView(binding.root)
 
         bluetoothDevice = intent.getParcelableExtra(CONNECTED_DEVICE)
-        devicesAdapterRecyclerViewItemPos = intent.getIntExtra(RECYCLERVIEW_POSITION,-1)
+        devicesAdapterRecyclerViewItemPos = intent.getIntExtra(RECYCLERVIEW_POSITION, -1)
         setupBottomNavigation()
         setupActionBar()
         setupUiListeners()
@@ -498,39 +664,134 @@ class DeviceServicesActivity : BaseActivity() {
     }
 
     private fun setupBottomNavigation() {
-        supportFragmentManager.beginTransaction().apply {
-            add(R.id.services_fragment_container, localServicesFragment)
-            hide(localServicesFragment)
-            add(R.id.services_fragment_container, remoteServicesFragment)
-        }.commit()
-
-
-        binding.servicesBottomNav.setOnNavigationItemSelectedListener { item ->
-            (when (item.itemId) {
-                R.id.services_nav_remote -> {
-                    toggleRemoteActions(isRemoteFragmentOn = true)
-                    supportActionBar?.title = getDeviceName()
+        val existingRemote = supportFragmentManager.findFragmentByTag(TAG_REMOTE_SERVICES)
+        if (existingRemote == null) {
+            remoteServicesFragment = RemoteServicesFragment()
+            localServicesFragment = LocalServicesFragment()
+            remoteServicesFragment.setOnScrollChangeListener(hideFabOnScrollChangeListener)
+            supportFragmentManager
+                .beginTransaction()
+                .apply {
+                    add(R.id.services_fragment_container, localServicesFragment, TAG_LOCAL_SERVICES)
+                    hide(localServicesFragment)
+                    add(R.id.services_fragment_container, remoteServicesFragment, TAG_REMOTE_SERVICES)
+                }.commit()
+            activeFragment = remoteServicesFragment
+        } else {
+            remoteServicesFragment = existingRemote as RemoteServicesFragment
+            localServicesFragment =
+                supportFragmentManager.findFragmentByTag(TAG_LOCAL_SERVICES) as LocalServicesFragment
+            remoteServicesFragment.setOnScrollChangeListener(hideFabOnScrollChangeListener)
+            activeFragment =
+                if (localServicesFragment.isHidden) {
                     remoteServicesFragment
-                }
-
-                R.id.services_nav_local -> {
-                    toggleRemoteActions(isRemoteFragmentOn = false)
-                    supportActionBar?.title = bluetoothService?.bluetoothAdapter?.name
+                } else {
                     localServicesFragment
                 }
+        }
 
-                else -> null
-            })?.let { newFragment ->
-                supportFragmentManager.beginTransaction().apply {
-                    hide(activeFragment)
-                    show(newFragment)
-                }.commit()
+        binding.servicesBottomNav.setOnNavigationItemSelectedListener { item ->
+            (
+                when (item.itemId) {
+                    R.id.services_nav_remote -> {
+                        isLocalServerTabSelected = false
+                        toggleRemoteActions(isRemoteFragmentOn = true)
+                        setToolbarTitle(getDeviceName())
+                        remoteServicesFragment
+                    }
+
+                    R.id.services_nav_local -> {
+                        isLocalServerTabSelected = true
+                        toggleRemoteActions(isRemoteFragmentOn = false)
+                        // Same as pre-CBAP: show this phone's Bluetooth adapter name
+                        // (e.g. "Subramani's M11"), never the temporary CBAP advertising name.
+                        setToolbarTitle(resolveLocalServerTitle())
+                        localServicesFragment
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            )?.let { newFragment ->
+                supportFragmentManager
+                    .beginTransaction()
+                    .apply {
+                        hide(activeFragment)
+                        show(newFragment)
+                    }.commit()
                 activeFragment = newFragment
+                if (isLocalServerTabSelected) {
+                    binding.toolbar.post { setToolbarTitle(resolveLocalServerTitle()) }
+                }
                 binding.servicesBottomNav.post { applyDeviceServicesBottomNavItemStyles() }
                 true
             } ?: false
         }
         binding.servicesBottomNav.post { applyDeviceServicesBottomNavItemStyles() }
+    }
+
+    /**
+     * Local (Server) toolbar title = this phone's Bluetooth adapter name
+     * (e.g. "Subramani's M11" as in the reference screenshot).
+     * Never uses the bottom-nav label "Local (Server)", and skips temporary CBAP names.
+     */
+    fun resolveLocalServerTitle(): String {
+        val liveName = readBluetoothAdapterName()
+        if (liveName.isNotBlank() && !isCbapDemoAdapterName(liveName)) {
+            rememberLocalServerAdapterName(liveName)
+            return liveName
+        }
+        val cached = loadRememberedLocalServerAdapterName()
+        if (cached.isNotBlank()) return cached
+        // Last resort: device model — still not the "Local (Server)" nav label.
+        return Build.MODEL.orEmpty().ifBlank { getString(R.string.not_advertising_shortcut) }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun readBluetoothAdapterName(): String {
+        runCatching {
+            bluetoothService
+                ?.bluetoothAdapter
+                ?.name
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        }.getOrNull()?.let { return it }
+
+        runCatching {
+            val manager = getSystemService(BLUETOOTH_SERVICE) as? BluetoothManager
+            manager
+                ?.adapter
+                ?.name
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+        }.getOrNull()?.let { return it }
+
+        return ""
+    }
+
+    private fun isCbapDemoAdapterName(name: String): Boolean {
+        val normalized = name.lowercase(Locale.US)
+        return normalized == "cbap" || normalized == "cbap+" || normalized.startsWith("cbap")
+    }
+
+    private fun rememberLocalServerAdapterName(name: String) {
+        getSharedPreferences(PREFS_DEVICE_SERVICES, MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LOCAL_SERVER_ADAPTER_NAME, name)
+            .apply()
+    }
+
+    private fun loadRememberedLocalServerAdapterName(): String =
+        getSharedPreferences(PREFS_DEVICE_SERVICES, MODE_PRIVATE)
+            .getString(KEY_LOCAL_SERVER_ADAPTER_NAME, null)
+            ?.trim()
+            .orEmpty()
+
+    fun setToolbarTitle(title: CharSequence) {
+        if (!::binding.isInitialized) return
+        binding.toolbar.title = title
+        supportActionBar?.title = title
     }
 
     /**
@@ -540,20 +801,23 @@ class DeviceServicesActivity : BaseActivity() {
      */
     private fun applyDeviceServicesBottomNavItemStyles() {
         val font = ResourcesCompat.getFont(this, R.font.stolzl_medium) ?: return
-        val labelColors = ContextCompat.getColorStateList(this, R.color.device_services_remote_nav_text_color)
-            ?: return
+        val labelColors =
+            ContextCompat.getColorStateList(this, R.color.device_services_remote_nav_text_color)
+                ?: return
         val menuView = binding.servicesBottomNav.getChildAt(0) as? ViewGroup ?: return
 
         fun applyNavItemStyle(itemView: View) {
             itemView.findViewById<ImageView>(R.id.navigation_bar_item_icon_view)?.let { icon ->
                 ImageViewCompat.setImageTintList(icon, labelColors)
             }
+
             fun applyToTextViews(view: View) {
                 when (view) {
                     is TextView -> {
                         view.typeface = font
                         view.setTextColor(labelColors)
                     }
+
                     is ViewGroup -> {
                         for (i in 0 until view.childCount) {
                             applyToTextViews(view.getChildAt(i))
@@ -565,9 +829,10 @@ class DeviceServicesActivity : BaseActivity() {
         }
 
         listOf(R.id.services_nav_remote, R.id.services_nav_local).forEach { itemId ->
-            val itemView = (0 until menuView.childCount)
-                .map { menuView.getChildAt(it) }
-                .firstOrNull { it.id == itemId }
+            val itemView =
+                (0 until menuView.childCount)
+                    .map { menuView.getChildAt(it) }
+                    .firstOrNull { it.id == itemId }
             itemView?.let { applyNavItemStyle(it) }
         }
     }
@@ -578,8 +843,11 @@ class DeviceServicesActivity : BaseActivity() {
         createBondMenu?.isVisible = isRemoteFragmentOn
 
         binding.connectionInfo.visibility =
-            if (isRemoteFragmentOn) View.VISIBLE
-            else View.GONE
+            if (isRemoteFragmentOn) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
         toggleMenuItemsVisibility(isRemoteFragmentOn)
     }
 
@@ -596,8 +864,8 @@ class DeviceServicesActivity : BaseActivity() {
         supportActionBar?.apply {
             setDisplayHomeAsUpEnabled(true)
             setDisplayShowHomeEnabled(true)
-            title = getDeviceName()
         }
+        setToolbarTitle(getDeviceName())
     }
 
     private fun setupUiListeners() {
@@ -605,57 +873,55 @@ class DeviceServicesActivity : BaseActivity() {
             if (isUiCreated) checkForOtaCharacteristic()
         }
         binding.btnDisconnect.setOnClickListener {
-
-            if(null != intent && intent.getStringExtra(ORIGIN).equals("BrowserFragment",true)){
-                if(devicesAdapterRecyclerViewItemPos >= 0){
-                    if(null != scanFragmentViewModel){
-                        scanFragmentViewModel.setDeviceConnectionState(devicesAdapterRecyclerViewItemPos, connectionState = BluetoothDeviceInfo.ConnectionState.DISCONNECTED)
+            if (null != intent && intent.getStringExtra(ORIGIN).equals("BrowserFragment", true)) {
+                if (devicesAdapterRecyclerViewItemPos >= 0) {
+                    if (null != scanFragmentViewModel) {
+                        scanFragmentViewModel.setDeviceConnectionState(
+                            devicesAdapterRecyclerViewItemPos,
+                            connectionState = BluetoothDeviceInfo.ConnectionState.DISCONNECTED,
+                        )
                     }
-                    if(null != bluetoothDevice){
+                    if (null != bluetoothDevice) {
                         bluetoothService?.disconnectGatt(bluetoothDevice!!.address)
                     }
-                }else{
+                } else {
                     println("Error: Invalid devicesAdapterRecyclerViewItemPos in setupUiListeners")
                     Log.e("Error: ", "Invalid devicesAdapterRecyclerViewItemPos in setupUiListeners")
-
                 }
-            }else{
+            } else {
                 bluetoothService?.disconnectGatt(bluetoothDevice!!.address)
             }
-
         }
     }
 
     private fun checkForOtaCharacteristic() {
-        if (getOtaControlCharacteristic() != null) showOtaConfigDialog()
-        else OtaCharacteristicMissingDialog().show(
-            supportFragmentManager,
-            "ota_characteristic_missing_dialog"
-        )
+        if (getOtaControlCharacteristic() != null) {
+            showOtaConfigDialog()
+        } else {
+            OtaCharacteristicMissingDialog().show(
+                supportFragmentManager,
+                "ota_characteristic_missing_dialog",
+            )
+        }
     }
 
     private fun registerReceivers() {
-
         registerReceiver(bluetoothReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
         registerReceiver(
             bondStateChangeListener,
-            IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+            IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
         )
-
     }
 
     private fun displayBondState(newState: Int? = null) {
-
         val state = newState ?: bluetoothGatt?.device?.bondState ?: BluetoothDevice.BOND_NONE
         val createBondMenu = menu?.findItem(R.id.menu_create_bond)
         when (state) {
             BluetoothDevice.BOND_BONDED -> {
-
                 binding.tvBondState.text = getString(R.string.bonded)
 
                 createBondMenu?.isEnabled = true
                 createBondMenu?.title = getString(R.string.delete_bond)
-
             }
 
             BluetoothDevice.BOND_BONDING -> {
@@ -670,39 +936,44 @@ class DeviceServicesActivity : BaseActivity() {
 
                 createBondMenu?.isEnabled = true
                 createBondMenu?.title = getString(R.string.create_bond)
-
             }
 
             else -> {}
         }
     }
 
-    private fun getOtaControlCharacteristic(): BluetoothGattCharacteristic? {
-        return bluetoothGatt?.getService(UuidConsts.OTA_SERVICE)
+    private fun getOtaControlCharacteristic(): BluetoothGattCharacteristic? =
+        bluetoothGatt
+            ?.getService(UuidConsts.OTA_SERVICE)
             ?.getCharacteristic(UuidConsts.OTA_CONTROL)
-    }
 
-    private fun getDeviceNameCharacteristic(): BluetoothGattCharacteristic? {
-        return bluetoothGatt?.getService(UuidConsts.GENERIC_ACCESS)
+    private fun getDeviceNameCharacteristic(): BluetoothGattCharacteristic? =
+        bluetoothGatt
+            ?.getService(UuidConsts.GENERIC_ACCESS)
             ?.getCharacteristic(UuidConsts.DEVICE_NAME)
-    }
 
     private fun setActivityResult() {
-        setResult(REFRESH_INFO_RESULT_CODE, Intent().apply {
-            putExtra(CONNECTED_DEVICE, bluetoothDevice)
-            putExtra(
-                CONNECTION_STATE,
-                if (bluetoothService?.isGattConnected(bluetoothDevice?.address) == true) BluetoothGatt.STATE_CONNECTED
-                else BluetoothGatt.STATE_DISCONNECTED
-            )
-        })
+        setResult(
+            REFRESH_INFO_RESULT_CODE,
+            Intent().apply {
+                putExtra(CONNECTED_DEVICE, bluetoothDevice)
+                putExtra(
+                    CONNECTION_STATE,
+                    if (bluetoothService?.isGattConnected(bluetoothDevice?.address) == true) {
+                        BluetoothGatt.STATE_CONNECTED
+                    } else {
+                        BluetoothGatt.STATE_DISCONNECTED
+                    },
+                )
+            },
+        )
     }
 
     override fun onResume() {
         super.onResume()
         bluetoothService?.apply {
             registerGattCallback(gattCallback)
-            if (!isGattConnected()) {
+            if (!isGattConnected() && !isOtaFlowActive()) {
                 showMessage(R.string.toast_debug_connection_failed)
                 finish()
             }
@@ -722,38 +993,45 @@ class DeviceServicesActivity : BaseActivity() {
                     if (mtuRequestDialog?.isVisible == true && mtuRequestDialog?.isShowing() == true) {
                         mtuRequestDialog?.dismiss()
                     }
-                    if(otaConfigDialog?.isVisible == true && otaConfigDialog?.isShowing() == true){
+                    if (otaConfigDialog?.isVisible == true && otaConfigDialog?.isShowing() == true) {
                         otaConfigDialog?.dismiss()
                     }
                 }
                 hideOtaProgressDialog()
                 hideOtaLoadingDialog()
                 runOnUiThread {
-                    if(errorDialog?.isVisible == true && errorDialog?.isShowing() == true){
+                    if (errorDialog?.isVisible == true && errorDialog?.isShowing() == true) {
                         errorDialog?.dismiss()
                     }
-
                 }
             }
             unregisterReceivers()
+            handler.removeCallbacks(postOtaReconnectRunnable)
             bluetoothService?.isNotificationEnabled = true
             bluetoothBinding?.unbind()
         } catch (e: Exception) {
-            if(e is IllegalStateException){
-                Log.e("Devices Services Activity","Illegal State Exception")
-            }else{
-                Log.e("Devices Services Activity","Exception"+e.message)
+            if (e is IllegalStateException) {
+                Log.e("Devices Services Activity", "Illegal State Exception")
+            } else {
+                Log.e("Devices Services Activity", "Exception" + e.message)
             }
         }
-
-
     }
 
     override fun finish() {
+        archiveBrowserActivityLogSessionOnExit()
         hideOtaLoadingDialog()
         hideOtaProgressDialog()
         setActivityResult()
         super.finish()
+    }
+
+    private fun archiveBrowserActivityLogSessionOnExit() {
+        val address = bluetoothDevice?.address ?: return
+        if (!browserActivityLogSessionManager.hasActiveSession(address)) return
+        browserActivityLogSessionManager.setSuppressDisconnectArchive(address, false)
+        val endReason = if (isOtaFlowActive()) "ota_interrupted" else "user_exit"
+        browserActivityLogSessionManager.archiveSession(address, endReason)
     }
 
     private fun unregisterReceivers() {
@@ -775,23 +1053,34 @@ class DeviceServicesActivity : BaseActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.show_logs -> showLogFragment()
+            R.id.show_logs -> {
+                showLogFragment()
+            }
+
             R.id.request_priority -> {
                 ConnectionRequestDialog(connectionPriority, connectionRequestCallback)
                     .show(supportFragmentManager, CONNECTION_REQUEST_DIALOG_FRAGMENT)
             }
 
             R.id.request_mtu -> {
-                mtuRequestDialog = MtuRequestDialog(MTU, mtuRequestCallback).also {
-                    it.show(supportFragmentManager, MTU_REQUEST_DIALOG_FRAGMENT)
-                }
+                mtuRequestDialog =
+                    MtuRequestDialog(MTU, mtuRequestCallback).also {
+                        it.show(supportFragmentManager, MTU_REQUEST_DIALOG_FRAGMENT)
+                    }
             }
 
             R.id.menu_create_bond -> {
                 bluetoothGatt?.device?.let {
                     when (it.bondState) {
-                        BluetoothDevice.BOND_BONDED -> askUnbondDevice(it)
-                        BluetoothDevice.BOND_NONE -> it.createBond()
+                        BluetoothDevice.BOND_BONDED -> {
+                            askUnbondDevice(it)
+                        }
+
+                        BluetoothDevice.BOND_NONE -> {
+                            logBrowserActivityEvent(activityLogMessageFormatter.createBondingStartedEntry())
+                            it.createBond()
+                        }
+
                         else -> {}
                     }
                 }
@@ -808,66 +1097,214 @@ class DeviceServicesActivity : BaseActivity() {
     }
 
     override fun onBackPressed() {
-        super.onBackPressed()
-
         if (isLogFragmentOn) {
-
-            binding.fragmentContainer.visibility = View.GONE
-            binding.servicesContainer.visibility = View.VISIBLE
-            isLogFragmentOn = false
-            supportActionBar?.title = bluetoothDevice?.name
-            toggleMenuItemsVisibility(areVisible = true)
-        }
-    }
-
-    private val connectionRequestCallback = object : ConnectionRequestDialog.Callback {
-        override fun onConnectionPriorityRequested(priority: Int) {
-            bluetoothGatt?.requestConnectionPriority(priority)
-            connectionPriority = priority
-            showMessage(
-                getString(
-                    when (priority) {
-                        BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER -> R.string.connection_priority_low
-                        BluetoothGatt.CONNECTION_PRIORITY_BALANCED -> R.string.connection_priority_balanced
-                        BluetoothGatt.CONNECTION_PRIORITY_HIGH -> R.string.connection_priority_high
-                        else -> R.string.connection_priority_low
-                    }
-                )
+            activityLogCoordinator.hideLogFragment(
+                this,
+                binding.fragmentContainer,
+                this,
             )
+            return
         }
+        super.onBackPressed()
     }
 
-    private val mtuRequestCallback = object : MtuRequestDialog.Callback {
-        override fun onMtuRequested(requestedMtu: Int) {
-            mtuReadType = MtuReadType.USER_REQUESTED
-            bluetoothGatt?.requestMtu(requestedMtu)
-        }
-    }
-
-    private fun showLogFragment() {
-        supportFragmentManager.beginTransaction().apply {
-            add(R.id.fragment_container, LogFragment())
-            addToBackStack(null)
-        }.commit()
-
+    override fun onLogFragmentShown() {
         binding.fragmentContainer.visibility = View.VISIBLE
-        binding.servicesContainer
         binding.servicesContainer.visibility = View.GONE
         toggleMenuItemsVisibility(areVisible = false)
         isLogFragmentOn = true
+        setToolbarTitle(getString(R.string.activity_log))
+    }
+
+    override fun onLogFragmentHidden() {
+        binding.fragmentContainer.visibility = View.GONE
+        binding.servicesContainer.visibility = View.VISIBLE
+        isLogFragmentOn = false
+        setToolbarTitle(
+            if (isLocalServerTabSelected) {
+                resolveLocalServerTitle()
+            } else {
+                bluetoothDevice?.name ?: getDeviceName()
+            },
+        )
+        toggleMenuItemsVisibility(areVisible = !isLocalServerTabSelected)
+    }
+
+    override fun getLiveLogDeviceAddress(): String? = bluetoothGatt?.device?.address
+
+    override fun isLogHostDeviceConnected(): Boolean = bluetoothService?.isGattConnected(bluetoothDevice?.address) == true
+
+    override fun onLiveActivityLogCleared() {
+        if (!isLogFragmentOn) return
+        val address = bluetoothGatt?.device?.address ?: return
+        if (!isLogHostDeviceConnected()) return
+        val now = System.currentTimeMillis()
+        activityLogRepository.clearLiveLogs(address)
+        activityLogRepository.addConnectedEntry(
+            address,
+            now + CONNECTED_LOG_OFFSET_MS,
+            getDeviceName(),
+        )
+        activityLogRepository.addDiscoverServicesEntry(
+            address,
+            now + DISCOVER_SERVICES_LOG_OFFSET_MS,
+        )
+        (supportFragmentManager.findFragmentByTag(ActivityLogCoordinator.LOG_FRAGMENT_TAG) as? LogFragment)
+            ?.refreshConnectionState()
+    }
+
+    private fun beginOrResumeBrowserActivityLogSession() {
+        val address = bluetoothDevice?.address ?: return
+        browserActivityLogSessionManager.startOrResumeSession(
+            deviceAddress = address,
+            deviceName = getDeviceName(),
+            demoName = getString(R.string.fragment_scan_label),
+        )
+        updateBrowserLogArchiveSuppression()
+    }
+
+    private fun updateBrowserLogArchiveSuppression() {
+        browserActivityLogSessionManager.setSuppressDisconnectArchive(
+            bluetoothDevice?.address,
+            viewState != ViewState.IDLE,
+        )
+    }
+
+    private val connectionRequestCallback =
+        object : ConnectionRequestDialog.Callback {
+            override fun onConnectionPriorityRequested(priority: Int) {
+                bluetoothGatt?.requestConnectionPriority(priority)
+                connectionPriority = priority
+                val priorityLabel =
+                    getString(
+                        when (priority) {
+                            BluetoothGatt.CONNECTION_PRIORITY_LOW_POWER -> R.string.connection_priority_low
+                            BluetoothGatt.CONNECTION_PRIORITY_BALANCED -> R.string.connection_priority_balanced
+                            BluetoothGatt.CONNECTION_PRIORITY_HIGH -> R.string.connection_priority_high
+                            else -> R.string.connection_priority_low
+                        },
+                    )
+                logBrowserActivityEvent(
+                    activityLogMessageFormatter.createConnectionPriorityRequestEntry(priorityLabel),
+                )
+                showMessage(priorityLabel)
+            }
+        }
+
+    private val mtuRequestCallback =
+        object : MtuRequestDialog.Callback {
+            override fun onMtuRequested(requestedMtu: Int) {
+                mtuReadType = MtuReadType.USER_REQUESTED
+                bluetoothGatt?.requestMtu(requestedMtu)
+            }
+        }
+
+    private fun showLogFragment() {
+        activityLogCoordinator.showLogFragment(
+            activity = this,
+            containerId = R.id.fragment_container,
+            containerView = binding.fragmentContainer,
+            deviceAddress = bluetoothGatt?.device?.address,
+            host = this,
+        )
+    }
+
+    fun logActivityLogReadRequest(characteristic: BluetoothGattCharacteristic?) {
+        activityLogGattRequestLogger.logReadRequest(
+            bluetoothDevice?.address,
+            bluetoothGatt,
+            characteristic,
+        )
+    }
+
+    fun logActivityLogWriteRequest(characteristic: BluetoothGattCharacteristic?) {
+        activityLogGattRequestLogger.logBleBrowserWriteRequest(
+            bluetoothDevice?.address,
+            bluetoothGatt,
+            characteristic,
+        )
+    }
+
+    fun logActivityLogEnableNotificationsRequest(characteristic: BluetoothGattCharacteristic?) {
+        activityLogGattRequestLogger.logEnableNotificationsRequest(
+            bluetoothDevice?.address,
+            bluetoothGatt,
+            characteristic,
+        )
+    }
+
+    fun logActivityLogDescriptorSubscriptionRequest(
+        characteristic: BluetoothGattCharacteristic?,
+        subscription: Notifications,
+    ) {
+        activityLogGattRequestLogger.logDescriptorSubscriptionRequest(
+            bluetoothDevice?.address,
+            bluetoothGatt,
+            characteristic,
+            subscription,
+        )
+    }
+
+    fun logActivityLogReadDescriptorRequest(descriptor: BluetoothGattDescriptor?) {
+        activityLogGattRequestLogger.logReadDescriptorRequest(
+            bluetoothDevice?.address,
+            bluetoothGatt,
+            descriptor,
+        )
+    }
+
+    fun logBleBrowserServiceRenamed(
+        uuid: String,
+        previousName: String,
+        newName: String,
+    ) {
+        logBrowserActivityEvent(
+            activityLogMessageFormatter.createBleBrowserServiceRenamedEntry(uuid, previousName, newName),
+        )
+    }
+
+    fun logBleBrowserCharacteristicRenamed(
+        uuid: String,
+        previousName: String,
+        newName: String,
+    ) {
+        logBrowserActivityEvent(
+            activityLogMessageFormatter.createBleBrowserCharacteristicRenamedEntry(
+                uuid,
+                previousName,
+                newName,
+            ),
+        )
+    }
+
+    fun logBleBrowserSessionRenamed(
+        previousName: String,
+        newName: String,
+    ) {
+        logBrowserActivityEvent(
+            activityLogMessageFormatter.createBleBrowserSessionRenamedEntry(previousName, newName),
+        )
+    }
+
+    private fun logBrowserActivityEvent(entry: ActivityLogEntry) {
+        val address = bluetoothGatt?.device?.address ?: return
+        activityLogRepository.addCentralRequestEntry(address, entry)
     }
 
     private fun askUnbondDevice(device: BluetoothDevice) {
         if (SharedPrefUtils(this@DeviceServicesActivity).shouldDisplayUnbondDeviceDialog()) {
-            val dialog = UnbondDeviceDialog(object : UnbondDeviceDialog.Callback {
-                override fun onOkClicked() {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-                        unbondDevice(device)
-                    } else {
-                        removeBond(device)
-                    }
-                }
-            })
+            val dialog =
+                UnbondDeviceDialog(
+                    object : UnbondDeviceDialog.Callback {
+                        override fun onOkClicked() {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                                unbondDevice(device)
+                            } else {
+                                removeBond(device)
+                            }
+                        }
+                    },
+                )
             dialog.show(supportFragmentManager, "dialog_unbond_device")
         } else {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
@@ -891,14 +1328,17 @@ class DeviceServicesActivity : BaseActivity() {
         // Fallback to reflection-based removeBond
         if (!removeBond(device)) {
             if (SharedPrefUtils(this@DeviceServicesActivity).shouldDisplayManualUnbondDeviceDialog()) {
-                val dialog = ManualUnbondDeviceDialog(object : ManualUnbondDeviceDialog.Callback {
-                    override fun onOkClicked() {
-                        try {
-                            startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                        } catch (e: ActivityNotFoundException) {
-                        }
-                    }
-                })
+                val dialog =
+                    ManualUnbondDeviceDialog(
+                        object : ManualUnbondDeviceDialog.Callback {
+                            override fun onOkClicked() {
+                                try {
+                                    startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                                } catch (e: ActivityNotFoundException) {
+                                }
+                            }
+                        },
+                    )
                 dialog.show(supportFragmentManager, "dialog_unbond_device")
             } else {
                 try {
@@ -924,57 +1364,77 @@ class DeviceServicesActivity : BaseActivity() {
             showCharacteristicLoadingAnimation(getString(R.string.debug_mode_device_refreshing_services))
 
             if (refreshDeviceCache()) {
+                logBrowserActivityEvent(activityLogMessageFormatter.createGattCacheRefreshedEntry(true))
                 handler.postDelayed({
                     viewState = ViewState.REFRESHING_SERVICES
+                    bluetoothDevice?.address?.let { address ->
+                        activityLogRepository.addGattDiscoverServicesRequestEntry(
+                            address,
+                            System.currentTimeMillis(),
+                        )
+                    }
                     it.discoverServices()
                 }, CACHE_REFRESH_DELAY)
             } else {
                 hideCharacteristicLoadingAnimation()
+                logBrowserActivityEvent(activityLogMessageFormatter.createGattCacheRefreshedEntry(false))
                 showMessage(getString(R.string.refreshing_not_possible))
             }
         }
     }
 
-    private val otaConfigCallback = object : OtaConfigDialog.Callback {
-        override fun onOtaPartialFullChanged(doubleStepUpload: Boolean) {
-            this@DeviceServicesActivity.doubleStepUpload = doubleStepUpload
-        }
+    private val otaConfigCallback =
+        object : OtaConfigDialog.Callback {
+            override fun onOtaPartialFullChanged(doubleStepUpload: Boolean) {
+                this@DeviceServicesActivity.doubleStepUpload = doubleStepUpload
+            }
 
-        override fun onFileChooserClicked(type: OtaFileType) {
-            currentOtaFileType = type
-            sendFileChooserIntent()
-        }
+            override fun onFileChooserClicked(type: OtaFileType) {
+                currentOtaFileType = type
+                sendFileChooserIntent()
+            }
 
-        override fun onOtaClicked(isReliableMode: Boolean) {
+            override fun onOtaClicked(isReliableMode: Boolean) {
             /* OTA process after clicking button:
-            * 0. Request MTU before writing to OTA_CONTROL characteristic (done during view initialization)
-            * 1. Write 0x00 to OTA_CONTROL characteristic
-            * 2. Device will disconnect on its own (with status 19)
-            * 3. Reconnect with device (it will have OTA_DATA characteristic this time)
-            * 4. REQUEST MTU AGAIN! (apparently it's super important)
-            * 5. Write 0x00 to OTA_CONTROL again
-            * 6. Start writing to OTA_DATA characteristic
-            * 7. Write 0x03 to OTA_CONTROL to end upload    */
+             * 0. Request MTU before writing to OTA_CONTROL characteristic (done during view initialization)
+             * 1. Write 0x00 to OTA_CONTROL characteristic
+             * 2. Device will disconnect on its own (with status 19)
+             * 3. Reconnect with device (it will have OTA_DATA characteristic this time)
+             * 4. REQUEST MTU AGAIN! (apparently it's super important)
+             * 5. Write 0x00 to OTA_CONTROL again
+             * 6. Start writing to OTA_DATA characteristic
+             * 7. Write 0x03 to OTA_CONTROL to end upload    */
 
-            if (viewState == ViewState.IDLE) {
-                otaConfigDialog = null
-                reliable = isReliableMode
+                if (viewState == ViewState.IDLE) {
+                    otaConfigDialog = null
+                    reliable = isReliableMode
+                    updateOtaLogFileMetadata()
+                    logBrowserActivityEvent(
+                        activityLogMessageFormatter.createBleBrowserOtaInitiatedEntry(
+                            deviceName = getDeviceName(),
+                            deviceAddress = bluetoothDevice?.address.orEmpty(),
+                            fileName = otaLogFileName,
+                            fileSize = otaLogFileSize,
+                            reliableMode = reliable,
+                            fileType = currentOtaFileType.name,
+                        ),
+                    )
 
-                if (otaDataCharPresent) {
-                    viewState = ViewState.INITIALIZING_UPLOAD
-                    mtuReadType = MtuReadType.UPLOAD_INITIALIZATION
-                    bluetoothGatt?.requestMtu(INITIALIZATION_MTU_VALUE)
-                } else {
-                    viewState = ViewState.REBOOTING
-                    writeOtaControl(OTA_CONTROL_START_COMMAND)
+                    if (otaDataCharPresent) {
+                        viewState = ViewState.INITIALIZING_UPLOAD
+                        mtuReadType = MtuReadType.UPLOAD_INITIALIZATION
+                        bluetoothGatt?.requestMtu(INITIALIZATION_MTU_VALUE)
+                    } else {
+                        viewState = ViewState.REBOOTING
+                        writeOtaControl(OTA_CONTROL_START_COMMAND)
+                    }
                 }
             }
-        }
 
-        override fun onDialogCancelled() {
-            otaConfigDialog = null
+            override fun onDialogCancelled() {
+                otaConfigDialog = null
+            }
         }
-    }
 
     private fun sendFileChooserIntent() {
         Intent(Intent.ACTION_GET_CONTENT)
@@ -983,15 +1443,16 @@ class DeviceServicesActivity : BaseActivity() {
                 startActivityForResult(
                     Intent.createChooser(
                         it,
-                        getString(R.string.ota_choose_file)
-                    ), FILE_CHOOSER_REQUEST_CODE
+                        getString(R.string.ota_choose_file),
+                    ),
+                    FILE_CHOOSER_REQUEST_CODE,
                 )
             }
     }
 
     private fun hideOtaProgressDialog() {
         runOnUiThread {
-            if(otaProgressDialog?.isVisible == true && otaProgressDialog?.isShowing() == true){
+            if (otaProgressDialog?.isVisible == true && otaProgressDialog?.isShowing() == true) {
                 otaProgressDialog?.dismiss()
                 otaProgressDialog = null
             }
@@ -1000,48 +1461,67 @@ class DeviceServicesActivity : BaseActivity() {
 
     private fun showOtaProgressDialog(info: OtaProgressDialog.OtaInfo) {
         runOnUiThread {
-            otaProgressDialog = OtaProgressDialog(otaProgressCallback, info).also {
-                it.show(supportFragmentManager, OTA_PROGRESS_DIALOG_FRAGMENT)
+            otaProgressDialog =
+                OtaProgressDialog(otaProgressCallback, info).also {
+                    it.show(supportFragmentManager, OTA_PROGRESS_DIALOG_FRAGMENT)
+                }
+        }
+    }
+
+    private val otaProgressCallback =
+        object : OtaProgressDialog.Callback {
+            override fun onEndButtonClicked() {
+                hideOtaProgressDialog()
+                showMessage(getString(R.string.ota_uploading_successful))
+                logBrowserActivityEvent(
+                    activityLogMessageFormatter.createBleBrowserOtaRebootStartedEntry(
+                        getDeviceName(),
+                        bluetoothDevice?.address.orEmpty(),
+                        otaLogFileName.ifBlank { resolveCurrentOtaFileName() },
+                    ),
+                )
+
+                remoteServicesFragment.clear()
+                localServicesFragment.clear()
+                showCharacteristicLoadingAnimation(getString(R.string.debug_mode_device_rebooting_firmware))
+
+                viewState = ViewState.REBOOTING_NEW_FIRMWARE
+                postOtaRequestRssiUpdates = true
+                postOtaReconnectAttempts = 0
+                postOtaReconnectInProgress = false
+                awaitingPostOtaDisconnect = true
+                bluetoothDevice = bluetoothGatt?.device ?: bluetoothDevice
+                handler.removeCallbacks(postOtaReconnectRunnable)
+                bluetoothDevice?.address?.let { bluetoothService?.disconnectGatt(it) }
             }
         }
-    }
-
-    private val otaProgressCallback = object : OtaProgressDialog.Callback {
-        override fun onEndButtonClicked() {
-            hideOtaProgressDialog()
-            showMessage(getString(R.string.ota_uploading_successful))
-
-            remoteServicesFragment.clear()
-            localServicesFragment.clear()
-            showCharacteristicLoadingAnimation(getString(R.string.debug_mode_device_rebooting_firmware))
-
-            viewState = ViewState.REBOOTING_NEW_FIRMWARE
-            bluetoothGatt?.disconnect()
-            reconnect(requestRssiUpdates = true)
-        }
-    }
 
     private fun showOtaConfigDialog() {
-        otaConfigDialog = OtaConfigDialog(otaConfigCallback, doubleStepUpload).also {
-            it.show(supportFragmentManager, OTA_CONFIG_DIALOG_FRAGMENT)
-        }
+        otaConfigDialog =
+            OtaConfigDialog(otaConfigCallback, doubleStepUpload).also {
+                it.show(supportFragmentManager, OTA_CONFIG_DIALOG_FRAGMENT)
+            }
     }
 
     private fun hideOtaLoadingDialog() {
         runOnUiThread {
-            if (otaLoadingDialog?.isShowing() == true && otaLoadingDialog?.isVisible == true){
+            if (otaLoadingDialog?.isShowing() == true && otaLoadingDialog?.isVisible == true) {
                 otaLoadingDialog?.dismiss()
                 otaLoadingDialog = null
             }
         }
     }
 
-    private fun showOtaLoadingDialog(message: String, header: String? = null) {
+    private fun showOtaLoadingDialog(
+        message: String,
+        header: String? = null,
+    ) {
         if (otaLoadingDialog == null) {
             runOnUiThread {
-                otaLoadingDialog = OtaLoadingDialog(message, header).also {
-                    it.show(supportFragmentManager, OTA_LOADING_DIALOG_FRAGMENT)
-                }
+                otaLoadingDialog =
+                    OtaLoadingDialog(message, header).also {
+                        it.show(supportFragmentManager, OTA_LOADING_DIALOG_FRAGMENT)
+                    }
             }
         }
     }
@@ -1067,21 +1547,24 @@ class DeviceServicesActivity : BaseActivity() {
             bluetoothService?.isNotificationEnabled = false
         }
 
-        val controlDelay = when (ctrl) {
-            OTA_CONTROL_START_COMMAND -> OTA_CONTROL_START_DELAY
-            OTA_CONTROL_END_COMMAND -> OTA_CONTROL_END_DELAY
-            else -> 0
-        }.toLong()
+        val controlDelay =
+            when (ctrl) {
+                OTA_CONTROL_START_COMMAND -> OTA_CONTROL_START_DELAY
+                OTA_CONTROL_END_COMMAND -> OTA_CONTROL_END_DELAY
+                else -> 0
+            }.toLong()
 
-        getOtaControlCharacteristic()?.apply {
-            writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-            value = byteArrayOf(ctrl)
-        }.also {
-            handler.postDelayed({
-                Timber.d("writeOtaControl(): ctrl = $ctrl")
-                bluetoothGatt?.writeCharacteristic(it)
-            }, controlDelay)
-        }
+        getOtaControlCharacteristic()
+            ?.apply {
+                writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                value = byteArrayOf(ctrl)
+            }.also {
+                handler.postDelayed({
+                    Timber.d("writeOtaControl(): ctrl = $ctrl")
+                    logActivityLogWriteRequest(it)
+                    bluetoothGatt?.writeCharacteristic(it)
+                }, controlDelay)
+            }
     }
 
     @Synchronized
@@ -1097,7 +1580,7 @@ class DeviceServicesActivity : BaseActivity() {
                     var wait = System.nanoTime()
                     val charac =
                         bluetoothGatt?.getService(UuidConsts.OTA_SERVICE)?.getCharacteristic(
-                            UuidConsts.OTA_DATA
+                            UuidConsts.OTA_DATA,
                         )
                     charac?.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
                     val progress = ((i + 1).toFloat() / datathread.size) * 100
@@ -1108,33 +1591,41 @@ class DeviceServicesActivity : BaseActivity() {
                         System.arraycopy(value, 0, end, 0, j)
                         Log.d(
                             "Progress",
-                            "sent " + (i + 1) + " / " + datathread.size + " - " + String.format(
-                                "%.1f",
-                                progress
-                            ) + " % - " + String.format(
-                                "%.2fkbit/s",
-                                bitrate
-                            ) + " - " + Converters.bytesToHexWhitespaceDelimited(end)
+                            "sent " + (i + 1) + " / " + datathread.size + " - " +
+                                String.format(
+                                    "%.1f",
+                                    progress,
+                                ) + " % - " +
+                                String.format(
+                                    "%.2fkbit/s",
+                                    bitrate,
+                                ) + " - " + Converters.bytesToHexWhitespaceDelimited(end),
                         )
                         runOnUiThread {
                             otaProgressDialog?.updateDataProgress(progress.toInt())
                         }
+                        otaPacketsSent++
+                        logOtaProgressIfNeeded(progress.toInt())
                         charac?.value = end
                     } else {
                         j = 0
                         Log.d(
                             "Progress",
-                            "sent " + (i + 1) + " / " + datathread.size + " - " + String.format(
-                                "%.1f",
-                                progress
-                            ) + " % - " + String.format(
-                                "%.2fkbit/s",
-                                bitrate
-                            ) + " - " + Converters.bytesToHexWhitespaceDelimited(value)
+                            "sent " + (i + 1) + " / " + datathread.size + " - " +
+                                String.format(
+                                    "%.1f",
+                                    progress,
+                                ) + " % - " +
+                                String.format(
+                                    "%.2fkbit/s",
+                                    bitrate,
+                                ) + " - " + Converters.bytesToHexWhitespaceDelimited(value),
                         )
                         runOnUiThread {
                             otaProgressDialog?.updateDataProgress(progress.toInt())
                         }
+                        otaPacketsSent++
+                        logOtaProgressIfNeeded(progress.toInt())
                         charac?.value = value
                     }
                     if (bluetoothGatt?.writeCharacteristic(charac)!!) {
@@ -1157,9 +1648,18 @@ class DeviceServicesActivity : BaseActivity() {
             runOnUiThread {
                 otaProgressDialog?.stopUploading()
             }
+            logBrowserActivityEvent(
+                activityLogMessageFormatter.createBleBrowserOtaUploadCompletedEntry(
+                    getDeviceName(),
+                    bluetoothDevice?.address.orEmpty(),
+                    otaLogFileName.ifBlank { resolveCurrentOtaFileName() },
+                ),
+            )
+            logOtaProgressIfNeeded(100)
             writeOtaControl(OTA_CONTROL_END_COMMAND)
         } catch (e: NullPointerException) {
             e.printStackTrace()
+            logOtaFailure("Firmware Upload", e.message ?: "Unexpected error during firmware upload")
         }
     }
 
@@ -1182,14 +1682,17 @@ class DeviceServicesActivity : BaseActivity() {
             for ((j, i) in (pack until pack + last).withIndex()) {
                 if (otafile?.size!! - 1 < i) {
                     writearray[j] = 0xFF.toByte()
-                } else writearray[j] = otafile!![i]
+                } else {
+                    writearray[j] = otafile!![i]
+                }
             }
             pgss = ((pack + last).toFloat() / (otafile?.size!! - 1)) * 100
             Log.d(
-                "characte",
-                "last: " + pack + " / " + (pack + last) + " : " + Converters.bytesToHexWhitespaceDelimited(
-                    writearray
-                )
+                "character",
+                "last: " + pack + " / " + (pack + last) + " : " +
+                    Converters.bytesToHexWhitespaceDelimited(
+                        writearray,
+                    ),
             )
         } else {
             var j = 0
@@ -1200,26 +1703,31 @@ class DeviceServicesActivity : BaseActivity() {
             }
             pgss = ((pack + mtuDivisible).toFloat() / (otafile?.size!! - 1)) * 100
             Log.d(
-                "characte",
-                "pack: " + pack + " / " + (pack + mtuDivisible) + " : " + Converters.bytesToHexWhitespaceDelimited(
-                    writearray
-                )
+                "character",
+                "pack: " + pack + " / " + (pack + mtuDivisible) + " : " +
+                    Converters.bytesToHexWhitespaceDelimited(
+                        writearray,
+                    ),
             )
         }
-        val charac = bluetoothGatt?.getService(UuidConsts.OTA_SERVICE)
-            ?.getCharacteristic(UuidConsts.OTA_DATA)
+        val charac =
+            bluetoothGatt
+                ?.getService(UuidConsts.OTA_SERVICE)
+                ?.getCharacteristic(UuidConsts.OTA_DATA)
         charac?.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         charac?.value = writearray
         bluetoothGatt?.writeCharacteristic(charac)
         val waiting_time = (System.currentTimeMillis() - otatime)
         val bitrate = 8 * pack.toFloat() / waiting_time
         if (pack > 0) {
+            otaPacketsSent++
             handler.post {
                 runOnUiThread {
                     otaProgressDialog?.let {
                         it.updateDataRate(bitrate)
                         it.updateDataProgress(pgss.toInt())
                     }
+                    logOtaProgressIfNeeded(pgss.toInt())
                 }
             }
         } else {
@@ -1227,8 +1735,8 @@ class DeviceServicesActivity : BaseActivity() {
         }
     }
 
-    private fun readChosenFile(): ByteArray? {
-        return try {
+    private fun readChosenFile(): ByteArray? =
+        try {
             val file: File
             if (stackPath != "" && doubleStepUpload) {
                 file = File(stackPath)
@@ -1247,22 +1755,20 @@ class DeviceServicesActivity : BaseActivity() {
             Log.e("InputStream", "Couldn't open file$e")
             null
         }
-    }
 
-    private fun prepareFilename(): String {
-        return if (stackPath != "" && doubleStepUpload) {
+    private fun prepareFilename(): String =
+        if (stackPath != "" && doubleStepUpload) {
             val last = stackPath.lastIndexOf(File.separator)
             getString(R.string.ota_filename_s, stackPath.substring(last).removePrefix("/"))
         } else {
             val last = appPath.lastIndexOf(File.separator)
             getString(R.string.ota_filename_s, appPath.substring(last).removePrefix("/"))
         }
-    }
 
-    private fun refreshDeviceCache(): Boolean {
-        return try {
-            bluetoothGatt?.javaClass?.getMethod("refresh")?.let {
-                val success: Boolean = (it.invoke(bluetoothGatt, *arrayOfNulls(0)) as Boolean)
+    private fun refreshDeviceCache(gatt: BluetoothGatt? = bluetoothGatt): Boolean =
+        try {
+            gatt?.javaClass?.getMethod("refresh")?.let {
+                val success: Boolean = (it.invoke(gatt, *arrayOfNulls(0)) as Boolean)
                 Timber.d("refreshDeviceCache(): success: $success")
                 success
             } ?: false
@@ -1270,6 +1776,97 @@ class DeviceServicesActivity : BaseActivity() {
             Timber.e("refreshDeviceCache(): an exception occurred while refreshing device")
             false
         }
+
+    private fun isCallbackForCurrentDevice(gatt: BluetoothGatt): Boolean {
+        val expectedAddress = bluetoothDevice?.address ?: bluetoothGatt?.device?.address
+        return expectedAddress != null && expectedAddress == gatt.device.address
+    }
+
+    private fun handlePostOtaDisconnect(
+        gatt: BluetoothGatt,
+        status: Int,
+    ) {
+        if (awaitingPostOtaDisconnect) {
+            if (status != BluetoothGatt.GATT_SUCCESS) return
+            awaitingPostOtaDisconnect = false
+            bluetoothGatt = null
+            Log.d("BLE_DEBUG", "device disconnected for firmware reboot")
+            BLEUtils.IS_FIRMWARE_REBOOTED = true
+            BLEUtils.REBOOTED_FIRMWARE_GATT_ADDRESS = gatt.device.address
+            schedulePostOtaReconnect()
+            return
+        }
+        if (!postOtaReconnectInProgress) return
+        bluetoothGatt = null
+        retryPostOtaReconnectIfNeeded()
+    }
+
+    private fun schedulePostOtaReconnect(delayMs: Long = POST_OTA_REBOOT_DELAY) {
+        handler.removeCallbacks(postOtaReconnectRunnable)
+        handler.postDelayed(postOtaReconnectRunnable, delayMs)
+    }
+
+    private val postOtaReconnectRunnable =
+        Runnable {
+            bluetoothDevice?.let { device ->
+                postOtaReconnectInProgress = true
+                bluetoothService?.connectGatt(device, postOtaRequestRssiUpdates, gattCallback)
+            }
+        }
+
+    private fun retryPostOtaReconnectIfNeeded() {
+        if (viewState != ViewState.REBOOTING_NEW_FIRMWARE) return
+        postOtaReconnectInProgress = false
+        if (postOtaReconnectAttempts < POST_OTA_RECONNECT_MAX_RETRIES) {
+            postOtaReconnectAttempts++
+            schedulePostOtaReconnect(POST_OTA_RETRY_DELAY)
+        } else {
+            runOnUiThread {
+                hideCharacteristicLoadingAnimation()
+                showLongMessage(getString(R.string.toast_debug_connection_failed))
+                viewState = ViewState.IDLE
+            }
+        }
+    }
+
+    private fun discoverServicesAfterFirmwareReboot(gatt: BluetoothGatt) {
+        val cacheRefreshed = refreshDeviceCache(gatt)
+        if (cacheRefreshed) {
+            logBrowserActivityEvent(activityLogMessageFormatter.createGattCacheRefreshedEntry(true))
+        }
+        handler.postDelayed(
+            { gatt.discoverServices() },
+            if (cacheRefreshed) CACHE_REFRESH_DELAY else GATT_CONNECT_STABILIZE_DELAY,
+        )
+    }
+
+    private fun completePostOtaFirmwareReboot(
+        gatt: BluetoothGatt,
+        updatedDeviceName: String?,
+    ) {
+        logBrowserActivityEvent(
+            activityLogMessageFormatter.createBleBrowserOtaFirmwareUpdateSuccessEntry(
+                getDeviceName(),
+                bluetoothDevice?.address.orEmpty(),
+                otaLogFileName.ifBlank { resolveCurrentOtaFileName() },
+                updatedDeviceName,
+            ),
+        )
+        runOnUiThread {
+            if (!isLocalServerTabSelected) {
+                setToolbarTitle(updatedDeviceName ?: getDeviceName())
+            }
+        }
+        viewState = ViewState.IDLE
+        postOtaReconnectInProgress = false
+        postOtaReconnectAttempts = 0
+        bluetoothService?.isNotificationEnabled = true
+        handler.postDelayed({
+            initServicesFragments(bluetoothGatt?.services.orEmpty())
+            mtuReadType = MtuReadType.VIEW_INITIALIZATION
+            gatt.requestMtu(INITIALIZATION_MTU_VALUE)
+            bluetoothDevice?.address?.let(browserActivityLogSessionManager::recordDiscoverServices)
+        }, GATT_FETCH_ON_SERVICE_DISCOVERED_DELAY)
     }
 
     private fun reconnect(requestRssiUpdates: Boolean = false) {
@@ -1288,7 +1885,9 @@ class DeviceServicesActivity : BaseActivity() {
             binding.btnDisconnect.visibility = View.GONE
             binding.tvBondStateWithRssi.visibility = View.GONE
             binding.flyInBar.apply {
-                setOnClickListener { /* this onclicklistener prevents services and characteristics from user interaction before ui is loaded*/ }
+                setOnClickListener {
+                    // this onclicklistener prevents services and characteristics from user interaction before ui is loaded
+                }
                 visibility = View.VISIBLE
                 startFlyInAnimation(barLabel)
             }
@@ -1297,21 +1896,22 @@ class DeviceServicesActivity : BaseActivity() {
 
     private fun hideCharacteristicLoadingAnimation() {
         runOnUiThread {
-
-            binding.flyInBar.startFlyOutAnimation(object : FlyInBar.Callback {
-                override fun onFlyOutAnimationEnded() {
-                    binding.flyInBar.visibility = View.GONE
-                    binding.btnDisconnect.visibility = View.VISIBLE
-                    binding.tvBondStateWithRssi.visibility = View.VISIBLE
-                }
-            })
+            binding.flyInBar.startFlyOutAnimation(
+                object : FlyInBar.Callback {
+                    override fun onFlyOutAnimationEnded() {
+                        binding.flyInBar.visibility = View.GONE
+                        binding.btnDisconnect.visibility = View.VISIBLE
+                        binding.tvBondStateWithRssi.visibility = View.VISIBLE
+                    }
+                },
+            )
         }
     }
 
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<String>,
-        grantResults: IntArray
+        grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == WRITE_EXTERNAL_STORAGE_REQUEST_PERMISSION) {
@@ -1325,45 +1925,64 @@ class DeviceServicesActivity : BaseActivity() {
     }
 
     private fun bindBluetoothService() {
-        bluetoothBinding = object : BluetoothService.Binding(this) {
-            override fun onBound(service: BluetoothService?) {
-                this@DeviceServicesActivity.bluetoothService = service
+        bluetoothBinding =
+            object : BluetoothService.Binding(this) {
+                override fun onBound(service: BluetoothService?) {
+                    this@DeviceServicesActivity.bluetoothService = service
+                    activityLogCoordinator.attachBluetoothService(service)
+                    // Cache adapter name early so Local (Server) can show it (not "Local (Server)").
+                    readBluetoothAdapterName()
+                        .takeIf { it.isNotBlank() && !isCbapDemoAdapterName(it) }
+                        ?.let { rememberLocalServerAdapterName(it) }
 
-                bluetoothService?.apply {
-                    bluetoothDevice?.address?.let {
-                        bluetoothGatt = getActiveConnection(it)?.connection?.gatt
-                    }
-                    bluetoothGatt?.let {
-                        registerGattCallback(true, gattCallback)
-                        displayBondState()
-                        it.discoverServices()
-                    } ?: run {
-                        showMessage(R.string.toast_debug_connection_failed)
-                        finish()
+                    bluetoothService?.apply {
+                        bluetoothDevice?.address?.let {
+                            bluetoothGatt = getActiveConnection(it)?.connection?.gatt
+                        }
+                        bluetoothGatt?.let {
+                            registerGattCallback(true, gattCallback)
+                            displayBondState()
+                            beginOrResumeBrowserActivityLogSession()
+                            it.discoverServices()
+                        } ?: run {
+                            showMessage(R.string.toast_debug_connection_failed)
+                            finish()
+                        }
                     }
                 }
             }
-        }
         bluetoothBinding?.bind()
     }
 
-    public override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    public override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?,
+    ) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode == Activity.RESULT_OK) {
             when (requestCode) {
                 FILE_CHOOSER_REQUEST_CODE -> {
                     val uri = data?.data
 
-                    val filename = try {
-                        getFileName(uri)
-                    } catch (e: Exception) {
-                        ""
-                    }
+                    val filename =
+                        try {
+                            getFileName(uri)
+                        } catch (e: Exception) {
+                            ""
+                        }
 
                     filename?.let {
-                        if (!hasOtaFileCorrectExtension(filename)) showMessage(getString(R.string.incorrect_file))
-                        else prepareOtaFile(uri, currentOtaFileType, it)
-                    } ?: showMessage(getString(R.string.incorrect_file))
+                        if (!hasOtaFileCorrectExtension(filename)) {
+                            logOtaFailure("File Selection", "Selected file is not a valid .gbl firmware file")
+                            showMessage(getString(R.string.incorrect_file))
+                        } else {
+                            prepareOtaFile(uri, currentOtaFileType, it)
+                        }
+                    } ?: run {
+                        logOtaFailure("File Selection", "No firmware file was selected")
+                        showMessage(getString(R.string.incorrect_file))
+                    }
                 }
             }
         }
@@ -1390,18 +2009,132 @@ class DeviceServicesActivity : BaseActivity() {
         return result
     }
 
-    private fun hasOtaFileCorrectExtension(filename: String?): Boolean {
-        return filename?.uppercase(Locale.getDefault())?.contains(".GBL")!!
-    }
+    private fun hasOtaFileCorrectExtension(filename: String?): Boolean = filename?.uppercase(Locale.getDefault())?.contains(".GBL")!!
 
-    private fun getDeviceName(): String {
-        return bluetoothDevice?.let {
-            if (TextUtils.isEmpty(it.name)) getString(R.string.not_advertising_shortcut)
-            else it.name
+    private fun getDeviceName(): String =
+        bluetoothDevice?.let {
+            if (TextUtils.isEmpty(it.name)) {
+                getString(R.string.not_advertising_shortcut)
+            } else {
+                it.name
+            }
         } ?: getString(R.string.not_advertising_shortcut)
+
+    private fun isOtaFlowActive(): Boolean =
+        viewState == ViewState.REBOOTING ||
+            viewState == ViewState.INITIALIZING_UPLOAD ||
+            viewState == ViewState.UPLOADING ||
+            viewState == ViewState.REBOOTING_NEW_FIRMWARE
+
+    private fun currentOtaFailureStage(defaultStage: String): String =
+        when (viewState) {
+            ViewState.INITIALIZING_UPLOAD -> "Initialization"
+            ViewState.REBOOTING -> "Device Reboot"
+            ViewState.UPLOADING -> "Firmware Upload"
+            ViewState.REBOOTING_NEW_FIRMWARE -> "Firmware Reboot"
+            else -> defaultStage
+        }
+
+    private fun resetOtaProgressLogging() {
+        lastLoggedOtaProgressMilestone = 0
+        otaTotalPackets = 0
+        otaPacketsSent = 0
     }
 
-    private fun prepareOtaFile(uri: Uri?, type: OtaFileType, filename: String) {
+    private fun prepareOtaProgressTracking(fileSize: Int) {
+        if (fileSize <= 0) {
+            otaTotalPackets = 0
+            otaPacketsSent = 0
+            return
+        }
+        otaTotalPackets =
+            if (reliable) {
+                val chunkSize = mtuDivisible.coerceAtLeast(1)
+                (fileSize + chunkSize - 1) / chunkSize
+            } else {
+                val chunkSize = (MTU - 3).coerceAtLeast(1)
+                (fileSize + chunkSize - 1) / chunkSize
+            }
+        otaPacketsSent = 0
+    }
+
+    private fun updateOtaLogFileMetadata() {
+        otaLogFileName = resolveCurrentOtaFileName()
+        otaLogFileSize = resolveCurrentOtaFileSize()
+    }
+
+    private fun resolveCurrentOtaFileName(): String {
+        val path = if (stackPath.isNotEmpty() && doubleStepUpload) stackPath else appPath
+        if (path.isBlank()) return ""
+        return path.substringAfterLast(File.separator)
+    }
+
+    private fun resolveCurrentOtaFileSize(): Int {
+        val path = if (stackPath.isNotEmpty() && doubleStepUpload) stackPath else appPath
+        if (path.isBlank()) return 0
+        return runCatching { File(path).length().toInt() }.getOrDefault(0)
+    }
+
+    private fun logOtaProgressIfNeeded(percent: Int) {
+        if (otaTotalPackets <= 0) return
+        val clampedPercent = percent.coerceIn(0, 100)
+        if (clampedPercent <= lastLoggedOtaProgressMilestone) return
+
+        for (milestone in (lastLoggedOtaProgressMilestone + 1)..clampedPercent) {
+            val packetsSent =
+                if (milestone == 100) {
+                    otaTotalPackets
+                } else {
+                    (otaTotalPackets * milestone / 100).coerceAtMost(otaTotalPackets)
+                }
+            logBrowserActivityEvent(
+                activityLogMessageFormatter.createBleBrowserOtaProgressEntry(
+                    milestone,
+                    packetsSent,
+                    otaTotalPackets,
+                    getDeviceName(),
+                    bluetoothDevice?.address.orEmpty(),
+                    otaLogFileName.ifBlank { resolveCurrentOtaFileName() },
+                ),
+            )
+        }
+        lastLoggedOtaProgressMilestone = clampedPercent
+    }
+
+    private fun logOtaFailure(
+        stage: String,
+        errorMessage: String,
+    ) {
+        logBrowserActivityEvent(
+            activityLogMessageFormatter.createBleBrowserOtaFailedEntry(
+                stage = stage,
+                errorMessage = errorMessage,
+                deviceName = getDeviceName(),
+                deviceAddress = bluetoothDevice?.address.orEmpty(),
+                fileName = otaLogFileName.ifBlank { resolveCurrentOtaFileName() },
+            ),
+        )
+    }
+
+    private fun logOtaAttFailure(
+        stage: String,
+        status: Int,
+    ) {
+        logOtaFailure(stage, ErrorCodes.getPlainAttErrorMessage(status))
+    }
+
+    private fun formatOtaError(status: Int): String =
+        if (status > 0xFF) {
+            ErrorCodes.getPlainConnectionErrorMessage(status)
+        } else {
+            ErrorCodes.getPlainAttErrorMessage(status)
+        }
+
+    private fun prepareOtaFile(
+        uri: Uri?,
+        type: OtaFileType,
+        filename: String,
+    ) {
         try {
             val inStream = contentResolver.openInputStream(uri!!)
             if (inStream == null) {
@@ -1415,14 +2148,29 @@ class DeviceServicesActivity : BaseActivity() {
             while ((inStream.read(buffer).also { read = it }) != -1) {
                 output.write(buffer, 0, read)
             }
-            if ((type == OtaFileType.APPLICATION)) appPath = file.absolutePath
-            else stackPath = file.absolutePath
+            if ((type == OtaFileType.APPLICATION)) {
+                appPath = file.absolutePath
+            } else {
+                stackPath = file.absolutePath
+            }
 
             otaConfigDialog?.changeFilename(type, filename)
+            otaLogFileName = filename
+            otaLogFileSize = file.length().toInt()
+            logBrowserActivityEvent(
+                activityLogMessageFormatter.createBleBrowserOtaFileSelectedEntry(
+                    deviceName = getDeviceName(),
+                    deviceAddress = bluetoothDevice?.address.orEmpty(),
+                    fileName = filename,
+                    fileSize = otaLogFileSize,
+                    fileType = type.name,
+                ),
+            )
 
             output.flush()
         } catch (e: IOException) {
             e.printStackTrace()
+            logOtaFailure("File Preparation", e.message ?: "Unable to prepare the selected GBL file")
             showMessage(resources.getString(R.string.incorrect_file))
         }
     }
@@ -1430,19 +2178,35 @@ class DeviceServicesActivity : BaseActivity() {
     enum class ViewState {
         IDLE,
         REFRESHING_SERVICES,
-        REBOOTING, //rebooting to bootloader or rebooting for second stage upload in full OTA scenario
-        INITIALIZING_UPLOAD, //setting MTU and connection priority
+        REBOOTING, // rebooting to bootloader or rebooting for second stage upload in full OTA scenario
+        INITIALIZING_UPLOAD, // setting MTU and connection priority
         UPLOADING,
-        REBOOTING_NEW_FIRMWARE
+        REBOOTING_NEW_FIRMWARE,
     }
 
     enum class MtuReadType {
         VIEW_INITIALIZATION,
         UPLOAD_INITIALIZATION,
-        USER_REQUESTED
+        USER_REQUESTED,
+    }
+
+    /**
+     * Fragment 1.3+ restores via [androidx.savedstate.SavedStateRegistry], not only the
+     * Bundle passed to [super.onCreate]. Remove fragment state so dialogs without an
+     * empty constructor (ErrorDialog, OtaProgressDialog, etc.) are not reinstantiated.
+     */
+    private fun discardUnrestorableFragmentState(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) return
+        savedInstanceState.remove(FRAGMENTS_TAG)
+        savedInstanceState.remove(LEGACY_FRAGMENTS_TAG)
+        savedInstanceState
+            .getBundle(SAVED_STATE_REGISTRY_KEY)
+            ?.remove(FRAGMENTS_TAG)
     }
 
     companion object {
+        private const val PREFS_DEVICE_SERVICES = "device_services_prefs"
+        private const val KEY_LOCAL_SERVER_ADAPTER_NAME = "local_server_adapter_name"
         private const val GATT_FETCH_ON_SERVICE_DISCOVERED_DELAY = 875L
         private const val WRITE_EXTERNAL_STORAGE_REQUEST_PERMISSION = 300
         private const val FILE_CHOOSER_REQUEST_CODE = 9999
@@ -1453,6 +2217,10 @@ class DeviceServicesActivity : BaseActivity() {
         private const val OTA_CONTROL_START_COMMAND: Byte = 0x00
         private const val OTA_CONTROL_END_COMMAND: Byte = 0x03
         private const val RECONNECTION_DELAY = 4000L // device needs to reboot
+        private const val POST_OTA_REBOOT_DELAY = 3000L // wait after ACL disconnect before reconnect
+        private const val POST_OTA_RETRY_DELAY = 2000L
+        private const val POST_OTA_RECONNECT_MAX_RETRIES = 5
+        private const val GATT_CONNECT_STABILIZE_DELAY = 250L
         private const val OTA_CONTROL_START_DELAY = 200L // needed to avoid error status 135
         private const val OTA_CONTROL_END_DELAY = 500L
         private const val CACHE_REFRESH_DELAY =
@@ -1464,18 +2232,33 @@ class DeviceServicesActivity : BaseActivity() {
         private const val OTA_CONFIG_DIALOG_FRAGMENT = "ota_config_dialog_fragment"
         private const val OTA_PROGRESS_DIALOG_FRAGMENT = "ota_progress_dialog_fragment"
         private const val OTA_LOADING_DIALOG_FRAGMENT = "ota_loading_dialog_fragment"
+        private const val TAG_REMOTE_SERVICES = "remote_services_fragment"
+        private const val TAG_LOCAL_SERVICES = "local_services_fragment"
+
+        /** Matches FragmentManager / FragmentActivity saved-state keys. */
+        private const val FRAGMENTS_TAG = "android:support:fragments"
+        private const val LEGACY_FRAGMENTS_TAG = "android:fragments"
+        private const val SAVED_STATE_REGISTRY_KEY =
+            "androidx.lifecycle.BundlableSavedStateRegistry.key"
+
+        private const val CONNECTED_LOG_OFFSET_MS = 10L
+        private const val DISCOVER_SERVICES_LOG_OFFSET_MS = 20L
 
         const val CONNECTED_DEVICE = "connected_device"
         const val CONNECTION_STATE = "connection_state"
         const val REFRESH_INFO_RESULT_CODE = 279
 
-        fun startActivity(context: Context, device: BluetoothDevice) {
-            Intent(context, DeviceServicesActivity::class.java).apply {
-                putExtra(CONNECTED_DEVICE, device)
-                putExtra(ORIGIN,"ConnectionsFragment")
-            }.also {
-                startActivity(context, it, null)
-            }
+        fun startActivity(
+            context: Context,
+            device: BluetoothDevice,
+        ) {
+            Intent(context, DeviceServicesActivity::class.java)
+                .apply {
+                    putExtra(CONNECTED_DEVICE, device)
+                    putExtra(ORIGIN, "ConnectionsFragment")
+                }.also {
+                    startActivity(context, it, null)
+                }
         }
     }
 }

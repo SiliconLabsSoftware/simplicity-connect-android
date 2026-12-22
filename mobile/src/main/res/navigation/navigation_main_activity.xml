@@ -8,27 +8,53 @@
     <fragment
         android:id="@+id/scanFragment"
         android:name="com.siliconlabs.bledemo.home_screen.fragments.ScanFragment"
-        android:label="ScanFragment"
+        android:label="Scan"
         tools:layout="@layout/fragment_scan">
     </fragment>
     <fragment
         android:id="@+id/configureFragment"
         android:name="com.siliconlabs.bledemo.home_screen.fragments.ConfigureFragment"
-        android:label="ConfigureFragment"
+        android:label="Configure"
         tools:layout="@layout/fragment_configure"/>
     <fragment
         android:id="@+id/testFragment"
         android:name="com.siliconlabs.bledemo.home_screen.fragments.TestFragment"
-        android:label="TestFragment"
+        android:label="Test"
         tools:layout="@layout/fragment_test"/>
     <fragment
         android:id="@+id/demoFragment"
         android:name="com.siliconlabs.bledemo.home_screen.fragments.DemoFragment"
-        android:label="DemoFragment"
-        tools:layout="@layout/fragment_demo"/>
+        android:label="Demo"
+        tools:layout="@layout/fragment_demo">
+        <action
+            android:id="@+id/action_demoFragment_to_recentActivityLogsFragment"
+            app:destination="@id/recentActivityLogsFragment" />
+    </fragment>
+    <fragment
+        android:id="@+id/recentActivityLogsFragment"
+        android:name="com.siliconlabs.bledemo.features.activity_log.ui.RecentActivityLogsFragment"
+        android:label="@string/recent_activity_logs_title"
+        tools:layout="@layout/fragment_recent_activity_logs">
+        <action
+            android:id="@+id/action_recentActivityLogsFragment_to_activityLogDetailFragment"
+            app:destination="@id/activityLogDetailFragment" />
+    </fragment>
+    <fragment
+        android:id="@+id/activityLogDetailFragment"
+        android:name="com.siliconlabs.bledemo.features.activity_log.ui.ActivityLogDetailFragment"
+        android:label="{sessionTitle}"
+        tools:layout="@layout/fragment_activity_log_detail">
+        <argument
+            android:name="sessionId"
+            app:argType="string" />
+        <argument
+            android:name="sessionTitle"
+            app:argType="string"
+            android:defaultValue="" />
+    </fragment>
     <fragment
         android:id="@+id/settingsFragment"
         android:name="com.siliconlabs.bledemo.home_screen.fragments.SettingsFragment"
-        android:label="SettingsFragment"
+        android:label="Settings"
         tools:layout="@layout/fragment_settings"/>
 </navigation>

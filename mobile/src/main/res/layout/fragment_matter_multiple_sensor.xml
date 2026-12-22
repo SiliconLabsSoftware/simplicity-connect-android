@@ -1,0 +1,404 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:gravity="top|center_horizontal"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_margin="@dimen/matter_5dp"
+            android:fontFamily="@font/stolzl_regular"
+            android:gravity="center"
+            android:text="@string/matter_multiple_sensor_title"
+            android:textSize="@dimen/text_size_XL"
+            android:textStyle="bold" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/matter_150dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginHorizontal="@dimen/matter_25dp"
+            android:layout_marginTop="@dimen/matter_10dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:paddingEnd="@dimen/matter_5dp"
+            android:paddingBottom="@dimen/matter_5dp">
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginStart="@dimen/matter_5dp"
+                android:layout_marginTop="@dimen/matter_5dp"
+                android:background="@drawable/matter_multiple_sensor_card_shadow" />
+
+            <androidx.cardview.widget.CardView
+                android:id="@+id/cardOccupancy"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:cardBackgroundColor="@color/silabs_white"
+                app:cardCornerRadius="@dimen/matter_15dp"
+                app:cardElevation="0dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="@dimen/matter_15dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/stolzl_medium"
+                    android:gravity="start"
+                    android:text="@string/matter_multiple_sensor_occupancy_card_title"
+                    android:textColor="@color/silabs_redtheme_devkit_text_color"
+                    android:textSize="@dimen/text_size_ML"
+                    android:textStyle="bold" />
+
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="@dimen/matter_5dp"
+                    android:layout_weight="1">
+
+                    <ImageView
+                        android:id="@+id/imageOccupancyNo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:adjustViewBounds="true"
+                        android:contentDescription="@string/matter_multiple_sensor_occupancy_card_title"
+                        android:maxHeight="@dimen/matter_64dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/matter_occupancy_no" />
+
+                    <ImageView
+                        android:id="@+id/imageOccupancyDetected"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:adjustViewBounds="true"
+                        android:contentDescription="@string/matter_multiple_sensor_occupancy_card_title"
+                        android:maxHeight="@dimen/matter_64dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/matter_occupancy_detected" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/matter_5dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/txtOccupancyStatusLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/stolzl_regular"
+                        android:text="@string/matter_multiple_sensor_status_label"
+                        android:textColor="@color/silabs_redtheme_devkit_text_color"
+                        android:textSize="@dimen/text_size_ML" />
+
+                    <TextView
+                        android:id="@+id/txtOccupancyCurrent"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/matter_5dp"
+                        android:fontFamily="@font/stolzl_regular"
+                        android:text="@string/matter_multiple_sensor_unavailable"
+                        android:textColor="@color/silabs_red"
+                        android:textSize="@dimen/text_size_ML" />
+                </LinearLayout>
+            </LinearLayout>
+            </androidx.cardview.widget.CardView>
+        </FrameLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginHorizontal="@dimen/matter_25dp"
+            android:layout_marginTop="@dimen/matter_10dp"
+            android:fontFamily="@font/stolzl_regular"
+            android:gravity="center"
+            android:text="@string/matter_multiple_sensor_action"
+            android:textColor="@color/silabs_rebranding_2373_matter_list_disable_color"
+            android:textSize="@dimen/text_size_M" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/matter_175dp"
+            android:layout_marginHorizontal="@dimen/matter_25dp"
+            android:layout_marginTop="@dimen/matter_15dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:paddingEnd="@dimen/matter_5dp"
+            android:paddingBottom="@dimen/matter_5dp">
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginStart="@dimen/matter_5dp"
+                android:layout_marginTop="@dimen/matter_5dp"
+                android:background="@drawable/matter_multiple_sensor_card_shadow" />
+
+            <androidx.cardview.widget.CardView
+                android:id="@+id/cardTemperature"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                app:cardBackgroundColor="@color/silabs_white"
+                app:cardCornerRadius="@dimen/matter_15dp"
+                app:cardElevation="0dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="@dimen/matter_15dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/stolzl_regular"
+                    android:gravity="start"
+                    android:text="@string/matter_multiple_sensor_temperature_card_title"
+                    android:textColor="@color/silabs_redtheme_devkit_text_color"
+                    android:textSize="@dimen/text_size_ML"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txtTemperatureCurrent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/matter_5dp"
+                    android:fontFamily="@font/helvetica_neue_light"
+                    android:gravity="center"
+                    android:includeFontPadding="true"
+                    android:maxLines="1"
+                    android:paddingBottom="@dimen/matter_2dp"
+                    android:text="@string/matter_multiple_sensor_unavailable"
+                    android:textColor="@color/silabs_red"
+                    android:textSize="@dimen/text_size_XXXL" />
+
+                <Space
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/matter_5dp"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/txtTemperatureMinLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/stolzl_regular"
+                            android:text="@string/matter_multiple_sensor_min_temp_label"
+                            android:textColor="@color/silabs_rebranding_2373_matter_list_disable_color"
+                            android:textSize="@dimen/text_size_M" />
+
+                        <TextView
+                            android:id="@+id/txtTemperatureMin"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/matter_4dp"
+                            android:fontFamily="@font/stolzl_regular"
+                            android:text="@string/matter_multiple_sensor_min_temp_value"
+                            android:textColor="@color/silabs_redtheme_devkit_text_color"
+                            android:textSize="@dimen/text_size_M" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/txtTemperatureMaxLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/stolzl_regular"
+                            android:text="@string/matter_multiple_sensor_max_temp_label"
+                            android:textColor="@color/silabs_rebranding_2373_matter_list_disable_color"
+                            android:textSize="@dimen/text_size_M" />
+
+                        <TextView
+                            android:id="@+id/txtTemperatureMax"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/matter_4dp"
+                            android:fontFamily="@font/stolzl_regular"
+                            android:text="@string/matter_multiple_sensor_max_temp_value"
+                            android:textColor="@color/silabs_redtheme_devkit_text_color"
+                            android:textSize="@dimen/text_size_M" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+            </androidx.cardview.widget.CardView>
+        </FrameLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/matter_175dp"
+            android:layout_marginHorizontal="@dimen/matter_25dp"
+            android:layout_marginTop="@dimen/matter_15dp"
+            android:layout_marginBottom="@dimen/matter_10dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:paddingEnd="@dimen/matter_5dp"
+            android:paddingBottom="@dimen/matter_5dp">
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_marginStart="@dimen/matter_5dp"
+                android:layout_marginTop="@dimen/matter_5dp"
+                android:background="@drawable/matter_multiple_sensor_card_shadow" />
+
+            <androidx.cardview.widget.CardView
+                android:id="@+id/cardHumidity"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                app:cardBackgroundColor="@color/silabs_white"
+                app:cardCornerRadius="@dimen/matter_15dp"
+                app:cardElevation="0dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:padding="@dimen/matter_15dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/stolzl_regular"
+                    android:gravity="start"
+                    android:text="@string/matter_multiple_sensor_humidity_card_title"
+                    android:textColor="@color/silabs_redtheme_devkit_text_color"
+                    android:textSize="@dimen/text_size_ML"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txtHumidityCurrent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/matter_5dp"
+                    android:fontFamily="@font/helvetica_neue_light"
+                    android:gravity="center"
+                    android:includeFontPadding="true"
+                    android:maxLines="1"
+                    android:paddingBottom="@dimen/matter_2dp"
+                    android:text="@string/matter_multiple_sensor_unavailable"
+                    android:textColor="@color/silabs_red"
+                    android:textSize="@dimen/text_size_XXXL" />
+
+                <Space
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/matter_5dp"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/txtHumidityMinLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/stolzl_regular"
+                            android:text="@string/matter_multiple_sensor_min_hum_label"
+                            android:textColor="@color/silabs_rebranding_2373_matter_list_disable_color"
+                            android:textSize="@dimen/text_size_M" />
+
+                        <TextView
+                            android:id="@+id/txtHumidityMin"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/matter_4dp"
+                            android:fontFamily="@font/stolzl_regular"
+                            android:text="@string/matter_multiple_sensor_min_hum_value"
+                            android:textColor="@color/silabs_redtheme_devkit_text_color"
+                            android:textSize="@dimen/text_size_M" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/txtHumidityMaxLabel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/stolzl_regular"
+                            android:text="@string/matter_multiple_sensor_max_hum_label"
+                            android:textColor="@color/silabs_rebranding_2373_matter_list_disable_color"
+                            android:textSize="@dimen/text_size_M" />
+
+                        <TextView
+                            android:id="@+id/txtHumidityMax"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/matter_4dp"
+                            android:fontFamily="@font/stolzl_regular"
+                            android:text="@string/matter_multiple_sensor_max_hum_value"
+                            android:textColor="@color/silabs_redtheme_devkit_text_color"
+                            android:textSize="@dimen/text_size_M" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+            </androidx.cardview.widget.CardView>
+        </FrameLayout>
+    </LinearLayout>
+</ScrollView>

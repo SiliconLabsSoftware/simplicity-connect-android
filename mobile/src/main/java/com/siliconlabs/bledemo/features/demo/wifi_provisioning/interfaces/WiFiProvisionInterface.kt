@@ -10,7 +10,6 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 
 interface WiFiProvisionInterface {
-
     @GET("/scan")
     suspend fun getWiFiProvisionScanner(): Response<ScanResponse>
 
@@ -18,11 +17,18 @@ interface WiFiProvisionInterface {
     suspend fun setWiFiProvisionProvisioning(): Response<ScanResponse>
 
     @POST("/connect")
-    fun setWiFiProvisionConnect(@Body body: Map<String, String>): Call<ProvisionResponse>
+    fun setWiFiProvisionConnect(
+        @Body body: Map<String, String>,
+    ): Call<ProvisionResponse>
 
     @GET("/all_sensors")
     suspend fun getLedStatus(): Response<LEDStatusResponse>
 
+    @GET("/status_led")
+    suspend fun getStatusLed(): Response<LEDStatusResponse>
+
     @POST("/status_led")
-    fun setLEDStatusON(@Body body: Map<String, String>): Call<LEDStatusResponse>
+    fun setLEDStatusON(
+        @Body body: Map<String, String>,
+    ): Call<LEDStatusResponse>
 }

@@ -12,7 +12,7 @@
         <Bit index="0" size="1" name="Pedal Power Balance Present">
           <Enumerations>
             <Enumeration key="0" value="False" />
-            <Enumeration key="1" value="True" />
+            <Enumeration key="1" value="True" requires="C6" />
           </Enumerations>
         </Bit>
         <Bit index="1" size="1" name="Pedal Power Balance Reference">
@@ -24,7 +24,7 @@
         <Bit index="2" size="1" name="Accumulated Torque Present">
           <Enumerations>
             <Enumeration key="0" value="False" />
-            <Enumeration key="1" value="True" />
+            <Enumeration key="1" value="True" requires="C7" />
           </Enumerations>
         </Bit>
         <Bit index="3" size="1" name="Accumulated Torque Source">
@@ -36,49 +36,49 @@
         <Bit index="4" size="1" name="Wheel Revolution Data Present">
           <Enumerations>
             <Enumeration key="0" value="False" />
-            <Enumeration key="1" value="True" />
+            <Enumeration key="1" value="True" requires="C1" />
           </Enumerations>
         </Bit>
         <Bit index="5" size="1" name="Crank Revolution Data Present">
           <Enumerations>
             <Enumeration key="0" value="False" />
-            <Enumeration key="1" value="True" />
+            <Enumeration key="1" value="True" requires="C2" />
           </Enumerations>
         </Bit>
         <Bit index="6" size="1" name="Extreme Force Magnitudes Present">
           <Enumerations>
             <Enumeration key="0" value="False" />
-            <Enumeration key="1" value="True" />
+            <Enumeration key="1" value="True" requires="C3" />
           </Enumerations>
         </Bit>
         <Bit index="7" size="1" name="Extreme Torque Magnitudes Present">
           <Enumerations>
             <Enumeration key="0" value="False" />
-            <Enumeration key="1" value="True" />
+            <Enumeration key="1" value="True" requires="C4" />
           </Enumerations>
         </Bit>
         <Bit index="8" size="1" name="Extreme Angles Present">
           <Enumerations>
             <Enumeration key="0" value="False" />
-            <Enumeration key="1" value="True" />
+            <Enumeration key="1" value="True" requires="C5" />
           </Enumerations>
         </Bit>
         <Bit index="9" size="1" name="Top Dead Spot Angle Present">
           <Enumerations>
             <Enumeration key="0" value="False" />
-            <Enumeration key="1" value="True" />
+            <Enumeration key="1" value="True" requires="C8" />
           </Enumerations>
         </Bit>
         <Bit index="10" size="1" name="Bottom Dead Spot Angle Present">
           <Enumerations>
             <Enumeration key="0" value="False" />
-            <Enumeration key="1" value="True" />
+            <Enumeration key="1" value="True" requires="C9" />
           </Enumerations>
         </Bit>
         <Bit index="11" size="1" name="Accumulated Energy Present">
           <Enumerations>
             <Enumeration key="0" value="False" />
-            <Enumeration key="1" value="True" />
+            <Enumeration key="1" value="True" requires="C10" />
           </Enumerations>
         </Bit>
         <Bit index="12" size="1" name="Offset Compensation Indicator ">
@@ -105,7 +105,7 @@
       <InformativeText>
              Unit is in percentage with a resolution of 1/2.
                 </InformativeText>
-      <Requirement>Optional</Requirement>
+      <Requirement>C6</Requirement>
       <Format>uint8</Format>
       <Unit>org.bluetooth.unit.percentage</Unit>
       <BinaryExponent>-1</BinaryExponent>
@@ -114,7 +114,7 @@
       <InformativeText>
             Unit is in newton metres with a resolution of 1/32.
             </InformativeText>
-      <Requirement>Optional</Requirement>
+      <Requirement>C7</Requirement>
       <Format>uint16</Format>
       <Unit>org.bluetooth.unit.moment_of_force.newton_metre</Unit>
       <BinaryExponent>-5</BinaryExponent>
@@ -226,7 +226,7 @@
       <InformativeText>
             Unit is in degrees with a resolution of 1.
                 </InformativeText>
-      <Requirement>Optional</Requirement>
+      <Requirement>C8</Requirement>
       <Format>uint16</Format>
       <Unit>org.bluetooth.unit.plane_angle.degree</Unit>
       <!-- 2014-07-02 - Added the Description tag to show the informational text per request from SF WG -->
@@ -241,7 +241,7 @@
       <InformativeText>
              Unit is in degrees with a resolution of 1.
                 </InformativeText>
-      <Requirement>Optional</Requirement>
+      <Requirement>C9</Requirement>
       <Format>uint16</Format>
       <Unit>org.bluetooth.unit.plane_angle.degree</Unit>
       <!-- 2014-07-02 - Added the Description tag to show the informational text per request from SF WG -->
@@ -256,7 +256,7 @@
       <InformativeText>
             Unit is in kilojoules with a resolution of 1.
                 </InformativeText>
-      <Requirement>Optional</Requirement>
+      <Requirement>C10</Requirement>
       <Format>uint16</Format>
       <Unit>org.bluetooth.unit.energy.joule</Unit>
       <DecimalExponent>3</DecimalExponent>

@@ -4,26 +4,25 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothProfile
 
 class ConnectionStateChangeLog(
-        gatt: BluetoothGatt,
-        private val status: Int,
-        private val newState: Int
+    gatt: BluetoothGatt,
+    private val status: Int,
+    private val newState: Int,
 ) : Log(gatt) {
+    val connectionNewState: Int get() = newState
 
+    override fun generateLogInfo(): String =
+        StringBuilder()
+            .apply {
+                append("Connection state changed for device ${parseDeviceInfo()}")
+                append("\nChange status: ${parseStatus(status)}, new state: ${parseNewState()}")
+            }.toString()
 
-    override fun generateLogInfo() : String {
-        return StringBuilder().apply {
-            append("Connection state changed for device ${parseDeviceInfo()}")
-            append("\nChange status: ${parseStatus(status)}, new state: ${parseNewState()}")
-        }.toString()
-    }
-
-    private fun parseNewState(): String {
-        return when (newState) {
+    private fun parseNewState(): String =
+        when (newState) {
             BluetoothProfile.STATE_DISCONNECTED -> "Disconnected"
             BluetoothProfile.STATE_CONNECTING -> "Connecting"
             BluetoothProfile.STATE_CONNECTED -> "Connected"
             BluetoothProfile.STATE_DISCONNECTING -> "Disconnecting"
             else -> newState.toString()
         }
-    }
 }

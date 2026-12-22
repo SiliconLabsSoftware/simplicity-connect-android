@@ -1,0 +1,28 @@
+package com.siliconlabs.bledemo.features.activity_log.data
+
+object ActivityLogDemoTypes {
+    const val BLE_BROWSER = "BLE_BROWSER"
+    const val BLINKY = "BLINKY"
+    const val BLINKY_THUNDERBOARD = "BLINKY_THUNDERBOARD"
+    const val HEALTH_THERMOMETER = "HEALTH_THERMOMETER"
+    const val CONNECTED_DEVICE = "CONNECTED_DEVICE"
+    const val THROUGHPUT = "THROUGHPUT"
+    const val RANGE_TEST = "RANGE_TEST"
+    const val MOTION = "MOTION"
+    const val ENVIRONMENT = "ENVIRONMENT"
+    const val WIFI_COMMISSIONING = "WIFI_COMMISSIONING"
+    const val WIFI_PROVISIONING = "WIFI_PROVISIONING"
+    const val WIFI_OTA = "WIFI_OTA"
+    const val DEV_KIT_SENSOR_917 = "DEV_KIT_SENSOR_917"
+    const val WIFI_THROUGHPUT = "WIFI_THROUGHPUT"
+    const val AWS_IOT = "AWS_IOT"
+    const val MATTER_DEMO = "MATTER_DEMO"
+    const val CHANNEL_SOUNDING = "CHANNEL_SOUNDING"
+    const val CHANNEL_SOUNDING_INITIATOR = "CHANNEL_SOUNDING_INITIATOR"
+    const val CHANNEL_SOUNDING_REFLECTOR = "CHANNEL_SOUNDING_REFLECTOR"
+    const val ESL_DEMO = "ESL_DEMO"
+    const val SMART_LOCK = "SMART_LOCK"
+    const val ENERGY_HARVESTING = "ENERGY_HARVESTING"
+    const val GATT_RELIABILITY = "GATT_RELIABILITY"
+    const val CBAP = "CBAP"
+}

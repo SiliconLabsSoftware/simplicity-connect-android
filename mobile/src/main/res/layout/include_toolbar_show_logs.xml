@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matter-style activity log toolbar action (replaces overflow 3-dot). -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/showLogs"
+    android:layout_width="@dimen/matter_36dp"
+    android:layout_height="@dimen/matter_36dp"
+    android:layout_gravity="end|center_vertical"
+    android:layout_marginEnd="@dimen/matter_15dp"
+    android:background="?attr/selectableItemBackgroundBorderless"
+    android:clickable="true"
+    android:contentDescription="@string/activity_log"
+    android:focusable="true"
+    android:padding="@dimen/matter_5dp"
+    android:scaleType="fitCenter"
+    app:srcCompat="@drawable/redesign_ic_menu_device_services_logs"
+    app:tint="@color/silabs_white" />

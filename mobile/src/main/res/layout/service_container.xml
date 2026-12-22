@@ -97,7 +97,7 @@
 
                 <com.siliconlabs.bledemo.common.views.ExpandArrow
                     android:id="@+id/expand_arrow"
-                    style="@style/Widget.Material3.Button.IconButton"
+                    style="@style/Widget.App.ExpandArrow"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentEnd="true"

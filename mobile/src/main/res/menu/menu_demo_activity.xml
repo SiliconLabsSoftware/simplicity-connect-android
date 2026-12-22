@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/show_logs"
+        android:fontFamily="@font/stolzl_medium"
+        android:icon="@drawable/redesign_ic_menu_device_services_logs"
+        android:title="@string/activity_log"
+        app:iconTint="@color/menu_icon"
+        app:showAsAction="never" />
+
+</menu>
